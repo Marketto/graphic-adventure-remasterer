@@ -145,11 +145,66 @@ def _load_names(src_dir, names):
 CLASSES = ("scroll-wide", "scroll-narrow", "closed-static", "open-static", "ui-fixed", "skip")
 
 
-def classify(src_dir, screen_w, screen_h, par=1.0, out_path=None, names=None, playfield_h=None):
+def parse_aspect(text):
+    """"20:9" -> (20, 9)."""
+    try:
+        w, h = (int(v) for v in str(text).split(":"))
+    except ValueError:
+        raise ValueError(f"formato «{text}»: atteso L:A, per esempio 20:9") from None
+    if h <= 0 or not 4 / 3 <= w / h <= 21 / 9:
+        raise ValueError(f"formato «{text}»: tra 4:3 e 21:9")
+    return w, h
+
+
+def cut_sprites(draws_path, sprites_dir, screen_w, side, min_run=4, scene_w=None):
+    """Sprites that were fine in 4:3 and give themselves away in the bands. draws: TSV `scene sprite x y` written by
+    the test driver while it visits every room (command `drawlog`), sprites: PNG with alpha.
+      cut     the drawing ends on the edge of its frame, and that edge now shows in the band
+      parked  the sprite was waiting out of the screen, and now is in sight
+    scene_w: JSON {scene: width} for the rooms wider than the screen."""
+    widths, seen = scene_w or {}, {}
+    cache = {}
+    with open(draws_path, encoding="utf-8") as f:
+        for n, line in enumerate(f, 1):
+            if not line.strip() or line.startswith("#"):
+                continue
+            c = line.rstrip("\n").split("\t")
+            if len(c) != 4:
+                raise ValueError(f"{draws_path}:{n}: attese 4 colonne (scene sprite x y)")
+            seen[(c[0], c[1], int(c[2]), int(c[3]))] = None
+    found = {}
+    for scene, name, x, _y in seen:
+        if name not in cache:
+            p = os.path.join(sprites_dir, name if name.lower().endswith(".png") else name + ".png")
+            cache[name] = np.asarray(Image.open(p).convert("RGBA"))[..., 3] > 0
+        op = cache[name]
+        w, W = op.shape[1], widths.get(scene, screen_w)
+        cols = np.nonzero(op.any(0))[0]
+        if not len(cols):
+            continue
+        for border, edge, px, hidden, visible in (
+                ("left", 0, x, x + cols[-1] < 0, x + cols[-1] >= -side),
+                ("right", w - 1, x + w - 1, x + cols[0] >= W, x + cols[0] < W + side)):
+            in_band = -side < px <= 0 if border == "left" else W - 1 <= px < W + side - 1
+            if hidden:
+                kind = "parked" if visible else None
+            else:
+                kind = "cut" if in_band and int(op[:, edge].sum()) >= min_run else None
+            if kind:
+                e = found.setdefault((scene, name, border, kind), {"scene": scene, "sprite": name, "side": border,
+                                                                   "kind": kind, "positions": 0, "missing_px": 0})
+                e["positions"] += 1
+                if kind == "cut":           # how far the drawing must be completed for this band
+                    e["missing_px"] = max(e["missing_px"], (px + side) if border == "left" else (W + side - 1 - px))
+    rows = sorted(found.values(), key=lambda e: (e["kind"], e["scene"], e["sprite"]))
+    return {"ok": not rows, "draws": len(seen), "found": rows}
+
+
+def classify(src_dir, screen_w, screen_h, par=1.0, out_path=None, names=None, playfield_h=None, aspect=(16, 9)):
     """Classify every background of `src_dir` (.raw or images). `names`: JSON {scene: room name}
     (default `<src_dir>/names.json`). `playfield_h`: height of the play area when an interface bar
     sits below it (default: the most common background height, when lower than the screen)."""
-    geo = geometry(screen_w, screen_h, par)
+    geo = geometry(screen_w, screen_h, par, aspect)
     room_names = _load_names(src_dir, names)
     items = []
     for name in sorted(os.listdir(src_dir)):
@@ -402,6 +457,8 @@ def _recipe_fill(kind, **kw):
             return bands.recipe_rows(img, m, box, **kw)
         if kind == "shift":
             return bands.recipe_shift(img, m, box, **kw)
+        if kind == "vanish":
+            return bands.recipe_vanish(img, m, box, **kw)
         raise ValueError(f"ricetta sconosciuta {kind}")
     return fill
 
@@ -418,7 +475,7 @@ def make_extensions(plan_path, hd_dir, out_dir, scale, recipe=None, seeds=(11, 2
     """Variants per scene, with the local methods of the reference project first:
       v-lama     LaMa at 1x + upscaler                     (if `lama`)
       v-quilt    LaMa + image quilting from the original   (if `lama` and quilting)
-      v-<recipe> local recipe for the scene (recipes={scene: {"kind": "rows"|"shift", ...}})
+      v-<recipe> local recipe for the scene (recipes={scene: {"kind": "rows"|"shift"|"vanish", ...}})
       v-fal<n>   OPTIONAL paid masked outpainting           (only with `paid_fill`, already approved)
       ai         generative outpainting with ComfyUI        (if a recipe and ComfyUI)
       borders    pillarbox in keeping with the picture

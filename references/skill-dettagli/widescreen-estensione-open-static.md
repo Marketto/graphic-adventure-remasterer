@@ -18,8 +18,8 @@ stessa grana del resto. Il centro HD non si tocca.
 - `v-<ricetta>` per le scene residue: `rows` (continuazione riga per riga del colore del bordo
   con la grana dell'originale: nebbia, neve, cielo, pareti lisce), `shift` (copia della texture
   spostata di `dx` px con correzione `dy` e pendenza `slope` per binari, crinali, file di
-  elementi). La **continuazione geometrica lungo rette misurate** (travi, pannelli, file di
-  rivetti) si fa a mano: misura le rette sull'originale e copia ogni zona lungo la sua retta;
+  elementi), `vanish` (parete o pavimento **in prospettiva**, continuati lungo due rette misurate
+  sull'originale: vedi `04b-bande-16-9-controlli-e-ricette.md`);
 - `borders`: bordi in tono con l'immagine.
 Su ogni variante: unsharp mask tarato sulla banda (soglia 2 livelli, niente aloni, sfumato verso
 il centro) finché l'**indice di nitidezza** banda/centro arriva a 0,8, e i controlli
@@ -34,7 +34,7 @@ Dopo l'analisi, col preventivo delle scene da inventare, si chiede se vuole prov
 (`graphics.widescreen.fal_ai`); se no, non si usa
 mai. Se sì, dopo il metodo locale e solo per le scene in cui le varianti locali non convincono:
 1. preventivo gratuito: `rstool.py widescreen fal-estimate --plan analysis/widescreen-plan.json`
-   (o `--scenes N`): immagini e dollari nel caso peggiore (2 tentativi a scena) e in quello
+   (o `--scenes N --sides 1|2`; le bande oltre il 15% del disegno costano **due** immagini a scena, una per lato): immagini e dollari nel caso peggiore (2 tentativi a scena) e in quello
    probabile; verifica il prezzo attuale sul sito;
 2. **approvazione esplicita** dell'utente con quel numero, registrata nelle decisioni;
 3. `rstool.py widescreen extend ... --fal --approved-images N --only <scene>` (servono `FAL_KEY` e
