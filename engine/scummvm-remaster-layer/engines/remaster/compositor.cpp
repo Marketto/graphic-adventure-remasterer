@@ -105,9 +105,11 @@ Compositor::Compositor(const AssetPack &pack, int scale, int screenW, int screen
 Compositor::~Compositor() {
 	_frame.free();
 	_out.free();
-	_hdBg.free();
 	_origBg.free();
-	_wideBg.free();
+	for (Common::List<CachedBg>::iterator it = _bgCache.begin(); it != _bgCache.end(); ++it) {
+		it->hd.free();
+		it->wide.free();
+	}
 	delete[] _ids;
 	for (Common::HashMap<uint32, Sprite *>::iterator it = _sprCache.begin(); it != _sprCache.end(); ++it)
 		delete it->_value;
@@ -179,10 +181,58 @@ void Compositor::resampleTo(const Graphics::Surface &src, int srcScale, Graphics
 	}
 }
 
+void Compositor::loadPictures(const Common::String &scene, int w, int h, CachedBg &bg) {
+	const Common::String hdPath = _pack.backgroundPath(scene), widePath = _wide.hasImage ? _pack.backgroundPath(scene, true) : Common::String();
+	if (!widePath.empty()) {
+		Graphics::Surface *s = _pack.loadWideBackground(scene);
+		_decoded++;
+		int ww = w + _wide.left + _wide.right;
+		if (s && s->h >= h && s->h % h == 0 && s->w == ww * (s->h / h)) {
+			int k = s->h / h;
+			if (k == _scale) {
+				bg.wide = *s;	// takes the pixels, no copy
+				delete s;
+				s = nullptr;
+			} else {
+				bg.wide.create(ww * _scale, h * _scale, kARGB);
+				resampleTo(*s, k, bg.wide);
+			}
+		} else if (s) {
+			warning("Remaster: %s.wide has an unexpected size", scene.c_str());
+		}
+		if (s) {
+			s->free();
+			delete s;
+		}
+	}
+	// the wide picture holds the scene: decode the other one only when it is a different drawing
+	// (translated, while the wide one is not) or when there is no good wide picture
+	if (bg.wide.getPixels() && (hdPath.empty() || widePath == hdPath + ".wide")) {
+		bg.hd.create(w * _scale, h * _scale, kARGB);
+		bg.hd.copyRectToSurface(bg.wide, 0, 0, Common::Rect(_wide.left * _scale, 0, (_wide.left + w) * _scale, h * _scale));
+		return;
+	}
+	if (hdPath.empty())
+		return;
+	int k = 0;
+	Graphics::Surface *s = _pack.loadBackground(scene, w, h, k);
+	_decoded++;
+	if (!s)
+		return;
+	if (k == _scale) {
+		bg.hd = *s;
+	} else {
+		bg.hd.create(w * _scale, h * _scale, kARGB);
+		resampleTo(*s, k, bg.hd);
+		s->free();
+	}
+	delete s;
+}
+
 void Compositor::setBackground(const Common::String &scene, const Graphics::Surface &bg8, const byte *rgb, int bgX, int bgY, bool widescreen) {
-	_hdBg.free();
+	_hdBg = Graphics::Surface();
+	_wideBg = Graphics::Surface();
 	_origBg.free();
-	_wideBg.free();
 	_wide = WideInfo();
 	_bgX = bgX;
 	_bgY = bgY;
@@ -191,39 +241,34 @@ void Compositor::setBackground(const Common::String &scene, const Graphics::Surf
 	if (scene.empty() || !bg8.getPixels())
 		return;
 
-	int k = 0;
-	Graphics::Surface *hd = _pack.loadBackground(scene, bg8.w, bg8.h, k);
-	if (hd) {
-		_origBg.copyFrom(bg8);
-		_hdBg.create(bg8.w * _scale, bg8.h * _scale, kARGB);
-		if (k == _scale)
-			_hdBg.copyFrom(*hd);
-		else
-			resampleTo(*hd, k, _hdBg);
-		hd->free();
-		delete hd;
-	}
-	if (widescreen) {
+	if (widescreen)
 		_wide = _pack.wideInfo(scene);
-		if (_wide.hasImage) {
-			Graphics::Surface *w = _pack.loadWideBackground(scene);
-			int ww = bg8.w + _wide.left + _wide.right;
-			if (w && w->h % bg8.h == 0 && w->w == ww * (w->h / bg8.h)) {
-				int kw = w->h / bg8.h;
-				_wideBg.create(ww * _scale, bg8.h * _scale, kARGB);
-				if (kw == _scale)
-					_wideBg.copyFrom(*w);
-				else
-					resampleTo(*w, kw, _wideBg);
-			} else if (w) {
-				warning("Remaster: %s.wide has an unexpected size", scene.c_str());
-			}
-			if (w) {
-				w->free();
-				delete w;
-			}
+	if (_pack.backgroundPath(scene).empty() && !_wide.hasImage)
+		return;
+	// the paths carry the language; the size, because a scene name can be used for two pictures
+	const Common::String key = Common::String::format("%s|%s|%dx%d", _pack.backgroundPath(scene).c_str(),
+		_wide.hasImage ? _pack.backgroundPath(scene, true).c_str() : "", bg8.w, bg8.h);
+	Common::List<CachedBg>::iterator it = _bgCache.begin();
+	while (it != _bgCache.end() && it->key != key)
+		++it;
+	CachedBg bg;
+	if (it != _bgCache.end()) {
+		bg = *it;
+		_bgCache.erase(it);
+	} else {
+		bg.key = key;
+		loadPictures(scene, bg8.w, bg8.h, bg);
+		if (_bgCache.size() >= kBgCacheSize) {
+			_bgCache.back().hd.free();
+			_bgCache.back().wide.free();
+			_bgCache.pop_back();
 		}
 	}
+	_bgCache.push_front(bg);
+	_hdBg = bg.hd;
+	_wideBg = bg.wide;
+	if (_hdBg.getPixels())
+		_origBg.copyFrom(bg8);
 }
 
 // ---------------------------------------------------------------------------

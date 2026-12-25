@@ -17,3 +17,15 @@ inventario) una volta per pressione, ignorando la ripetizione automatica dei tas
 - **Clic durante la camminata**: cambiano la destinazione. Un'azione in sospeso aspetta l'arrivo o si annulla col nuovo clic. Una sorveglianza chiude una camminata ferma da 15 passi.
 - **Esc/F5** aprono il menu di ScummVM.
 - **Robustezza**: un cambio di personaggio verso una figura senza inventario mantiene l'inventario corrente. Prima il renderer dell'inventario restava scollegato e il clic destro chiudeva il gioco.
+
+## Comandi per il tocco
+- **Tutto ciò che si fa col destro deve avere un gesto**: secondo dito toccato mentre il primo è giù = clic destro, nel punto del puntatore. In più, pulsanti a schermo per le funzioni nascoste nei tasti.
+- **Pressione lunga** (circa 500 ms misurati nel motore, fermo entro la soglia del trascinamento): fa l'azione del destro nell'inventario, cioè combina con l'oggetto in mano.
+  - Agisce **allo scadere del tempo**, senza aspettare che il dito si alzi: il giocatore vede subito che ha funzionato.
+  - Il rilascio di una pressione che ha già agito si scarta, anche se nel frattempo si è aperto un dialogo.
+  - Senza oggetto in mano, o fuori dagli oggetti, non fa nulla: il rilascio resta un clic normale.
+- **Il tocco lento non deve perdersi**: il livello di sistema riconosce come clic solo i tocchi brevi (circa 250 ms). Un dito tenuto oltre deve premere il pulsante lì dove sta e rilasciarlo quando si alza.
+- **Pulsante già premuto prima dell'apertura dell'inventario**: il suo rilascio non conta. Con due dita il primo è già un sinistro premuto, e alzandolo l'inventario si chiudeva da solo.
+- **Pressione e rilascio nello stesso fotogramma** sono sempre un clic breve: la durata si misura solo tra fotogrammi diversi.
+- Bersagli di almeno 44 px sullo schermo vero; il puntatore resta dove si è toccato, perché il dito copre l'oggetto.
+- Si prova con tocchi veri: `rstool.py play run` sul telefono (`25-partita-completa.md`).

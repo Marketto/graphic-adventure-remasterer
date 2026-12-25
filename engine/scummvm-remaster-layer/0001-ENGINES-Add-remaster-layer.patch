@@ -1,4 +1,4 @@
-From 5fc150293b60340fc8da343de1dc79a3e80b16a3 Mon Sep 17 00:00:00 2001
+From 5aa974fd7b67b6092741681b9e4dbb51d16f95f4 Mon Sep 17 00:00:00 2001
 From: Marketto <Marketto@users.noreply.github.com>
 Date: Wed, 21 Oct 2026 14:59:36 +0200
 Subject: [PATCH] ENGINES: Add Remaster Layer (HD, 16:9, smooth scrolling,
@@ -31,16 +31,16 @@ Assisted-by: Claude:claude-opus-5-6
 ---
  engines/module.mk               |   4 +
  engines/remaster/assetpack.cpp  | 279 ++++++++++++
- engines/remaster/assetpack.h    | 119 ++++++
- engines/remaster/compositor.cpp | 725 ++++++++++++++++++++++++++++++++
- engines/remaster/compositor.h   | 189 +++++++++
+ engines/remaster/assetpack.h    | 119 +++++
+ engines/remaster/compositor.cpp | 770 ++++++++++++++++++++++++++++++++
+ engines/remaster/compositor.h   | 201 +++++++++
  engines/remaster/keys.cpp       |  77 ++++
  engines/remaster/keys.h         |  45 ++
- engines/remaster/layer.cpp      | 356 ++++++++++++++++
+ engines/remaster/layer.cpp      | 360 +++++++++++++++
  engines/remaster/layer.h        | 159 +++++++
- test/graphics/remaster.h        | 306 ++++++++++++++
+ test/graphics/remaster.h        | 394 ++++++++++++++++
  test/module.mk                  |   6 +-
- 11 files changed, 2263 insertions(+), 2 deletions(-)
+ 11 files changed, 2412 insertions(+), 2 deletions(-)
  create mode 100644 engines/remaster/assetpack.cpp
  create mode 100644 engines/remaster/assetpack.h
  create mode 100644 engines/remaster/compositor.cpp
@@ -474,10 +474,10 @@ index 00000000..e939d171
 +#endif
 diff --git a/engines/remaster/compositor.cpp b/engines/remaster/compositor.cpp
 new file mode 100644
-index 00000000..5c5a5b21
+index 00000000..9640f226
 --- /dev/null
 +++ b/engines/remaster/compositor.cpp
-@@ -0,0 +1,725 @@
+@@ -0,0 +1,770 @@
 +/* ScummVM - Graphic Adventure Engine
 + *
 + * ScummVM is the legal property of its developers, whose names
@@ -585,9 +585,11 @@ index 00000000..5c5a5b21
 +Compositor::~Compositor() {
 +	_frame.free();
 +	_out.free();
-+	_hdBg.free();
 +	_origBg.free();
-+	_wideBg.free();
++	for (Common::List<CachedBg>::iterator it = _bgCache.begin(); it != _bgCache.end(); ++it) {
++		it->hd.free();
++		it->wide.free();
++	}
 +	delete[] _ids;
 +	for (Common::HashMap<uint32, Sprite *>::iterator it = _sprCache.begin(); it != _sprCache.end(); ++it)
 +		delete it->_value;
@@ -659,10 +661,58 @@ index 00000000..5c5a5b21
 +	}
 +}
 +
++void Compositor::loadPictures(const Common::String &scene, int w, int h, CachedBg &bg) {
++	const Common::String hdPath = _pack.backgroundPath(scene), widePath = _wide.hasImage ? _pack.backgroundPath(scene, true) : Common::String();
++	if (!widePath.empty()) {
++		Graphics::Surface *s = _pack.loadWideBackground(scene);
++		_decoded++;
++		int ww = w + _wide.left + _wide.right;
++		if (s && s->h >= h && s->h % h == 0 && s->w == ww * (s->h / h)) {
++			int k = s->h / h;
++			if (k == _scale) {
++				bg.wide = *s;	// takes the pixels, no copy
++				delete s;
++				s = nullptr;
++			} else {
++				bg.wide.create(ww * _scale, h * _scale, kARGB);
++				resampleTo(*s, k, bg.wide);
++			}
++		} else if (s) {
++			warning("Remaster: %s.wide has an unexpected size", scene.c_str());
++		}
++		if (s) {
++			s->free();
++			delete s;
++		}
++	}
++	// the wide picture holds the scene: decode the other one only when it is a different drawing
++	// (translated, while the wide one is not) or when there is no good wide picture
++	if (bg.wide.getPixels() && (hdPath.empty() || widePath == hdPath + ".wide")) {
++		bg.hd.create(w * _scale, h * _scale, kARGB);
++		bg.hd.copyRectToSurface(bg.wide, 0, 0, Common::Rect(_wide.left * _scale, 0, (_wide.left + w) * _scale, h * _scale));
++		return;
++	}
++	if (hdPath.empty())
++		return;
++	int k = 0;
++	Graphics::Surface *s = _pack.loadBackground(scene, w, h, k);
++	_decoded++;
++	if (!s)
++		return;
++	if (k == _scale) {
++		bg.hd = *s;
++	} else {
++		bg.hd.create(w * _scale, h * _scale, kARGB);
++		resampleTo(*s, k, bg.hd);
++		s->free();
++	}
++	delete s;
++}
++
 +void Compositor::setBackground(const Common::String &scene, const Graphics::Surface &bg8, const byte *rgb, int bgX, int bgY, bool widescreen) {
-+	_hdBg.free();
++	_hdBg = Graphics::Surface();
++	_wideBg = Graphics::Surface();
 +	_origBg.free();
-+	_wideBg.free();
 +	_wide = WideInfo();
 +	_bgX = bgX;
 +	_bgY = bgY;
@@ -671,39 +721,34 @@ index 00000000..5c5a5b21
 +	if (scene.empty() || !bg8.getPixels())
 +		return;
 +
-+	int k = 0;
-+	Graphics::Surface *hd = _pack.loadBackground(scene, bg8.w, bg8.h, k);
-+	if (hd) {
-+		_origBg.copyFrom(bg8);
-+		_hdBg.create(bg8.w * _scale, bg8.h * _scale, kARGB);
-+		if (k == _scale)
-+			_hdBg.copyFrom(*hd);
-+		else
-+			resampleTo(*hd, k, _hdBg);
-+		hd->free();
-+		delete hd;
-+	}
-+	if (widescreen) {
++	if (widescreen)
 +		_wide = _pack.wideInfo(scene);
-+		if (_wide.hasImage) {
-+			Graphics::Surface *w = _pack.loadWideBackground(scene);
-+			int ww = bg8.w + _wide.left + _wide.right;
-+			if (w && w->h % bg8.h == 0 && w->w == ww * (w->h / bg8.h)) {
-+				int kw = w->h / bg8.h;
-+				_wideBg.create(ww * _scale, bg8.h * _scale, kARGB);
-+				if (kw == _scale)
-+					_wideBg.copyFrom(*w);
-+				else
-+					resampleTo(*w, kw, _wideBg);
-+			} else if (w) {
-+				warning("Remaster: %s.wide has an unexpected size", scene.c_str());
-+			}
-+			if (w) {
-+				w->free();
-+				delete w;
-+			}
++	if (_pack.backgroundPath(scene).empty() && !_wide.hasImage)
++		return;
++	// the paths carry the language; the size, because a scene name can be used for two pictures
++	const Common::String key = Common::String::format("%s|%s|%dx%d", _pack.backgroundPath(scene).c_str(),
++		_wide.hasImage ? _pack.backgroundPath(scene, true).c_str() : "", bg8.w, bg8.h);
++	Common::List<CachedBg>::iterator it = _bgCache.begin();
++	while (it != _bgCache.end() && it->key != key)
++		++it;
++	CachedBg bg;
++	if (it != _bgCache.end()) {
++		bg = *it;
++		_bgCache.erase(it);
++	} else {
++		bg.key = key;
++		loadPictures(scene, bg8.w, bg8.h, bg);
++		if (_bgCache.size() >= kBgCacheSize) {
++			_bgCache.back().hd.free();
++			_bgCache.back().wide.free();
++			_bgCache.pop_back();
 +		}
 +	}
++	_bgCache.push_front(bg);
++	_hdBg = bg.hd;
++	_wideBg = bg.wide;
++	if (_hdBg.getPixels())
++		_origBg.copyFrom(bg8);
 +}
 +
 +// ---------------------------------------------------------------------------
@@ -1205,10 +1250,10 @@ index 00000000..5c5a5b21
 +} // End of namespace Remaster
 diff --git a/engines/remaster/compositor.h b/engines/remaster/compositor.h
 new file mode 100644
-index 00000000..0d6cfff1
+index 00000000..c29c52e2
 --- /dev/null
 +++ b/engines/remaster/compositor.h
-@@ -0,0 +1,189 @@
+@@ -0,0 +1,201 @@
 +/* ScummVM - Graphic Adventure Engine
 + *
 + * ScummVM is the legal property of its developers, whose names
@@ -1235,6 +1280,7 @@ index 00000000..0d6cfff1
 +
 +#include "common/array.h"
 +#include "common/hashmap.h"
++#include "common/list.h"
 +#include "common/rect.h"
 +#include "common/str.h"
 +#include "graphics/pixelformat.h"
@@ -1304,6 +1350,8 @@ index 00000000..0d6cfff1
 +	void setPalette(const byte *rgb, uint start, uint num);
 +	void setBackground(const Common::String &scene, const Graphics::Surface &bg8, const byte *rgb, int bgX, int bgY, bool widescreen);
 +	const WideInfo &wide() const { return _wide; }
++	/** pictures decoded so far (tests, loading logs) */
++	uint decodedPictures() const { return _decoded; }
 +
 +	// sprites
 +	void beginScene(int bbW, int bbH);
@@ -1356,11 +1404,19 @@ index 00000000..0d6cfff1
 +
 +	Graphics::Surface _frame;	// composed at the square scale
 +	Graphics::Surface _out;		// _frame stretched vertically (only with setAspect)
-+	Graphics::Surface _hdBg;	// ARGB at _scale
++	/** pictures of the last scenes visited, most recent first: going back costs nothing */
++	struct CachedBg {
++		Common::String key;
++		Graphics::Surface hd, wide;
++	};
++	static const uint kBgCacheSize = 3;
++	Common::List<CachedBg> _bgCache;
++	Graphics::Surface _hdBg;	// ARGB at _scale; pixels owned by _bgCache.front()
 +	Graphics::Surface _origBg;	// 8-bit copy of the original background
-+	Graphics::Surface _wideBg;	// ARGB at _scale, scene + extensions
++	Graphics::Surface _wideBg;	// ARGB at _scale, scene + extensions; pixels owned by _bgCache.front()
 +	WideInfo _wide;
 +	int _bgX = 0, _bgY = 0;
++	uint _decoded = 0;
 +
 +	byte _bgPal[768];
 +	byte _curPal[768];
@@ -1384,6 +1440,7 @@ index 00000000..0d6cfff1
 +	Common::Array<FontAtlas> _fonts;
 +	Common::Array<Text> _texts;
 +
++	void loadPictures(const Common::String &scene, int w, int h, CachedBg &bg);
 +	void computeModes(const byte *ref, byte *mode, uint16 *factor) const;
 +	Sprite *loadSprite(uint32 key, const SpriteEntry &e);
 +	void scaleIndices(const Graphics::Surface &bb8, int x0, int y0, int w, int h);
@@ -1534,10 +1591,10 @@ index 00000000..abc295b3
 +#endif
 diff --git a/engines/remaster/layer.cpp b/engines/remaster/layer.cpp
 new file mode 100644
-index 00000000..7b0af5fc
+index 00000000..9c8092c1
 --- /dev/null
 +++ b/engines/remaster/layer.cpp
-@@ -0,0 +1,356 @@
+@@ -0,0 +1,360 @@
 +/* ScummVM - Graphic Adventure Engine
 + *
 + * ScummVM is the legal property of its developers, whose names
@@ -1696,7 +1753,11 @@ index 00000000..7b0af5fc
 +}
 +
 +void Layer::setBackground(const Common::String &scene, const Graphics::Surface &bg8, const byte *rgb, int bgX, int bgY) {
++	const uint32 start = g_system->getMillis();
++	const uint decoded = _comp->decodedPictures();
 +	_comp->setBackground(scene, bg8, rgb, bgX, bgY, _widescreen);
++	// read by `rstool.py engine loading`
++	debug(1, "Remaster: background %s in %u ms, %u decoded", scene.c_str(), g_system->getMillis() - start, _comp->decodedPictures() - decoded);
 +	if (!_dumpDir.empty() && bg8.getPixels() && !scene.empty()) {
 +		Common::String name = scene;
 +		for (uint i = 0; i < name.size(); i++)
@@ -2061,16 +2122,17 @@ index 00000000..20a5f385
 +#endif
 diff --git a/test/graphics/remaster.h b/test/graphics/remaster.h
 new file mode 100644
-index 00000000..55c411ee
+index 00000000..2670960e
 --- /dev/null
 +++ b/test/graphics/remaster.h
-@@ -0,0 +1,306 @@
+@@ -0,0 +1,394 @@
 +#include <cxxtest/TestSuite.h>
 +
 +#include "common/config-manager.h"
 +#include "common/fs.h"
 +
 +#include "engines/remaster/compositor.h"
++#include "image/png.h"
 +#include "engines/remaster/keys.h"
 +
 +#include "../system/null_osystem.h"
@@ -2198,6 +2260,93 @@ index 00000000..55c411ee
 +			TS_ASSERT_EQUALS(pack.backgroundPath("part1/room"), "gfx/bg/part1_room");
 +			TS_ASSERT_EQUALS(pack.backgroundPath("part1/room", true), "gfx/bg/part1_room.wide");
 +			TS_ASSERT(pack.backgroundPath("yard", true).empty());
++		}
++		ConfMan.removeKey("path", Common::ConfigManager::kTransientDomain);
++		Common::uninstall_null_g_system();
++#endif
++	}
++
++	static void writePicture(const Common::FSNode &dir, const char *name, int w, int h, uint32 centre, uint32 side, int left) {
++		Graphics::Surface s;
++		s.create(w, h, argb());
++		for (int y = 0; y < h; y++)
++			for (int x = 0; x < w; x++)
++				*(uint32 *)s.getBasePtr(x, y) = (x < left || x >= w - left) ? side : centre;
++		Common::SeekableWriteStream *f = dir.getChild(name).createWriteStream(false);
++		Image::writePNG(*f, s);
++		f->finalize();
++		delete f;
++		s.free();
++	}
++
++	void test_backgrounds_decoded_once() {
++#if NULL_OSYSTEM_IS_AVAILABLE && defined(USE_PNG)
++		Common::install_null_g_system();
++		Common::FSNode game(Common::Path("test/remaster.tmp"));
++		Common::FSNode dir = game;
++		const char *const sub[] = { "remaster", "gfx", "bg" };
++		for (uint i = 0; i <= ARRAYSIZE(sub); i++) {
++			if (!dir.exists())
++				dir.createDirectory();
++			if (i < ARRAYSIZE(sub))
++				dir = dir.getChild(sub[i]);
++		}
++		const uint32 kCentre = 0xff204060, kSide = 0xff806040, kOther = 0xff00ff00;
++		const char *const names[] = { "a", "b", "c", "d" };
++		for (uint i = 0; i < ARRAYSIZE(names); i++) {
++			Common::String n = names[i];
++			writePicture(dir, (n + ".png").c_str(), 8, 4, kOther, kOther, 0);
++			writePicture(dir, (n + ".wide.png").c_str(), 12, 4, kCentre, kSide, 2);
++			Common::SeekableWriteStream *f = dir.getChild(n + ".wide.json").createWriteStream(false);
++			f->writeString("{\"left\": 1, \"right\": 1}");
++			f->finalize();
++			delete f;
++		}
++		writePicture(dir, "d.it.png", 8, 4, kOther, kOther, 0);	// translated, its wide version is not
++		ConfMan.setPath("path", game.getPath(), Common::ConfigManager::kTransientDomain);
++		{
++			Remaster::AssetPack pack;
++			TS_ASSERT(pack.open());
++			Remaster::Compositor comp(pack, 2, 4, 2, argb());
++			comp.setMaxExtension(1, 1);
++			byte pal[768];
++			makePalette(pal);
++			comp.setPalette(pal, 0, 256);
++			Graphics::Surface bg;
++			bg.create(4, 2, Graphics::PixelFormat::createFormatCLUT8());
++			memset(bg.getPixels(), 9, 8);
++			comp.setBackground("a", bg, pal, 0, 0, true);
++			TS_ASSERT_EQUALS(comp.decodedPictures(), 1u);	// only the wide one, its centre is the scene
++			comp.beginScene(4, 2);
++			const Graphics::Surface &out = comp.compose(bg, 0, 0);
++			TS_ASSERT_EQUALS(px(out, 0, 0), kSide);
++			TS_ASSERT_EQUALS(px(out, 2, 0), kCentre);
++			TS_ASSERT_EQUALS(px(out, 9, 3), kCentre);
++			TS_ASSERT_EQUALS(px(out, 11, 3), kSide);
++			comp.setBackground("b", bg, pal, 0, 0, true);
++			comp.setBackground("a", bg, pal, 0, 0, true);
++			comp.setBackground("c", bg, pal, 0, 0, true);
++			comp.setBackground("a", bg, pal, 0, 0, true);
++			TS_ASSERT_EQUALS(comp.decodedPictures(), 3u);	// coming back is free
++			comp.setBackground("d", bg, pal, 0, 0, true);	// b, the oldest, goes
++			comp.setBackground("a", bg, pal, 0, 0, true);
++			TS_ASSERT_EQUALS(comp.decodedPictures(), 4u);
++			comp.setBackground("b", bg, pal, 0, 0, true);
++			TS_ASSERT_EQUALS(comp.decodedPictures(), 5u);
++			comp.setBackground("a", bg, pal, 0, 0, false);	// 4:3: the plain picture
++			TS_ASSERT_EQUALS(comp.decodedPictures(), 6u);
++			comp.beginScene(4, 2);
++			TS_ASSERT_EQUALS(px(comp.compose(bg, 0, 0), 2, 0), kOther);
++			pack.setLanguage("it");
++			comp.setBackground("d", bg, pal, 0, 0, true);
++			TS_ASSERT_EQUALS(comp.decodedPictures(), 8u);	// a different drawing: both
++			comp.beginScene(4, 2);
++			const Graphics::Surface &it = comp.compose(bg, 0, 0);
++			TS_ASSERT_EQUALS(px(it, 0, 0), kSide);
++			TS_ASSERT_EQUALS(px(it, 2, 0), kOther);
++			comp.setBackground("nowhere", bg, pal, 0, 0, true);
++			TS_ASSERT_EQUALS(comp.decodedPictures(), 8u);
++			bg.free();
 +		}
 +		ConfMan.removeKey("path", Common::ConfigManager::kTransientDomain);
 +		Common::uninstall_null_g_system();
