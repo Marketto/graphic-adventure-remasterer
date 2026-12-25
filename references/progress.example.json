@@ -1,0 +1,36 @@
+{
+  "updated": "2026-01-10",
+  "pull_requests": {"101": "merged", "102": "open"},
+  "sprites": {
+    "colors": {"k": "#14101f", "w": "#ffffff", "r": "#d8232a", "y": "#ffd23f", "n": "#d99a5b", "g": "#2f9e5b", "b": "#2a6fb0", "s": "#8a93a6"},
+    "shapes": {
+      "boat": ["....w.....", "....ww....", "....www...", "....wwww..", "....n.....", "nnnnnnnnnn", ".nnnnnnnn.", "..nnnnnn.."],
+      "lighthouse": ["...rrr...", "..rrrrr..", "..yyyyy..", "..yykyy..", ".kkkkkkk.", "..wwwww..", "..wwwww..", "..rrrrr..", "..rrrrr..", "..wwwww..", "..wwwww..", ".rrrrrrr.", ".rrrrrrr.", ".wwwwwww.", ".wwwkwww.", ".wwwkwww."],
+      "island": ["........gggggggg........", ".....gggggggggggggg.....", "..gggggggggggggggggggg..", "ssssssssssssssssssssssss", ".ssssssssssssssssssssss."],
+      "gull": ["w...w", ".w.w.", "..w.."],
+      "moon": ["..yyyy..", ".yyyyyy.", "yyyyyyyy", "yyyyyyyy", "yyyyyyyy", "yyyyyyyy", ".yyyyyy.", "..yyyy.."]
+    }
+  },
+  "games": [
+    {
+      "name": "Il faro delle nebbie",
+      "year": 1993,
+      "color": "#1f5f7a",
+      "marker": "boat",
+      "scene": {
+        "bands": ["#1b2350", "#35408a", "#7a5aa0", "#e08a7a", "#2a6fb0"],
+        "items": [["moon", 42, 3], ["gull", 58, 9], ["gull", 70, 6], ["island", 100, 30], ["lighthouse", 108, 15], ["boat", 44, 27]]
+      },
+      "versions": ["DOS", "Amiga"],
+      "tests": [{"name": "Partita intera, DOS", "done": 120, "of": 120}, {"name": "Partita intera, Amiga", "done": 90, "of": 120}],
+      "note": "Gioco e numeri inventati.",
+      "features": [
+        {"name": "Stanze e percorsi", "weight": 3, "share": "before:80 101:15 missing:5", "source": "mappe dei percorsi, porte"},
+        {"name": "Dialoghi", "weight": 3, "share": "before:60 101:20 102:20", "source": "risposte multiple"},
+        {"name": "Salvataggi", "weight": 2, "share": "101:100", "source": "prima mancavano"},
+        {"name": "Musica", "weight": 2, "share": {"DOS": "before:50 102:40 doing:10", "Amiga": "before:70 missing:30"}, "source": "volume, ripetizione"},
+        {"name": "Effetti sui canali Paula", "weight": 1, "share": {"DOS": "-", "Amiga": "before:40 missing:60"}, "source": "priorità tra i canali"}
+      ]
+    }
+  ]
+}
