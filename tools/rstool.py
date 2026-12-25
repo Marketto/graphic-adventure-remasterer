@@ -3,7 +3,7 @@
 
 Run `rstool.py <group> -h` for the commands of a group:
   project, engine, key, assets, style, gfx, font, widescreen, video, review, text, audio, voice, ui,
-  hint, manual, recipe, release, plan, usage, qa
+  hint, manual, recipe, release, plan, usage, qa, play
 """
 import argparse
 import json
@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import importlib
 
 _MODULES = ("assets audio audio_midi audio_sf2 controls detect extract falai font font_bitmap gfx hints keys "
-            "manual plan platforms project qa rawframe recipe release review style regia text theme timing "
+            "manual plan platforms playthrough project qa rawframe recipe release review style regia text theme timing "
             "transcribe usage video voice voiceref voiceseg widescreen").split()
 
 
@@ -718,6 +718,42 @@ def main(argv=None):
     x.add_argument("diff", help="file .patch o .diff")
     x.set_defaults(fn=cmd_magic_numbers)
 
+    x = sg.add_parser("audio-level", help="volume (RMS) di una registrazione del gioco, anche di una sola banda di frequenze")
+    x.add_argument("file", help="WAV a 16 bit, o il file grezzo del driver audio «disk» di SDL")
+    x.add_argument("--last", type=float, help="solo gli ultimi secondi")
+    x.add_argument("--band", type=float, nargs=2, metavar=("DA_HZ", "A_HZ"))
+    x.add_argument("--min", type=float); x.add_argument("--max", type=float)
+    x.add_argument("--rate", type=int, default=44100, help="solo per i file grezzi")
+    x.add_argument("--channels", type=int, default=2, help="solo per i file grezzi")
+    x.set_defaults(fn=lambda a: _test(_friendly(qa.audio_level, a.file, a.last, a.band, a.min, a.max, a.rate, a.channels)))
+    x = sg.add_parser("leaks", help="memoria non liberata, dal log di un motore compilato con -fsanitize=leak")
+    x.add_argument("log")
+    x.set_defaults(fn=lambda a: _test(_friendly(qa.leaks, open(a.log, encoding="utf-8", errors="replace").read())))
+
+    s = g.add_parser("play", help="partita completa: stesso percorso sul remaster, sull'originale emulato, sul telefono")
+    sg = s.add_subparsers(dest="action", required=True)
+    for name, hlp in (("run", "gioca uno o più percorsi in una partita sola"),
+                      ("variants", "gioca ogni variante in una partita sua"),
+                      ("check", "controlla la scrittura dei percorsi senza giocare")):
+        x = sg.add_parser(name, help=hlp)
+        x.add_argument("walkthrough", nargs="+")
+        x.add_argument("--adapter", required=True, help="file Python del repository privato, uno per ambiente")
+        if name != "check":
+            x.add_argument("--out", required=True)
+            x.add_argument("--option", action="append", default=[], metavar="CHIAVE=VALORE", help="per l'adattatore")
+            x.add_argument("--timeout", type=float, default=20, help="secondi perché una verifica diventi vera")
+            x.add_argument("--screenshots", action="store_true", help="una schermata per passo")
+        if name == "run":
+            x.add_argument("--resume", type=int, metavar="CAPITOLO", help="solo per scrivere il percorso: non è una prova completa")
+        if name == "variants":
+            x.add_argument("--jobs", type=int, default=2, help="partite insieme")
+        x.set_defaults(fn=cmd_play)
+    x = sg.add_parser("compare", help="stato passo per passo: originale contro remaster")
+    x.add_argument("original"); x.add_argument("remaster")
+    x.add_argument("--keys", help="chiavi dello stato, separate da virgola (default: quelle in comune)")
+    x.set_defaults(fn=lambda a: _test(_friendly(playthrough.compare, a.original, a.remaster,
+                                                a.keys.split(",") if a.keys else None)))
+
     a = p.parse_args(argv)
     _project_defaults(a)
     return a.fn(a)
@@ -737,6 +773,53 @@ def _project_defaults(a):
     if need_cp:
         a.codepage = (data.get("game") or {}).get("codepage") or a.codepage[5:]
     a.credits_per_char = float((data.get("voice") or {}).get("credits_per_char") or 0) or None
+
+
+def _test(res):
+    """Print a result with "ok" and exit with 1 when it is false, so that scripts can rely on it."""
+    out(res)
+    if not res["ok"]:
+        sys.exit(1)
+
+
+def cmd_play(a):
+    mod = _friendly(playthrough.load_adapter, a.adapter)
+    if a.action == "check":
+        verbs = getattr(mod, "VERBS", None)
+        res = {w: len(_friendly(playthrough.load, w, verbs)) for w in a.walkthrough}
+        return out({"steps": res, "verbs_checked": verbs is not None})
+    if a.action == "variants":
+        return _play_variants(a)
+    opts = dict(o.partition("=")[::2] for o in a.option)
+    opts["out"] = os.path.abspath(a.out)
+    os.makedirs(a.out, exist_ok=True)
+    game = _friendly(mod.create, opts)
+    try:
+        res = _friendly(lambda: playthrough.play(a.walkthrough, game, a.out, a.timeout, resume=a.resume,
+                                                 screenshots=a.screenshots,
+                                                 log=lambda *m: print(*m, file=sys.stderr, flush=True)))
+    finally:
+        game.close()
+    _test(res)
+
+
+def _play_variants(a):
+    """Each variant in its own process and its own game: one cannot leave a wrong state to the next."""
+    import subprocess
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(w):
+        dst = os.path.join(a.out, os.path.splitext(os.path.basename(w))[0])
+        cmd = [sys.executable, os.path.abspath(__file__), "play", "run", w, "--adapter", a.adapter, "--out", dst,
+               "--timeout", str(a.timeout), *(x for o in a.option for x in ("--option", o))]
+        r = subprocess.run(cmd + (["--screenshots"] if a.screenshots else []), capture_output=True, text=True)
+        try:
+            return w, json.loads(r.stdout)
+        except ValueError:
+            return w, {"ok": False, "failed": {"why": (r.stderr.strip().splitlines() or ["nessuna uscita"])[-1]}}
+    with ThreadPoolExecutor(max(1, a.jobs)) as pool:
+        res = dict(pool.map(one, a.walkthrough))
+    _test({"ok": all(r["ok"] for r in res.values()), "variants": res})
 
 
 def cmd_qa_coverage(a):

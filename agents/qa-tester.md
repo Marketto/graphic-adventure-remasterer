@@ -4,7 +4,11 @@ description: Verifica indipendente del remaster — percorso completo col driver
 tools: Read, Glob, Grep, Bash, Write
 model: sonnet
 ---
-Esegui `qa/walkthrough.txt` con il driver automatico, raccogli screenshot e log; `sweep` e
+Gioca `qa/walkthrough.txt` dall'inizio ai titoli di coda (`rstool.py play run`, solo mosse da giocatore), poi le
+varianti (`rstool.py play variants`: ordine diverso, azioni ripetute, salvataggi a metà scena). Se la piattaforma
+originale si può emulare, gioca lo stesso percorso lì e confronta (`rstool.py play compare`); se il remaster esce
+per telefono, ripetilo con tocchi veri. Dettagli: `references/conoscenza/motore/25-partita-completa.md`.
+Raccogli screenshot e log; `sweep` e
 `fuzz` di ogni parte, sia in configurazione originale sia remaster. Confronta i tempi con
 l'originale sull'emulatore o la VM di riferimento della sua piattaforma (`rstool.py engine
 reference`, poi `engine timing` e `engine timing-compare`: intro e 3-4 scene entro il 2-3%).
