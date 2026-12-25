@@ -42,6 +42,8 @@ function pickSignal(ms, o = WAITING) {
 }
 
 // ---- drawing ----
+// iris: the scale shrinks the black ring too, so it stops at a small hole (600 * .12 = 72vmax still covers the corners)
+// and a plain cover shuts it: down to scale(0) the ring itself would vanish and the scene would show again.
 const WAITING_CSS = `
 .rw{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:5;--c:#111;--e:#c9a227;--t:.35s;--d:0s}
 .rw i{position:absolute;display:block;background:var(--c);animation:var(--t) ease-in var(--d) both}
@@ -51,18 +53,20 @@ const WAITING_CSS = `
 .rw-curtain i:last-of-type{right:0;border-left:3px solid var(--e);animation-name:rw-right}
 .rw-slide i{inset:0;border-right:3px solid var(--e);animation-name:rw-left}
 .rw-slide.open i{animation-name:rw-right}
-.rw-iris i{left:50%;top:50%;width:160vmax;height:160vmax;margin:-80vmax;border-radius:50%;background:none;box-shadow:0 0 0 160vmax var(--c);animation-name:rw-iris}
+.rw-iris i:first-of-type{left:50%;top:50%;width:144vmax;height:144vmax;margin:-72vmax;border-radius:50%;background:none;box-shadow:0 0 0 600vmax var(--c);animation-name:rw-iris}
+.rw-iris i:last-of-type{inset:0;animation-name:rw-shut}
 .rw-fade i{inset:0;animation-name:rw-fade}
 .rw b{position:absolute;width:22px;height:22px;margin:-11px;border-radius:50%;background:var(--e);animation:rw-pulse .7s ease-in-out infinite alternate}
 @keyframes rw-left{from{transform:translateX(-101%)}to{transform:none}}
 @keyframes rw-right{from{transform:translateX(101%)}to{transform:none}}
-@keyframes rw-iris{from{transform:scale(1)}to{transform:scale(0)}}
+@keyframes rw-iris{from{transform:scale(1)}to{transform:scale(.12)}}
+@keyframes rw-shut{0%,80%{opacity:0}to{opacity:1}}
 @keyframes rw-fade{from{opacity:0}to{opacity:1}}
 @keyframes rw-pulse{from{opacity:.35;transform:scale(.7)}to{opacity:1;transform:scale(1.1)}}`;
 
 // style: "curtain" (theatre, farce), "slide" (comic pages, travel), "iris" (cartoon, silent film), "fade" (sober, dark)
 function createWaiting(host, { style = "fade", color, edge, closeMs = 350, ...times } = {}) {
-  const STYLES = { curtain: 2, slide: 1, iris: 1, fade: 1 };
+  const STYLES = { curtain: 2, slide: 1, iris: 2, fade: 1 };
   if (!STYLES[style]) throw new Error(`stile «${style}»: ${Object.keys(STYLES).join(", ")}`);
   const o = { ...WAITING, ...times }, doc = host.ownerDocument, win = doc.defaultView;
   if (!doc.getElementById("rw-css")) {
