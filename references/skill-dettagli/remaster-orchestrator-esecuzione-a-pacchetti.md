@@ -15,6 +15,11 @@ dipendenze lo permettono (stesso gruppo `G`), altrimenti in sequenza.
   ingresso e di uscita, budget di token, cancelli da rispettare, cosa riportare (fatto, file,
   problemi, token usati). Al massimo 3-4 sotto-sessioni insieme. Registra
   `rstool.py plan update <id> --status running --task-id <id del task>`.
+- **A tappe**: ogni turno rilegge tutto il contesto. In un progetto reale 5 agenti oltre i 200 turni hanno
+  consumato il 29% dei token di dieci giorni. A circa 120 turni, o vicino al budget, l'agente scrive le consegne
+  (modello `references/templates/consegne.md`, in `.tmp/consegne/` del repository privato) e chiude; il
+  resto diventa un pacchetto nuovo che parte da quel file. La sessione principale fa lo stesso a ogni PR chiusa.
+- **Compiti meccanici** (lanciare prove, confronti, controlli): modello economico, solo l'esito in risposta.
 - **La sessione principale resta libera**: non aspettare in primo piano. Parla con l'utente e,
   quando chiede lo stato, rispondi con `rstool.py plan status` (fatti, in corso, pronti, fermi,
   falliti) e una riga per pacchetto in corso.
@@ -28,6 +33,8 @@ dipendenze lo permettono (stesso gruppo `G`), altrimenti in sequenza.
   dell'errore, unità già fatte da saltare, pacchetto più piccolo) e rilancialo; `to_stop`
   (tentativi esauriti, limite di token superato) → fermalo, segna `stopped`, spezza o rimanda e
   **dillo all'utente** con il motivo. Ogni riavvio o arresto si scrive nella nota del pacchetto.
+- **Pulizia**: un pacchetto chiuso non lascia build, worktree o registrazioni; si toglie solo ciò che ha
+  creato, dopo aver controllato che non ci siano modifiche non salvate.
 - I **cancelli** (galleria 16:9, cast voci, preventivo di ogni lotto a pagamento, rilascio)
   restano: un pacchetto che arriva a un cancello si ferma, prepara il materiale e lo riporta;
   chiedi tu all'utente e lanci il seguito solo dopo il sì.

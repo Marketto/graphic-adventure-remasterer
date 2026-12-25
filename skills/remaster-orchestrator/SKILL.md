@@ -29,7 +29,8 @@ deve sempre poter tornare all'originale in tempo reale (tasto di toggle, default
 Valgono le regole comuni (`${CLAUDE_PLUGIN_ROOT}/references/regole-comuni.md`): uso prima del lavoro,
 spese, motore/contenuto, scelte su pagina, repository, privacy. In più, per l'orchestratore:
 - **Repository privato** del gioco dal modello `${CLAUDE_PLUGIN_ROOT}/references/templates/progetto-privato/`
-  (`CLAUDE.md` con router richiesta → skill → agente, `docs/`, `.claude/`, `engine/patches/`, `tools/`,
+  (`CLAUDE.md` con router richiesta → skill → agente, `docs/`, `.claude/`, `engine/patches/`, `tools/`
+  con i comandi pronti `stato.sh`, `doc.sh` e `chiudi.sh`,
   `assets/`), con gli hook di `rstool.py project hooks <repo>`. Le sessioni ripartono da lì, non dalla chat.
   Nella suite (pubblica) solo tecniche generalizzate; `tools/ip_guard.py` deve passare.
 - **Flusso a PR** con revisione dell'agente `revisore`; versioni `patch-N` mai riusate; un bug corretto
@@ -189,7 +190,8 @@ la direzione presto.
 
 ## Fase 4 — QA (subagente `qa-tester`)
 Regressione visiva tra una passata e l'altra (`review diff`) e peso del pacchetto per telefono e
-web (`release budget`) fanno parte della QA.
+web (`release budget`) fanno parte della QA. Gli esiti stanno nel registro (`qa record`); prima del
+rilascio `qa coverage` dice cosa non è ancora provato, versione per versione.
 Percorso completo con il driver automatico, screenshot affiancati, test del toggle in ogni
 schermata tipo, salva/carica in ogni parte, controllo testi (troncamenti, glifi mancanti),
 sincronia voci, fluidità di mouse e tasti (`engine controls`), menu nel tema del gioco, manuale
