@@ -24,12 +24,31 @@ PROMPT = ("Extend this hand-painted background of a 1990s point-and-click advent
 DARK = " The scene is dark: keep the extended areas equally dark and painted, no light paper."
 
 
-def estimate(scenes, attempts=2, price=PRICE_USD, accept_first=0.65):
+# A band wider than this share of the picture is painted one side at a time: on a canvas that is mostly empty the
+# model copies the scene beside itself, and the whole picture would lose detail to stay under one megapixel.
+WIDE_BAND = 0.15
+SIDE_CONTEXT = 0.5          # columns of the drawing shown next to the band, as a share of the picture
+MAX_PIXELS = 1_000_000      # above one megapixel the service charges more
+CANVAS_STEP = 32            # the service rounds the sides to multiples of this and would shift the picture
+
+
+def per_side(width, side):
+    return side > width * WIDE_BAND
+
+
+def canvas_size(w, h, scale):
+    """Canvas for a w x h picture: at most `scale` times it, under MAX_PIXELS, sides multiple of CANVAS_STEP."""
+    k = min(scale, (MAX_PIXELS / (w * h)) ** 0.5)
+    down = lambda v: max(CANVAS_STEP, int(v * k) // CANVAS_STEP * CANVAS_STEP)  # noqa: E731
+    return down(w), down(h)
+
+
+def estimate(scenes, attempts=2, price=PRICE_USD, accept_first=0.65, sides=1):
     """Quote: worst case (every scene uses all attempts) and the likely case seen on the
     reference project (~2/3 accepted at the first attempt)."""
-    worst = scenes * attempts
-    likely = scenes * (accept_first + (1 - accept_first) * attempts)
-    return {"scenes": scenes, "max_images": worst, "max_usd": round(worst * price, 2),
+    worst = scenes * attempts * sides
+    likely = scenes * (accept_first + (1 - accept_first) * attempts) * sides
+    return {"scenes": scenes, "images_per_scene": sides, "max_images": worst, "max_usd": round(worst * price, 2),
             "likely_images": int(round(likely)), "likely_usd": round(likely * price, 2),
             "price_per_image_usd": price,
             "note": "prezzo indicativo: verificalo sul sito prima di chiedere l'approvazione"}
@@ -88,8 +107,24 @@ def fill_function(budget, key=None, canvas_scale=1.5, poster=None, seed=None):
     post = poster or (lambda payload: _post(payload, key))
 
     def fill(img, mask):
+        """Narrow bands in one image; wide ones one side at a time, each on its own canvas."""
+        free = np.nonzero(~(mask > 0).any(0))[0]
+        if not len(free):
+            return paint(img, mask)
+        x0, x1, w = int(free[0]), int(free[-1]) + 1, img.shape[1]
+        if not (per_side(x1 - x0, x0) or per_side(x1 - x0, w - x1)):
+            return paint(img, mask)
+        out, ctx = img.copy(), int(SIDE_CONTEXT * (x1 - x0))
+        for a, b, cut in ((0, x0, slice(0, min(w, x0 + ctx))), (x1, w, slice(max(0, x1 - ctx), w))):
+            if b > a:
+                painted = np.zeros_like(img)
+                painted[:, cut] = paint(img[:, cut], mask[:, cut])
+                out[:, a:b] = painted[:, a:b]
+        return out
+
+    def paint(img, mask):
         h, w = img.shape[:2]
-        W, H = int(round(w * canvas_scale)), int(round(h * canvas_scale))
+        W, H = canvas_size(w, h, canvas_scale)
         im = Image.fromarray(img).resize((W, H), Image.LANCZOS)
         mk = Image.fromarray((mask > 0).astype(np.uint8) * 255).resize((W, H), Image.NEAREST)
         known = np.asarray(im.convert("L"))[np.asarray(mk) == 0]
