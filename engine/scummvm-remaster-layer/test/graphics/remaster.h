@@ -4,6 +4,7 @@
 #include "common/fs.h"
 
 #include "engines/remaster/compositor.h"
+#include "image/png.h"
 #include "engines/remaster/keys.h"
 
 #include "../system/null_osystem.h"
@@ -131,6 +132,93 @@ public:
 			TS_ASSERT_EQUALS(pack.backgroundPath("part1/room"), "gfx/bg/part1_room");
 			TS_ASSERT_EQUALS(pack.backgroundPath("part1/room", true), "gfx/bg/part1_room.wide");
 			TS_ASSERT(pack.backgroundPath("yard", true).empty());
+		}
+		ConfMan.removeKey("path", Common::ConfigManager::kTransientDomain);
+		Common::uninstall_null_g_system();
+#endif
+	}
+
+	static void writePicture(const Common::FSNode &dir, const char *name, int w, int h, uint32 centre, uint32 side, int left) {
+		Graphics::Surface s;
+		s.create(w, h, argb());
+		for (int y = 0; y < h; y++)
+			for (int x = 0; x < w; x++)
+				*(uint32 *)s.getBasePtr(x, y) = (x < left || x >= w - left) ? side : centre;
+		Common::SeekableWriteStream *f = dir.getChild(name).createWriteStream(false);
+		Image::writePNG(*f, s);
+		f->finalize();
+		delete f;
+		s.free();
+	}
+
+	void test_backgrounds_decoded_once() {
+#if NULL_OSYSTEM_IS_AVAILABLE && defined(USE_PNG)
+		Common::install_null_g_system();
+		Common::FSNode game(Common::Path("test/remaster.tmp"));
+		Common::FSNode dir = game;
+		const char *const sub[] = { "remaster", "gfx", "bg" };
+		for (uint i = 0; i <= ARRAYSIZE(sub); i++) {
+			if (!dir.exists())
+				dir.createDirectory();
+			if (i < ARRAYSIZE(sub))
+				dir = dir.getChild(sub[i]);
+		}
+		const uint32 kCentre = 0xff204060, kSide = 0xff806040, kOther = 0xff00ff00;
+		const char *const names[] = { "a", "b", "c", "d" };
+		for (uint i = 0; i < ARRAYSIZE(names); i++) {
+			Common::String n = names[i];
+			writePicture(dir, (n + ".png").c_str(), 8, 4, kOther, kOther, 0);
+			writePicture(dir, (n + ".wide.png").c_str(), 12, 4, kCentre, kSide, 2);
+			Common::SeekableWriteStream *f = dir.getChild(n + ".wide.json").createWriteStream(false);
+			f->writeString("{\"left\": 1, \"right\": 1}");
+			f->finalize();
+			delete f;
+		}
+		writePicture(dir, "d.it.png", 8, 4, kOther, kOther, 0);	// translated, its wide version is not
+		ConfMan.setPath("path", game.getPath(), Common::ConfigManager::kTransientDomain);
+		{
+			Remaster::AssetPack pack;
+			TS_ASSERT(pack.open());
+			Remaster::Compositor comp(pack, 2, 4, 2, argb());
+			comp.setMaxExtension(1, 1);
+			byte pal[768];
+			makePalette(pal);
+			comp.setPalette(pal, 0, 256);
+			Graphics::Surface bg;
+			bg.create(4, 2, Graphics::PixelFormat::createFormatCLUT8());
+			memset(bg.getPixels(), 9, 8);
+			comp.setBackground("a", bg, pal, 0, 0, true);
+			TS_ASSERT_EQUALS(comp.decodedPictures(), 1u);	// only the wide one, its centre is the scene
+			comp.beginScene(4, 2);
+			const Graphics::Surface &out = comp.compose(bg, 0, 0);
+			TS_ASSERT_EQUALS(px(out, 0, 0), kSide);
+			TS_ASSERT_EQUALS(px(out, 2, 0), kCentre);
+			TS_ASSERT_EQUALS(px(out, 9, 3), kCentre);
+			TS_ASSERT_EQUALS(px(out, 11, 3), kSide);
+			comp.setBackground("b", bg, pal, 0, 0, true);
+			comp.setBackground("a", bg, pal, 0, 0, true);
+			comp.setBackground("c", bg, pal, 0, 0, true);
+			comp.setBackground("a", bg, pal, 0, 0, true);
+			TS_ASSERT_EQUALS(comp.decodedPictures(), 3u);	// coming back is free
+			comp.setBackground("d", bg, pal, 0, 0, true);	// b, the oldest, goes
+			comp.setBackground("a", bg, pal, 0, 0, true);
+			TS_ASSERT_EQUALS(comp.decodedPictures(), 4u);
+			comp.setBackground("b", bg, pal, 0, 0, true);
+			TS_ASSERT_EQUALS(comp.decodedPictures(), 5u);
+			comp.setBackground("a", bg, pal, 0, 0, false);	// 4:3: the plain picture
+			TS_ASSERT_EQUALS(comp.decodedPictures(), 6u);
+			comp.beginScene(4, 2);
+			TS_ASSERT_EQUALS(px(comp.compose(bg, 0, 0), 2, 0), kOther);
+			pack.setLanguage("it");
+			comp.setBackground("d", bg, pal, 0, 0, true);
+			TS_ASSERT_EQUALS(comp.decodedPictures(), 8u);	// a different drawing: both
+			comp.beginScene(4, 2);
+			const Graphics::Surface &it = comp.compose(bg, 0, 0);
+			TS_ASSERT_EQUALS(px(it, 0, 0), kSide);
+			TS_ASSERT_EQUALS(px(it, 2, 0), kOther);
+			comp.setBackground("nowhere", bg, pal, 0, 0, true);
+			TS_ASSERT_EQUALS(comp.decodedPictures(), 8u);
+			bg.free();
 		}
 		ConfMan.removeKey("path", Common::ConfigManager::kTransientDomain);
 		Common::uninstall_null_g_system();
