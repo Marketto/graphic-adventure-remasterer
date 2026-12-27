@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import importlib
 
 _MODULES = ("assets audio audio_midi audio_sf2 controls detect extract falai font font_bitmap gfx hints keys "
-            "loading manual plan platforms playthrough project qa rawframe recipe release review style regia text theme timing "
+            "loading manual plan platforms playthrough progress project qa rawframe recipe release review style regia text theme timing "
             "transcribe usage video voice voiceref voiceseg widescreen").split()
 
 
@@ -746,6 +746,11 @@ def main(argv=None):
     for z in (x, y):
         z.add_argument("--repo", default=".", help="repository del motore")
         z.add_argument("--register", default="qa/proofs.tsv")
+    x = sg.add_parser("progress", help="completamento dei giochi nel motore: tabella e pagina in pixel art")
+    x.add_argument("data", help="JSON con voci, pesi e quote (esempio: references/progress.example.json)")
+    x.add_argument("--out", help="pagina HTML in un solo file")
+    x.add_argument("--repo", metavar="PROPRIETARIO/NOME", help="legge con gh lo stato vero delle PR")
+    x.set_defaults(fn=cmd_progress)
     x = sg.add_parser("magic-numbers", help="numeri nuovi senza nome nelle righe aggiunte da una patch C/C++")
     x.add_argument("diff", help="file .patch o .diff")
     x.set_defaults(fn=cmd_magic_numbers)
@@ -861,6 +866,20 @@ def cmd_qa_coverage(a):
         out(res)
     else:
         print(qa.coverage_markdown(res, versions))
+
+
+def cmd_progress(a):
+    data = _friendly(progress.load, a.data)
+    if a.repo:
+        for note in progress.refresh(data, a.repo):
+            print(f"avviso: {note}", file=sys.stderr)
+    games = _friendly(progress.compute, data)
+    if a.out:
+        text = _friendly(progress.page, data, games)
+        os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
+        with open(a.out, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+    print(progress.table(games))
 
 
 def cmd_magic_numbers(a):
