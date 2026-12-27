@@ -1,0 +1,8 @@
+{
+  "_nota": "Un passo generico per `gfx walk`. Uno per personaggio: gli angoli si leggono dai fotogrammi originali della camminata di profilo. legs = [coscia, stinco, piede] a intervalli uguali, dal passo aperto con questa gamba avanti; gradi dalla verticale, positivi in avanti; piede 0 = piatto, negativo = tallone alzato. L'altra gamba è la stessa sfasata di mezzo ciclo. delay = quanto l'avambraccio arriva in ritardo, in cicli. weight: inclinazioni in gradi, sway in pixel su una figura di 630.",
+  "legs": [[25, 3, 9], [15, 4, 6], [3, -4, 0], [-10, -24, -22], [2, -54, -52], [20, -22, -12]],
+  "arms": {"upper": [-5, 30], "fore": [27, 27], "delay": 0.08, "hand_drag": 15},
+  "turn": {"shoulders": 16, "pelvis": 9, "delay": 0.04},
+  "spine": {"pelvis": 3.0, "chest": 4.2, "head": -0.5, "bounce": 2.4},
+  "weight": {"shoulders": 2.4, "pelvis": 2.6, "sway": 7.5}
+}

@@ -1,0 +1,127 @@
+"""One walking motion for every direction, and the training set from the reviews (synthetic drawings)."""
+import json
+import os
+import sys
+
+import numpy as np
+import pytest
+from PIL import Image, ImageDraw
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import _cli  # noqa: E402
+from remaster_tools import trainset, walk  # noqa: E402
+
+REF = os.path.join(os.path.dirname(__file__), "..", "..", "references")
+STEP = json.load(open(os.path.join(REF, "passo.example.json"), encoding="utf-8"))
+BLUE, RED, SKIN, WHITE = (60, 110, 200, 255), (190, 40, 40, 255), (240, 180, 140, 255), (245, 245, 245, 255)
+
+
+def _limbs(d, x, top, w, parts):
+    for h, c in parts:
+        d.rectangle([x - w, top, x + w, top + h], fill=c)
+        top += h
+
+
+@pytest.fixture(scope="module")
+def puppet(tmp_path_factory):
+    """157 px tall: a quarter of the size the constants were tuned on"""
+    t = tmp_path_factory.mktemp("walk")
+    side, body, front = (Image.new("RGBA", (120, 176)) for _ in range(3))
+    for im in (side, body, front):
+        d = ImageDraw.Draw(im)
+        d.ellipse([50, 5, 70, 34], fill=SKIN)
+        d.rectangle([48, 34, 72, 84], fill=RED)
+    d = ImageDraw.Draw(side)
+    _limbs(d, 60, 84, 8, [(66, BLUE)])
+    d.rectangle([52, 150, 82, 158], fill=WHITE)
+    _limbs(d, 40, 40, 4, [(48, RED), (12, SKIN)])
+    d = ImageDraw.Draw(front)
+    d.rectangle([44, 34, 76, 92], fill=RED)
+    for x, s in ((52, -1), (68, 1)):
+        _limbs(d, x, 92, 7, [(48, BLUE)])
+        d.rectangle([x - 7 + 2 * s, 140, x + 7 + 2 * s, 152], fill=WHITE)
+    for x in (38, 82):
+        _limbs(d, x, 38, 4, [(48, RED), (12, SKIN)])
+    for im, n in ((side, "s"), (body, "b"), (front, "f")):
+        im.save(t / f"{n}.png")
+    leg = lambda x: {"mask": [[x - 8, 90], [x + 8, 90], [x + 8, 140], [x - 8, 140]], "joints": [[x, 92], [x, 114], [x, 139]],  # noqa: E731
+                     "shoe": [[x - 12, 140], [x + 12, 140], [x + 12, 153], [x - 12, 153]]}
+    arm = lambda x: {"mask": [[x - 6, 36], [x + 5.5, 36], [x + 5.5, 100], [x - 6, 100]], "joints": [[x, 40], [x, 62], [x, 85], [x, 98]]}  # noqa: E731
+    face = {"image": "f.png", "height": 157, "axis": 60, "half_width": 16, "neck": 34, "chest": 54, "waist": 75, "crotch": 92, "ground": 152,
+            "arm_left": arm(38), "arm_right": arm(82), "leg_left": leg(52), "leg_right": leg(68)}
+    spec = {"motion": STEP, "views": {
+        "right": {"image": "s.png", "body": "b.png", "height": 157, "ground": 160,
+                  "leg": {"mask": [[50, 82], [70, 82], [84, 149], [84, 160], [50, 160]], "joints": [[60, 86], [60, 118], [60, 148]], "foot": [[52, 158], [70, 158], [82, 158]]},
+                  "arm": {"mask": [[34, 38], [46, 38], [46, 102], [34, 102]], "joints": [[40, 42], [40, 64], [40, 88]], "pivot": [58, 42]},
+                  "far_shoulder": [62, 42], "spine": {"x": 60, "head": 15, "neck": 34, "shoulder": 42, "waist": 76, "hip": 84}},
+        "left": {"mirror": "right"}, "front": {"facing": "front", **face}, "back": {"facing": "back", **face}}}
+    p = t / "w.json"
+    p.write_text(json.dumps(spec))
+    return p
+
+
+def test_every_direction_from_one_motion(puppet, tmp_path):
+    r = json.loads(_cli.run(["gfx", "walk", puppet, "--out", tmp_path, "--frames", 4], check=True).stdout)
+    assert set(r["views"]) == {"right", "left", "front", "back"} and not any(v["cut_at_the_border"] for v in r["views"].values())
+    a = [np.asarray(Image.open(tmp_path / "right" / f"0{i}.png")).astype(int) for i in range(4)]
+    b = np.asarray(Image.open(tmp_path / "left" / "00.png")).astype(int)
+    assert np.abs(a[0] - b[:, ::-1]).max() <= 1                                # with nothing printed, left is the mirror of right
+    assert Image.open(tmp_path / "right.png").size == (480, 176)
+    for q in a:                                                                # the lowest foot stays on the ground
+        assert abs(np.where((q[..., 3] > 128).any(1))[0].max() - 160) <= 2
+
+
+def test_the_cycle_closes_and_the_other_leg_does_the_same(puppet):
+    m = walk.Motion(STEP)
+    assert np.allclose(m.leg(0), m.leg(1)) and np.allclose(m.leg(0), STEP["legs"][0]) and np.allclose(m.leg(.5), STEP["legs"][3])
+    assert abs(m.leg(.999)[0] - m.leg(.001)[0]) < .5
+    a, b = m.arm_angles(0), m.arm_angles(.5)
+    assert a[0] < 0 < b[0]                                                      # leg in front, arm of the same side behind
+    v, _ = walk.load(str(puppet))
+    assert np.abs(v["front"](0.) - v["front"](1.)).max() < 1e-3
+
+
+def test_bones_keep_their_length_in_every_pose():
+    for an in ((0, 25, 3), (0, 2, -54), (0, -10, -24)):
+        s, p, _ = walk.axis((0, 0), [50, 40], [*an, an[-1]], 20, 30, 4)
+        k = [int(np.searchsorted(s, v)) for v in (0, 50, 90)]
+        assert abs(np.hypot(*np.diff(p[k[0]:k[2] + 1], axis=0).T).sum() - 90) < 1.5
+
+
+def test_facing_views_use_depth(puppet):
+    """in front view the leg left behind is shorter on the picture and its shoe is higher"""
+    v, _ = walk.load(str(puppet))
+    f = v["front"](1 / 6)                                                       # left foot planted, right foot lifted behind
+    white = (f[..., 3] > .5) & (f[..., :3].min(2) > 170)
+    low = [np.where(white[:, s].any(1))[0].max() for s in (slice(0, 54), slice(67, 120))]    # away from the middle, where they overlap
+    assert low[0] - low[1] >= 2
+
+
+def test_a_profile_is_needed(tmp_path):
+    (tmp_path / "x.json").write_text(json.dumps({"motion": STEP, "views": {}}))
+    with pytest.raises(ValueError, match="profilo"):
+        walk.load(str(tmp_path / "x.json"))
+
+
+def test_training_set(tmp_path):
+    for i, c in enumerate(("red", "blue", "green", "red")):
+        Image.new("RGB", (64, 48), c).save(tmp_path / f"{i}.png")
+    it = [{"image": "0.png", "verdict": "approvata", "rights": "proprie", "caption": "a pier"},
+          {"image": "1.png", "verdict": "approvata", "rights": "licenza del gioco", "caption": "a man", "subject": "tizio", "holdout": True},
+          {"image": "2.png", "verdict": "bocciata", "rights": "proprie", "caption": "x", "reason": "volto diverso"},
+          {"image": "3.png", "verdict": "approvata", "rights": "proprie", "caption": "again"}]
+    p = tmp_path / "a.json"
+    p.write_text(json.dumps({"triggers": {"stile": "inkscene"}, "items": it}))
+    r = json.loads(_cli.run(["gfx", "train-set", p, "--out", tmp_path / "o"], check=True).stdout)
+    assert r["counts"] == {"stile/addestramento": 1, "tizio/prova": 1, "stile/bocciate": 1} and r["public_release"] is False and r["notes"]
+    assert next((tmp_path / "o/stile/addestramento").glob("*.txt")).read_text() == "inkscene, a pier\n"
+    it[2].pop("reason")
+    p.write_text(json.dumps({"items": it}))
+    with pytest.raises(ValueError, match="motivo"):
+        trainset.build(str(p), str(tmp_path / "o2"))
+
+
+def test_examples_are_valid():
+    s = json.load(open(os.path.join(REF, "camminata.example.json"), encoding="utf-8"))
+    assert {"destra", "sinistra", "fronte"} == set(s["views"]) and os.path.exists(os.path.join(REF, s["motion"]))
+    json.load(open(os.path.join(REF, "addestramento.example.json"), encoding="utf-8"))

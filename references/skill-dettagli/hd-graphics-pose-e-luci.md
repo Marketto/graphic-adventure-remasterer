@@ -21,7 +21,7 @@ Tutto gira in locale e gratis. Le immagini del gioco restano nel repository priv
    si agganciano al loro asse tra due articolazioni, con qualunque inclinazione (`bone`, `references/decal-arto.example.json`).
    `yaw` positivo o negativo secondo il lato verso cui gira. Nella vista speculare il segno non si specchia: si riproietta dal disegno originale.
 8. Confronta il risultato con la guida: posa, dita, accessori, oggetti comparsi dal nulla. Si riprende dalla guida ciò che è cambiato.
-9. Le pose passano solo se il **ciclo intero** regge in movimento, con le stesse misure in ogni fotogramma.
+9. Le animazioni non si disegnano posa per posa: dai disegni approvati di fronte, profilo e spalle si passa allo scheletro (`hd-graphics-animazioni.md`).
 
 ## Scena
 1. Ridisegna la scena intera. 2. `gfx tone <nuova> <originale ingrandito>`. 3. Bande: schizzo in prospettiva, poi `gfx redraw`
@@ -31,4 +31,5 @@ insieme al pezzo originale accanto; trame ripetute prolungate a 1x. 4. `gfx reli
 ## Revisione
 Pagina **privata** con originale, nuova e precedente; note per punto e giudizio per immagine; elenco di cosa è corretto e cosa resta.
 Ogni nota che vale in generale diventa una regola scritta. Le immagini approvate si conservano con guida, prompt e seme:
-sono il materiale per un modello su misura (`../conoscenza/grafica/15-modello-su-misura.md`).
+si registrano con `gfx train-set` e sono il materiale per un modello su misura (`../conoscenza/grafica/15-modello-su-misura.md`).
+**Approvare una cosa per volta**: disegni fermi, poi proporzioni, poi movimento. Una correzione sui disegni arriva da sola in tutti i fotogrammi.

@@ -1,0 +1,389 @@
+"""Walk cycles from the approved drawings: one 3D motion, projected in every direction.
+
+No frame is generated. The limbs of the approved drawings are bent along their bones, so face, sizes, colours and ink
+stay the same in every frame, and the cycle can have as many frames as wanted. The motion is one for all the views:
+angles in the plane of the step, turn of shoulders and pelvis, bend of the spine, weight. Side views fold the limbs in
+the picture plane; front and back views project the same angles in depth (foreshortening, size, shade, overlap).
+Specs: references/camminata.example.json (drawings) and references/passo.example.json (motion)."""
+import json
+import os
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+from scipy import ndimage as ndi
+from scipy.interpolate import CubicSpline
+from scipy.spatial import cKDTree
+
+from . import decal
+
+REF = 630.                                                                # the constants were tuned on a figure this tall
+TAU = 2 * np.pi
+
+
+def _smooth(t):
+    t = np.clip(t, 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def _over(base, top):
+    return top + base * (1 - top[..., 3:])
+
+
+def _sample(img, x, y):
+    return np.dstack([ndi.map_coordinates(img[..., c], [y, x], order=1, mode="constant") for c in range(img.shape[2])])
+
+
+class Motion:
+    """t in turns: 0 = open step, this leg in front. Angles in degrees from straight down, positive forward."""
+
+    def __init__(self, spec):
+        self.k = np.asarray(spec["legs"], float)                          # thigh, shin, foot at equal intervals from t = 0
+        n = len(self.k)
+        self.leg_at = CubicSpline(np.arange(n + 1) / n, np.vstack([self.k, self.k[:1]]), bc_type="periodic")
+        self.arm = {"upper": [-5, 30], "fore": [27, 27], "delay": .08, "hand_drag": 15, **spec.get("arms", {})}
+        self.turn = {"shoulders": 16, "pelvis": 9, "delay": .04, **spec.get("turn", {})}
+        self.tilt = {"shoulders": 2.4, "pelvis": 2.6, "sway": 7.5, **spec.get("weight", {})}
+        self.lean = {"pelvis": 3., "chest": 4.2, "head": -.5, "bounce": 2.4, **spec.get("spine", {})}
+
+    def leg(self, t):
+        return self.leg_at(t % 1)
+
+    def arm_angles(self, t):
+        """upper arm, forearm, hand of the arm on the side of the leg at phase t; each one follows late the one that drags it"""
+        f, a = TAU * t, self.arm
+        fore = a["fore"][0] - a["fore"][1] * np.cos(f - TAU * a["delay"])
+        return a["upper"][0] - a["upper"][1] * np.cos(f), fore, fore - a["hand_drag"] * np.sin(f - TAU * a["delay"] * 1.5)
+
+    def shoulders(self, t):
+        return self.turn["shoulders"] * np.cos(TAU * (t - self.turn["delay"]))
+
+    def pelvis(self, t):
+        return self.turn["pelvis"] * np.cos(TAU * t)
+
+    def spine(self, t):
+        """pelvis, chest, head: two swings per cycle, the head makes up for the chest and arrives last"""
+        f, s = 2 * TAU * t, self.lean
+        b = s["bounce"]
+        return s["pelvis"] + .67 * b * np.cos(f - .5), s["chest"] + b * np.cos(f - 1.1), s["head"] + 1.08 * b * np.cos(f - 2.2)
+
+    def tilts(self, t):
+        """shoulders and pelvis lean opposite ways, towards and away from the leg that carries the weight"""
+        return -self.tilt["shoulders"] * np.cos(TAU * (t - .4)), self.tilt["pelvis"] * np.cos(TAU * (t - .333))
+
+
+def axis(start, lengths, angles, before, after, soft, step=1.):
+    """centre line of a limb: angles = before the first joint, one per bone, after the last joint; bends are rounded"""
+    s = np.arange(-before, sum(lengths) + after, step)
+    a, k = np.full(len(s), np.radians(angles[0])), 0.
+    for i in range(1, len(angles)):
+        a += np.radians(angles[i] - angles[i - 1]) * _smooth((s - k) / (2 * soft) + .5)
+        k += lengths[i - 1] if i - 1 < len(lengths) else 0
+    d = np.stack([np.sin(a), np.cos(a)], 1)
+    p = np.cumsum(d, 0) * step
+    return s, p - p[int(round(before / step))] + np.asarray(start, float), d
+
+
+def ribbon(layer, src, dst, reach):
+    """bend a layer from one centre line to another: distances along the bone and across it do not change"""
+    h, w = layer.shape[:2]
+    (_, p0, d0), (_, p1, d1) = src, dst
+    lo = np.maximum(np.floor(p1.min(0) - reach), 0).astype(int)
+    hi = np.minimum(np.ceil(p1.max(0) + reach), [w, h]).astype(int)
+    out = np.zeros_like(layer)
+    if (hi <= lo).any():
+        return out
+    x, y = np.meshgrid(np.arange(lo[0], hi[0]), np.arange(lo[1], hi[1]))
+    q = np.stack([x.ravel(), y.ravel()], 1).astype(float)
+    _, i = cKDTree(p1).query(q)
+    r = q - p1[i]
+    across, along = r[:, 0] * d1[i, 1] - r[:, 1] * d1[i, 0], (r * d1[i]).sum(1)
+    m = p0[i] + across[:, None] * np.stack([d0[i, 1], -d0[i, 0]], 1) + along[:, None] * d0[i]
+    out[lo[1]:hi[1], lo[0]:hi[0]] = _sample(layer, m[:, 0].reshape(x.shape), m[:, 1].reshape(x.shape))
+    return out
+
+
+def _open(path):
+    a = np.asarray(Image.open(path).convert("RGBA")).astype(np.float32)
+    a[..., 3] /= 255
+    a[..., :3] *= a[..., 3:]                                               # premultiplied: layers add up without dark rims
+    return a
+
+
+def _mask(shape, poly, soft=.8):
+    h, w = shape[:2]
+    m = Image.new("L", (w * 2, h * 2))
+    ImageDraw.Draw(m).polygon([(x * 2, y * 2) for x, y in poly], fill=255)
+    return np.asarray(m.resize((w, h), Image.BOX).filter(ImageFilter.GaussianBlur(soft))).astype(np.float32) / 255
+
+
+def _angles(pts):
+    p = np.asarray(pts, float)
+    d = p[1:] - p[:-1]
+    return np.hypot(*d.T), np.degrees(np.arctan2(d[:, 0], d[:, 1]))
+
+
+class Profile:
+    """facing right. image: the approved drawing; body: the same without arms and legs (belt included)"""
+
+    def __init__(self, spec, base, motion):
+        self.m, self.s = motion, spec
+        img = _open(os.path.join(base, spec["image"]))
+        self.shape = img.shape
+        self.u = u = spec["height"] / REF
+        self.body = _open(os.path.join(base, spec["body"]))
+        self.part = {}
+        for k in ("leg", "arm"):
+            ln, an = _angles(spec[k]["joints"])
+            near = img * _mask(img.shape, spec[k]["mask"])[..., None]
+            before = [0 if k == "leg" else an[0]]                          # above the hip the pelvis does not follow the thigh
+            self.part[k] = (near, ln, an, axis(spec[k]["joints"][0], ln, [*before, *an, an[-1]], 70 * u, 120 * u, 17 * u))
+        self.foot = np.asarray(spec["leg"]["foot"], float)                  # heel, ball, toe: what touches the ground
+        g = np.arange(0, 1, 1 / 48)
+        raw = np.array([max(self._ground(self._leg(t, 1)), self._ground(self._leg(t + .5, -1))) for t in g])
+        self.low = CubicSpline(np.r_[g, 1], np.r_[(q := ndi.gaussian_filter1d(raw, 2.4, mode="wrap")), q[0]], bc_type="periodic")
+        mk = spec.get("mark")
+        if mk:
+            f = np.asarray(Image.open(os.path.join(base, mk["image"])).convert("RGB")).astype(np.float32)
+            self.mark = (f, _mask(f.shape, mk["mark"], .3))
+
+    def _leg(self, t, side):
+        _, ln, an, src = self.part["leg"]
+        a, b, f = self.m.leg(t)
+        v = (self.m.leg(t + .008)[1] - self.m.leg(t - .008)[1]) / .096
+        lag = np.clip(-v * .13, -8, 8) * self.s["leg"].get("loose", 1)      # wide hems and heavy cloth arrive late
+        x, y = self.s["leg"]["joints"][0]
+        dx = side * self.s.get("hip_half", 34 * self.u) * np.sin(np.radians(self.m.pelvis(t if side > 0 else t - .5)))
+        cut = .32 * ln[1]
+        return axis((x + dx, y), [ln[0], ln[1] - cut, cut], [0, a, b - .3 * lag, b + lag, an[-1] + f - self.s["leg"].get("foot_angle", 0)],
+                    70 * self.u, 120 * self.u, 17 * self.u)
+
+    def _ground(self, line):
+        _, ln, _, src = self.part["leg"]
+        n = float(sum(ln))
+        k0, k1 = np.searchsorted(src[0], n), np.searchsorted(line[0], n)
+        far = int(60 * self.u)
+        d0, d1 = src[2][k0 + far], line[2][k1 + far]
+        r = self.foot - src[1][k0]
+        return float((line[1][k1] + (r @ [d0[1], -d0[0]])[:, None] * [d1[1], -d1[0]] + (r @ d0)[:, None] * d1)[:, 1].max())
+
+    def _spine(self, t):
+        sp, h = self.s["spine"], self.shape[0]
+        p, c, q = np.radians(self.m.spine(t))
+        y = np.arange(h, dtype=float)
+        th = np.interp(y, [sp["head"], sp["neck"], sp["shoulder"], sp["waist"], sp["hip"]], [q, .8 * q + .2 * c, c, .6 * p, 0])
+        th = ndi.uniform_filter1d(th, max(1, int(25 * self.u)))
+        dx = np.cumsum(th[::-1])[::-1]                                       # the higher, the further it has moved
+        return th, dx - dx[int(sp["hip"])], sp["x"]
+
+    def _bent(self, img, field):
+        th, dx, cx = field
+        y, x = np.mgrid[0:self.shape[0], 0:self.shape[1]].astype(float)
+        x = x - dx[:, None]
+        return _sample(img, x, y - th[:, None] * (x - cx))
+
+    def frame(self, t, mirror=False):
+        m, s, u = self.m, self.s, self.u
+        near_leg, near_arm = self.part["leg"][0], self.part["arm"][0]
+        field = self._spine(t)
+        turn = s.get("shoulder_half", 46 * u) * np.sin(np.radians(m.shoulders(t))) * .7
+        out = np.zeros(self.shape, np.float32)
+        shade = np.array([s.get("far_shade", .8)] * 3 + [1], np.float32)
+        lim = []
+        for joint, dx, phase in ((s["arm"].get("pivot", s["arm"]["joints"][0]), -turn, t), (s["far_shoulder"], turn * .7, t + .5)):
+            x, y = joint[0] + dx, joint[1]
+            at = (x + field[1][int(y)], y + field[0][int(y)] * (x - field[2]))
+            a = m.arm_angles(phase)
+            lim.append(ribbon(near_arm, self.part["arm"][3], axis(at, self.part["arm"][1], [a[0], *a[:2], a[2]], 70 * u, 120 * u, 17 * u), 60 * u))
+        for layer in (lim[1] * shade, ribbon(near_leg, self.part["leg"][3], self._leg(t + .5, -1), 75 * u) * shade,
+                      ribbon(near_leg, self.part["leg"][3], self._leg(t, 1), 75 * u)):
+            out = _over(out, layer)
+        body = self.body
+        if s.get("mark"):
+            body = self._marked(80 - m.shoulders(t), mirror)
+        out = _over(_over(out, self._bent(body, field)), lim[0])
+        out = ndi.shift(out, (s["ground"] - float(self.low(t % 1)), 0, 0), order=1)
+        return out[:, ::-1] if mirror else out
+
+    def _marked(self, yaw, mirror):
+        """the print turns with the shoulders; in the mirrored view it is projected again, never flipped"""
+        k, (f, a) = self.s["mark"], self.mark
+        ax = k["axis"]
+        if mirror:
+            f, a, ax = f[:, ::-1], a[:, ::-1], f.shape[1] - 1 - ax
+        if yaw > 96:
+            return self.body
+        o, al = decal.project(f, a, ax, k["rows"], k["edge"], np.radians(yaw), np.zeros(self.shape), k.get("dy", 0), k.get("slant", 0), ss=2)
+        al = (al * (self.body[..., 3] > .5)).astype(np.float32)[..., None]
+        return self.body * (1 - al) + np.dstack([o[..., :3] * (self.body[..., 3:] > .5), al]).astype(np.float32)
+
+
+class Facing:
+    """front (depth = 1) or back (depth = -1). Every limb is read row by row, with the length and the width it has in depth"""
+
+    def __init__(self, spec, base, motion, low):
+        self.m, self.s, self.low = motion, spec, low
+        img = _open(os.path.join(base, spec["image"]))
+        self.shape, self.u = img.shape, spec["height"] / REF
+        self.d = 1 if spec["facing"] == "front" else -1
+        h, w = img.shape[:2]
+        self.y, self.x = np.mgrid[0:h, 0:w].astype(float)
+        mk = {k: _mask(img.shape, spec[k]["mask"]) for k in ("arm_left", "arm_right", "leg_left", "leg_right")}
+        arms = np.maximum(mk["arm_left"], mk["arm_right"])
+        self.part = {k: img * mk[k][..., None] for k in ("arm_left", "arm_right")}
+        for k in ("leg_left", "leg_right"):
+            self.part[k] = img * (mk[k] * (1 - arms))[..., None]
+            self.part[k + "_shoe"] = img * (_mask(img.shape, spec[k]["shoe"]) * (1 - mk[k]))[..., None]
+        self.body = img * ((1 - arms) * np.clip(spec["crotch"] + 1.5 - self.y, 0, 1))[..., None]
+        solid, n = img[..., 3] > .5, max(1, int(6 * self.u))
+        edge = ndi.binary_dilation((arms > .5) & solid, iterations=n) & ndi.binary_dilation((arms <= .5) & solid, iterations=n)
+        edge &= solid & (self.y < spec["waist"] - 30 * self.u)
+        e = ndi.gaussian_filter(edge.astype(np.float32), .8)[..., None]
+        near = ndi.uniform_filter(img, (int(9 * self.u) | 1, int(9 * self.u) | 1, 0))
+        self.under = np.dstack([near[..., :3] / np.maximum(near[..., 3:], .01) * .8 * e, e])   # cloth behind the armpit, never a hole
+
+    def _limb(self, name, angles, reach, back):
+        s, u = self.s[name], self.u
+        j = np.asarray(s["joints"], float)
+        yj, xj = j[:, 1], j[:, 0]
+        ss = np.arange(yj[0], yj[-1] + 60 * u, .5)
+        a = np.full(len(ss), np.radians(angles[0]))
+        for i in range(1, len(angles)):
+            a += np.radians(angles[i] - angles[i - 1]) * _smooth((ss - yj[i]) / (22 * u) + .5)
+        dz = np.sin(a) * self.d
+        dy = np.cos(a) + dz * (.17 if self.d > 0 else .07)                    # the camera looks slightly down
+        z = np.cumsum(dz) * .5 + (42 * u * np.sin(np.radians(angles[0])) * self.d if "leg" in name else 0)
+        ramp = _smooth((ss - yj[0]) / (70 * u))
+        size = 1 + z / (620 * u) * ramp
+        yt = np.maximum.accumulate(yj[0] + (np.cumsum(dy) - dy[0]) * .5 + np.arange(len(ss)) * 1e-4)
+        row = np.arange(self.shape[0], dtype=float)
+        src = np.where(row < yj[0], row, np.interp(row, yt, ss, left=yj[0]))
+        q = np.interp(src, ss, size)[:, None]
+        o = _sample(self.part[name], np.interp(src, yj, xj)[:, None] + (self.x - np.interp(src, yj, reach)[:, None]) / q,
+                    np.repeat(src[:, None], self.shape[1], 1))
+        lean = np.interp(src, ss, -dz * ramp)                                 # what faces the ground is darker
+        o[..., :3] *= (1 - .34 * np.clip(lean, 0, 1) - .08 * back * np.interp(src, ss, ramp))[:, None, None]
+        end = yj[-1]
+        return o, float(np.interp(end, ss, yt)), float(np.interp(end, ss, size)), float(np.interp(end, ss, z))
+
+    def _shoe(self, name, x1, y1, size, pitch, back):
+        s, u, p = self.s[name], self.u, np.radians(pitch)
+        x0, y0 = s["joints"][-1]
+        if self.d > 0:
+            q, nx = 1 + .75 * max(0, -np.sin(p)) - .55 * max(0, np.sin(p)), .9
+            y1 -= (5 + 26 * max(0, q - 1)) * u
+            y0 -= 5 * u
+        else:
+            q, nx = 1 + .5 * max(0, -np.sin(p)), 1.
+        o = _sample(self.part[name + "_shoe"], x0 + (self.x - x1) / (size * nx), y0 + (self.y - y1) / (size * q))
+        o[..., :3] *= 1 - .1 * back
+        length = 84 * u * size * (np.sin(-p) - .07 * np.cos(p))
+        if self.d < 0 and length > 24 * u:                                    # heel up, seen from behind: that is the sole
+            o = self._sole(x1, y1, size * u, length, p, self.s.get("sole", [176, 178, 186]))
+        return o
+
+    def _sole(self, x, y, k, length, p, color):
+        top = y + (4 + 18 * np.cos(p) - 26 * np.sin(-p)) * k
+        length += max(0, top - y + 3 * k)
+        top = min(top, y - 3 * k)
+        t = np.linspace(0, 1, 40)
+        w = k * np.interp(t, [0, .05, .15, .35, .5, .68, .82, .92, .975, 1], [14, 20, 23, 21, 20.5, 26, 27, 22, 12, 2])
+        out = np.zeros(self.shape, np.float32)
+        for inset, c in ((0, (14, 14, 14)), (3.2, (236, 236, 240)), (8, color)):
+            f, g = 1 - inset / 27, 1 - inset * k / max(length / 2, inset * k * 1.7 + 1e-6)
+            yy = top + length / 2 + (t - .5) * length * g
+            m = _mask(self.shape, [*zip(x - w * f, yy), *zip((x + w * f)[::-1], yy[::-1])], .5)[..., None]
+            out = _over(out, np.dstack([m * np.array(c, np.float32), m]).astype(np.float32))
+        return out
+
+    def _torso(self, shoulders, pelvis):
+        s, u = self.s, self.u
+        n, c, w, r = s["neck"], s["chest"], s["waist"], s["crotch"]
+        y = self.y[:, 0]
+        phi = np.radians(np.interp(y, [n, .75 * n + .25 * c, c, w, w + (r - w) * .5, r], [.15 * shoulders, shoulders, shoulders, -pelvis, -pelvis, 0]))
+        a = np.interp(y, [n, .75 * n + .25 * c, r], [34 * u, s["half_width"], s["half_width"] * 1.05])[:, None]
+        q = np.clip(1 - np.abs((self.x - s["axis"]) / a) ** 2.3, 0, 1) ** .5
+        return _sample(self.body, self.x - s.get("half_depth", 46 * u) * np.sin(phi)[:, None] * q, self.y)
+
+    def frame(self, t):
+        m, s, u, cx = self.m, self.s, self.u, self.s["axis"]
+        legs, arms = [], []
+        for name, side, ph in (("left", -1, t), ("right", 1, t + .5)):
+            a, b, f = m.leg(ph)
+            k = "leg_" + name
+            j = s[k]["joints"]
+            track = cx + side * s.get("track", 27 * u)                         # walking feet land closer than standing feet
+            behind = float(self.d * (1.3 * np.sin(np.radians(a)) + np.sin(np.radians(b))) < 0)
+            o, y1, size, z = self._limb(k, [a, b], (j[0][0], j[1][0] + (track - j[2][0]) * .45, track), behind)
+            legs.append((z, _over(self._shoe(k, track, y1, size, f, behind), o)))
+            k = "arm_" + name
+            a, b, h = m.arm_angles(ph)
+            ahead = np.clip((np.sin(np.radians(a)) + np.sin(np.radians(b))) * .8, -1, 1)
+            pull = np.array([0, 4, 20, 27] if ahead > 0 and self.d > 0 else [0, 4, 15, 20] if ahead > 0 else [0, 4, 7, 8]) * u
+            arms.append((self.d * ahead, self._limb(k, [a, b, h], np.asarray(s[k]["joints"], float)[:, 0] - side * pull * ahead, float(self.d * ahead < 0))[0]))
+        out = np.zeros(self.shape, np.float32)
+        for z, o in [q for q in arms if q[0] < 0] + sorted(legs, key=lambda q: q[0]):
+            out = _over(out, o)
+        out = _over(_over(out, self.under), self._torso(-m.shoulders(t) * self.d, -m.pelvis(t) * self.d))
+        for z, o in [q for q in arms if q[0] >= 0]:
+            out = _over(out, o)
+        return self._weight(out, t)
+
+    def _weight(self, img, t):
+        """the body goes over the leg that carries it, the hips first and the head last; the feet stay where they are"""
+        s, u, m, y = self.s, self.u, self.m, self.y[:, 0]
+        ts, tp = m.tilts(t)
+        ks = [0, s["neck"], s["chest"], s["waist"], s["crotch"], s["crotch"] + 98 * u, s["ground"] - 20 * u]
+        amp = np.interp(y, ks, np.array([.47, .53, .6, 1, .93, .4, 0]) * m.tilt["sway"] * u)
+        late = np.interp(y, ks, [.125, .1, .07, .01, 0, 0, 0])
+        x = self.x + (amp * np.cos(TAU * (t - .35 - late)))[:, None]
+        tilt = np.radians(np.interp(y, ks, [-.4 * ts, .5 * ts, ts, tp, tp, 0, 0]))[:, None]
+        nod = np.interp(y, ks, [1, .8, .2, 0, 0, 0, 0]) * (m.spine(t)[1] - m.lean["chest"]) * .6 * u
+        down = (float(self.low(1 / 3)) - float(self.low(t % 1))) * self.s["height"] / self.low_height
+        return _sample(img, x, self.y - down - nod[:, None] - tilt * (x - s["axis"]))
+
+
+def load(spec):
+    with open(spec, encoding="utf-8") as f:
+        s = json.load(f)
+    base = os.path.dirname(os.path.abspath(spec))
+    mo = s["motion"]
+    if isinstance(mo, str):
+        with open(os.path.join(base, mo), encoding="utf-8") as f:
+            mo = json.load(f)
+    m, views = Motion(mo), {}
+    side = next((v for v in s["views"].values() if "body" in v), None)
+    if side is None:
+        raise ValueError("serve almeno una vista di profilo: da lì si ricava l'appoggio dei piedi")
+    prof = Profile(side, base, m)
+    for name, v in s["views"].items():
+        if "mirror" in v:
+            views[name] = lambda t: prof.frame(t, True)
+        elif "body" in v:
+            views[name] = prof.frame
+        else:
+            f = Facing(v, base, m, prof.low)
+            f.low_height = side["height"]
+            views[name] = f.frame
+    return views, s
+
+
+def render(spec, out, frames=24, only=None):
+    """one folder of PNG frames and one sheet per view. The cycle closes: the frame after the last is the first"""
+    views, _ = load(spec)
+    rows = {}
+    for name, fn in views.items():
+        if only and name not in only:
+            continue
+        d = os.path.join(out, name)
+        os.makedirs(d, exist_ok=True)
+        pics = []
+        for i in range(frames):
+            o = fn(i / frames)
+            a = o[..., 3:].clip(0, 1)
+            p = np.dstack([o[..., :3] / np.maximum(a, 1e-4) * (a > 0), a * 255]).clip(0, 255).round().astype(np.uint8)
+            pics.append(p)
+            Image.fromarray(p, "RGBA").save(os.path.join(d, f"{i:02d}.png"))
+        Image.fromarray(np.hstack(pics), "RGBA").save(os.path.join(out, name + ".png"))
+        cut = [i for i, p in enumerate(pics) if p[:, [0, -1], 3].max() > 128 or p[[0, -1], :, 3].max() > 128]
+        rows[name] = {"frames": frames, "size": [pics[0].shape[1], pics[0].shape[0]], "cut_at_the_border": cut}
+    return {"out": out, "views": rows}

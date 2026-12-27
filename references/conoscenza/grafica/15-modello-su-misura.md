@@ -6,11 +6,21 @@ Stato: metodo di raccolta provato, addestramento **ancora da provare**. I numeri
 - Pagina privata con originale, versione nuova e versione precedente sovrapposte da un cursore; l'utente tocca il punto, sceglie il tipo di difetto, scrive due parole, dà un giudizio. Le note diventano regole scritte e le immagini approvate diventano esempi.
 - Ogni giro mostra cosa è stato corretto e cosa resta. Ciò che l'utente segna "mi piace" non si tocca.
 - Per ogni immagine approvata si conservano: originale, guida, risultato, prompt, seme, modello, note. Le bocciate con il motivo servono come controprova.
+- **Registro**: `gfx train-set lista.json --out <cartella privata>` (`references/addestramento.example.json`) divide per stile e per personaggio, tiene da
+  parte le immagini di prova, separa le bocciate con il motivo, toglie i doppioni e dice se i diritti permettono di pubblicare.
+- **Didascalie**: descrivono cosa si vede (vista, posa, vestiti, luce), non il giudizio. Ciò che deve restare fisso nel personaggio si lega alla parola chiave e
+  non si ripete; ciò che può cambiare (vista, posa, scena) si scrive.
+- **Lo scheletro moltiplica i dati buoni**: con `gfx walk` un personaggio approvato in tre viste dà decine di pose con misure, volto e colori identici.
+  Bastano 8-12 pose ben diverse: fotogrammi vicini sono quasi copie e insegnano una posa, non il personaggio.
+- **Le bocciature diventano controlli**, prima ancora che dati: proporzioni (`gfx pose-check`), lettere sui vestiti, ciuffi e postura da ogni lato, stesso autore tra le viste.
+  Il modello addestrato si prova proprio su questi punti.
+- **Forse non serve**: se scheletro, proiezioni e ridisegno guidato bastano per i personaggi, il LoRA del personaggio si può saltare. Il primo da provare è quello di stile, per i fondali.
 - ~20-40 immagini per lo stile, ~15-20 per personaggio. Una parte delle scene resta **fuori** dall'addestramento per il confronto finale.
 
 ## Addestramento
 - **Maestro e allievo**: un modello grande con più riferimenti crea poche immagini coerenti da far approvare; un LoRA le insegna al modello che si userà su tutto il gioco.
 - Base consigliata: FLUX.2 klein **base** 4B (Apache-2.0, non distillata, fatta per l'addestramento). Per la sola inferenza la scheda indica ~13 GB di memoria video; l'addestramento va provato sulla scheda disponibile. Alternativa leggera: un derivato di SD 1.5, con le condizioni OpenRAIL da riportare.
+- **Scheda grafica**: con 3 GB di memoria video l'addestramento non è praticabile. Si usa una GPU online, gratuita o a noleggio con preventivo approvato; il materiale del gioco va solo su spazi privati.
 - Due LoRA separati: **stile** (inchiostro, luci, livello di dettaglio) e **personaggio**. Lo stile può servire ad altri giochi, il personaggio no.
 - Si tiene solo se batte il modello di partenza su scene mai viste, con gli stessi controlli (segmenti, colori, giudizio dell'utente).
 

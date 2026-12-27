@@ -1,0 +1,22 @@
+# Animazioni con lo scheletro: camminate in tutte le direzioni
+
+Provato su un personaggio, quattro direzioni, tre giri di revisione fino all'approvazione. Procedura: `../../skill-dettagli/hd-graphics-animazioni.md`.
+
+- **Perché non generare i fotogrammi**: a ogni immagine il modello cambia un po' volto, pieghe e misure, e il ciclo tremola. Piegando lungo le ossa tre disegni approvati, tutto resta identico per costruzione e i fotogrammi possono essere 6 o 60.
+- **Il gesto viene dall'originale**: si leggono gli angoli di coscia, stinco, piede, braccio e avambraccio nei fotogrammi originali di profilo. L'altra gamba è la stessa, mezzo ciclo dopo. Anche i dettagli contano: se nell'originale la scritta appare e scompare, le spalle stanno ruotando.
+- **Un solo movimento 3D per tutte le viste.** La prima prova di fronte accorciava gli arti in verticale ed è stata bocciata: "sembra che si accorcino le gambe". Con gli stessi angoli del profilo proiettati in profondità, la stessa vista è stata approvata.
+- **Cosa fa leggere la profondità di fronte e di spalle**: chi viene avanti è un po' più grande, più basso e davanti agli altri; chi sta dietro è più piccolo e coperto; ciò che guarda il pavimento è più scuro; il piede che si stacca mostra la tomaia di fronte e la **suola** di spalle; l'avambraccio che avanza va verso il centro; i piedi cadono più vicini di quando si sta fermi.
+- **Cosa toglie la rigidità** (richiesta dopo la prima versione, che aveva già 24 fotogrammi):
+  - i segmenti arrivano in ritardo uno sull'altro: braccio, poi avambraccio (~0,08 cicli), poi mano; l'orlo largo dei pantaloni resta indietro;
+  - spalle e bacino ruotano in senso opposto (circa 16° e 9°) e si inclinano in senso opposto (2-3°);
+  - la schiena si flette due volte per ciclo e la testa compensa per ultima;
+  - il peso passa sopra la gamba d'appoggio: il bacino si sposta più del petto, il petto più della testa;
+  - il ginocchio cede un poco dopo l'appoggio.
+  Valori piccoli: oltre, diventa una caricatura.
+- **I piedi comandano l'altezza**: a ogni istante il punto più basso della scarpa sta a terra. La curva va smussata, altrimenti il corpo sobbalza al cambio di piede.
+- **Le scritte ruotano con le spalle** e si riproiettano a ogni fotogramma; nella vista opposta si riproiettano, non si specchiano.
+- **Stesso ritmo in ogni direzione.** L'originale può avere 6 fotogrammi di profilo e 2 di fronte, con cicli di durata diversa. Per il confronto si prepara anche la versione con gli stessi fotogrammi, scegliendo gli istanti più vicini alle pose originali.
+- **Prova onesta**: originale, HD con gli stessi fotogrammi e HD fluido affiancati, anche rallentati, con tacche a terra che scorrono alla velocità del passo.
+- **Limiti**: serve un disegno approvato per ogni vista; rotazioni oltre 20-25° dalla vista disegnata mostrano parti che il disegno non ha. Per girarsi, sedersi o prendere oggetti servono altri disegni chiave.
+- **Nel motore**: più fotogrammi dell'originale richiedono un aggancio che scelga il fotogramma HD in base al tempo o alla distanza percorsa. Senza, si usa la versione con gli stessi fotogrammi.
+- **Tempi**: ~2,5 s a fotogramma alti 1300 px su 2 core, quattro direzioni a 24 fotogrammi in circa 4 minuti.

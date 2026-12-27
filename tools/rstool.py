@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import importlib
 
-_MODULES = ("assets related refpack pose decal lighting klein audio audio_midi audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
+_MODULES = ("assets related refpack pose decal walk trainset lighting klein audio audio_midi audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
             "loading manual plan platforms playthrough progress project qa rawframe recipe release review style regia text theme timing "
             "transcribe usage video voice voiceref voiceseg widescreen").split()
 
@@ -362,6 +362,12 @@ def main(argv=None):
     x.set_defaults(fn=lambda a: out(pose.fit(a.spec, a.pose, a.out)))
     x = sg.add_parser("decal", help="proietta scritte, loghi, tatuaggi o altri dettagli su una parte 3D del corpo o dei vestiti, all'angolo della posa")
     x.add_argument("spec"); x.add_argument("--out", required=True); x.set_defaults(fn=lambda a: out(decal.apply(a.spec, a.out)))
+    x = sg.add_parser("walk", help="ciclo di camminata in tutte le direzioni dai disegni approvati: un solo movimento 3D, fotogrammi a piacere")
+    x.add_argument("spec"); x.add_argument("--out", required=True); x.add_argument("--frames", type=int, default=24)
+    x.add_argument("--only", nargs="*", help="solo queste viste"); x.set_defaults(fn=lambda a: out(walk.render(a.spec, a.out, a.frames, a.only)))
+    x = sg.add_parser("train-set", help="raccoglie le immagini approvate e bocciate nelle revisioni per addestrare un modello su misura")
+    x.add_argument("spec"); x.add_argument("--out", required=True); x.add_argument("--size", type=int, default=1024)
+    x.set_defaults(fn=lambda a: out(trainset.build(a.spec, a.out, a.size)))
     x = sg.add_parser("relight", help="luci, riflessi e ombre calcolati dalle maschere del gioco")
     x.add_argument("src"); x.add_argument("spec"); x.add_argument("--out", required=True)
     x.set_defaults(fn=lambda a: out(lighting.apply(a.src, a.spec, a.out)))
