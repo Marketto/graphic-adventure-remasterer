@@ -139,3 +139,17 @@ def test_styles_are_complete():
         assert {"look", "light", "materials", "avoid"} <= set(s), name
     with pytest.raises(ValueError):
         refpack.pack(["x.png"], "out", style="inesistente")
+
+
+def test_model_registry_blocks_unsuitable_licences(monkeypatch):
+    from remaster_tools import modelli, scalers
+    monkeypatch.delenv(modelli.ALLOW, raising=False)
+    for m in modelli.registry():
+        assert m["uso"] in ("ok", "condizioni", "escluso") and m["licenza"] and m["fonte"].startswith("https://")
+        assert m["uso"] == "ok" or m["motivo"]
+    with pytest.raises(RuntimeError, match="accademico"):
+        scalers.choose_backend("bg", "/x/4x_APISR_RRDB_GAN_generator.pth")
+    assert modelli.check("/x/RealESRGAN_x4plus_anime_6B.pth") == "BSD-3-Clause"
+    assert "non registrata" in modelli.check("/x/altro.pth")
+    monkeypatch.setenv(modelli.ALLOW, "1")
+    assert modelli.check("/x/4x_APISR_GRL_GAN_generator.pth")

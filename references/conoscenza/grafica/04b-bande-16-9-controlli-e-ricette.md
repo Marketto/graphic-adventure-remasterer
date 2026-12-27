@@ -5,12 +5,12 @@ Per ogni banda il controllo misura, rispetto alla colonna di bordo dell'original
 - lo scarto di luminosità media, oltre il 18%;
 - su un bordo scuro e piatto (media < 40), un eccesso di variazione oltre 10, che indica macchie chiare o firme.
 
-Se il primo tentativo viene scartato se ne fa uno solo in più. Se si scarta anche il secondo si torna al ripiego locale (LaMa + quilting + APISR). Il limite è al massimo 2 tentativi.
+Se il primo tentativo viene scartato se ne fa uno solo in più. Se si scarta anche il secondo si torna al ripiego locale (LaMa + quilting + upscaler). Il limite è al massimo 2 tentativi.
 
 Limite scoperto: il controllo rifiuta anche bande buone che sono solo più scure o più chiare del bordo, per esempio un tronco accanto a un vialetto chiaro. In una passata su 16 stanze ne aveva accettate 2, mentre a occhio se ne sono salvate 11. Per questo esiste uno strumento che compone i tentativi scelti a mano, anche quelli scartati, eventualmente prendendo una sola delle due bande e lasciando l'altra com'era.
 
 ## Ricette locali per le stanze residue (gratis)
-Quando entrambi i tentativi a pagamento inventano persone, cornici o scritte, la banda si ricostruisce a 1x con una ricetta specifica per la stanza. Poi la striscia [banda + 24 colonne di contesto] passa per APISR RRDB e viene incollata. Il centro resta invariato: la differenza media è di 0,02-0,07 livelli, dovuta solo alla ricodifica JPEG.
+Quando entrambi i tentativi a pagamento inventano persone, cornici o scritte, la banda si ricostruisce a 1x con una ricetta specifica per la stanza. Poi la striscia [banda + 24 colonne di contesto] passa per l'upscaler e viene incollata. Il centro resta invariato: la differenza media è di 0,02-0,07 livelli, dovuta solo alla ricodifica JPEG.
 - **Continuazione riga per riga del colore del bordo**, sempre più sfumata verso l'esterno, con la grana dell'originale specchiata. Funziona per nebbia, neve e cielo, ed evita blocchi ripetuti.
 - **Copia di texture spostata**, per esempio da 40 px più a sinistra, con correzione di quota e pendenza per elementi lineari come binari o crinali, e raccordo a specchio sul bordo.
 - **Riuso parziale di un tentativo già pagato**: per esempio la parte alta di una banda, mentre la parte bassa si ripete da una striscia vera dell'originale.

@@ -1,0 +1,23 @@
+{
+  "_nota": "Registro dei modelli locali: licenza e uso ammesso nella suite. `match` si confronta (minuscolo) con il nome del file. uso: ok | condizioni | escluso. Verificato il 27/12/2026; non è un parere legale. I pesi non si mettono mai nel repository: li scarica l'utente dalla fonte.",
+  "modelli": [
+    {"nome": "Real-ESRGAN x4plus anime 6B", "match": ["realesrgan_x4plus_anime"], "ruolo": "upscaler di fondali, sprite e filmati (predefinito)", "licenza": "BSD-3-Clause", "uso": "ok",
+     "fonte": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.2.4/RealESRGAN_x4plus_anime_6B.pth"},
+    {"nome": "Real-ESRGAN general x4v3", "match": ["realesr-general-x4v3"], "ruolo": "upscaler veloce, per anteprime", "licenza": "BSD-3-Clause", "uso": "ok",
+     "fonte": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth"},
+    {"nome": "Real-ESRGAN x4plus", "match": ["realesrgan_x4plus.pth", "realesr-animevideov3"], "ruolo": "upscaler alternativi", "licenza": "BSD-3-Clause", "uso": "ok",
+     "fonte": "https://github.com/xinntao/Real-ESRGAN/releases"},
+    {"nome": "LaMa", "match": ["big-lama"], "ruolo": "bande 16:9", "licenza": "Apache-2.0", "uso": "ok",
+     "fonte": "https://github.com/enesmsahin/simple-lama-inpainting/releases"},
+    {"nome": "IP-Adapter SD 1.5", "match": ["ip-adapter"], "ruolo": "volto dal ritratto", "licenza": "Apache-2.0", "uso": "ok",
+     "fonte": "https://huggingface.co/h94/IP-Adapter"},
+    {"nome": "DreamShaper 8", "match": ["dreamshaper"], "ruolo": "ridisegno (base SD 1.5)", "licenza": "CreativeML OpenRAIL-M", "uso": "condizioni",
+     "motivo": "uso, modifica e addestramento permessi; vanno riportati i divieti d'uso dell'allegato A a chi riceve il modello o un suo derivato", "fonte": "https://huggingface.co/Lykon/dreamshaper-8"},
+    {"nome": "LCM LoRA SD 1.5", "match": ["lcm-lora"], "ruolo": "ridisegno in 8 passi", "licenza": "OpenRAIL++", "uso": "condizioni",
+     "motivo": "come sopra", "fonte": "https://huggingface.co/latent-consistency/lcm-lora-sdv1-5"},
+    {"nome": "ControlNet 1.1 tile", "match": ["control_v11f1e_sd15_tile"], "ruolo": "mantiene la struttura nel ridisegno", "licenza": "OpenRAIL", "uso": "condizioni",
+     "motivo": "come sopra", "fonte": "https://huggingface.co/lllyasviel/control_v11f1e_sd15_tile"},
+    {"nome": "APISR", "match": ["apisr"], "ruolo": "upscaler usato in passato", "licenza": "pesi: solo uso accademico (README); codice: MITNC-1.0", "uso": "escluso",
+     "motivo": "gli autori destinano i pesi al solo uso accademico", "fonte": "https://github.com/Kiteretsu77/APISR"}
+  ]
+}

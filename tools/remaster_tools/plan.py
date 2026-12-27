@@ -45,7 +45,7 @@ import math
 
 COEFFS = {
     # --- times (seconds) -----------------------------------------------------------------
-    "apisr_us_per_pixel": 100,        # APISR (RRDB/GRL) on a 2-core CPU, per input pixel, overlaps included
+    "upscaler_us_per_pixel": 100,        # Real-ESRGAN anime 6B on a 2-core CPU, per input pixel, overlaps included
     "bg_avg_pixels": 320 * 200,       # pixels of a background when bg_pixels is missing
     "sprite_avg_pixels": 3000,        # pixels of a sprite frame when sprite_pixels is missing
     "ws_local_s_per_scene": 150,      # LaMa 1x + quilting + recipes + checks, per scene to invent
@@ -246,12 +246,12 @@ def estimate(counts, coeffs=None, project=None):
     bgpx = _n(counts, "bg_pixels") or nbg * c["bg_avg_pixels"]
     if nbg:
         E("bg", "🖼️", "Fondali HD", "graphics-artist", nbg, "fondali", c["tok_per_bg"], c["tok_base"],
-          cpu_s=bgpx * c["apisr_us_per_pixel"] / 1e6)
+          cpu_s=bgpx * c["upscaler_us_per_pixel"] / 1e6)
     nspr = _n(counts, "sprite_frames")
     sprpx = _n(counts, "sprite_pixels") or nspr * c["sprite_avg_pixels"]
     if nspr:
         E("sprites", "🧍", "Sprite e animazioni HD", "graphics-artist", nspr, "fotogrammi",
-          c["tok_per_sprite"], c["tok_base"], cpu_s=sprpx * c["apisr_us_per_pixel"] / 1e6)
+          c["tok_per_sprite"], c["tok_base"], cpu_s=sprpx * c["upscaler_us_per_pixel"] / 1e6)
     E("fonts-ui", "🔤", "Font HD, interfaccia, inventario, cursori", "graphics-artist", 0, "", 0,
       c["tok_fonts_ui"], splittable=False)
 
