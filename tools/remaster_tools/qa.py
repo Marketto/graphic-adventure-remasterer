@@ -136,3 +136,55 @@ def magic_numbers(diff, exts=(".cpp", ".h", ".c", ".cc")):
             if nums:
                 out.append({"file": f, "line": n, "numbers": nums, "text": t.strip()[:100]})
     return out
+
+
+def _samples(path, rate, channels):
+    """Mono float samples of a WAV, or of the headerless 16 bit file written by SDL's "disk" audio driver."""
+    import wave
+
+    import numpy as np
+    if path.lower().endswith(".wav"):
+        with wave.open(path) as w:
+            if w.getsampwidth() != 2:
+                raise ValueError("serve un WAV a 16 bit")
+            rate, channels, data = w.getframerate(), w.getnchannels(), w.readframes(w.getnframes())
+    else:
+        with open(path, "rb") as f:
+            data = f.read()
+    a = np.frombuffer(data[:len(data) // (2 * channels) * 2 * channels], "<i2").astype(np.float64)
+    return a.reshape(-1, channels).mean(1), rate
+
+
+def audio_level(path, last=None, band=None, minimum=None, maximum=None, rate=44100, channels=2):
+    """RMS (0-32767) of a recording of the game, optionally of its last seconds or of one frequency band
+    (to hear one instrument or voice). With minimum/maximum it is a test: is the music really playing, does
+    the volume option have an effect, is a channel silent."""
+    import numpy as np
+    a, rate = _samples(path, rate, channels)
+    if last:
+        a = a[-int(last * rate):]
+    if not len(a):
+        raise ValueError(f"{path}: registrazione vuota")
+    if band:
+        spec = np.fft.rfft(a)
+        f = np.fft.rfftfreq(len(a), 1 / rate)
+        spec[(f < band[0]) | (f > band[1])] = 0
+        a = np.fft.irfft(spec, len(a))
+    rms = float(np.sqrt(np.mean(a * a)))
+    return {"rms": round(rms, 1), "seconds": round(len(a) / rate, 2),
+            "ok": (minimum is None or rms >= minimum) and (maximum is None or rms <= maximum)}
+
+
+def leaks(log):
+    """Memory never freed, from the log of an engine built with -fsanitize=leak (or address). The run must have
+    ended by itself: a killed process prints no report, and no report is not the same as no leaks."""
+    found = [(int(b), int(n)) for b, n in re.findall(r"SUMMARY: \w+: (\d+) byte\(s\) leaked in (\d+) allocation\(s\)", log)]
+    if "LeakSanitizer has encountered a fatal error" in log:
+        raise ValueError("LeakSanitizer non ha potuto controllare (non funziona sotto un debugger)")
+    places = re.findall(r"^\s*#\d+ \S+ in (.+?) (\S+:\d+)", log, re.M)
+    first = {}
+    for fn, where in places:
+        if not re.search(r"sanitizer|/lib/|\bmalloc\b|operator new", fn + where):
+            first[where] = first.get(where, 0) + 1
+    return {"ok": not found, "bytes": sum(b for b, _ in found), "allocations": sum(n for _, n in found),
+            "seen_in": sorted(first, key=first.get, reverse=True)[:10]}

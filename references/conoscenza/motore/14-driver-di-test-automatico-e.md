@@ -1,5 +1,7 @@
 # Driver di test automatico e casi di regressione
 
+Per la partita dall'inizio alla fine: `25-partita-completa.md`. Qui il driver nel motore e i casi singoli.
+
 - **Driver nel motore**, attivo solo con una variabile d'ambiente che punta a un file di comandi.
 
   | Gruppo | Comandi | Note |
