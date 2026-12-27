@@ -604,3 +604,73 @@ def record_aspect(data, res):
             "decision": f"proporzione dei pixel {res['stretch']:g} (automatica)",
             "why": "; ".join(res["reasons"])})
     return pa
+
+
+# ------------------------------------------------------------------ speed of the machines of the time
+# Fields per second of the display a game waited for. Nominal values: check the mode the game really sets.
+REFRESH_HZ = {
+    "dos": {"vga-320x200": 70.086, "vga-640x480": 59.94, "ega": 59.92, "cga": 59.92, "hercules": 50.0},
+    "amiga-pal": {"pal": 50.0}, "amiga-ntsc": {"ntsc": 60.0},
+    "atari-st": {"pal": 50.0, "ntsc": 60.0, "mono": 71.2},
+    "mac": {"compact": 60.15},
+}
+# Other clocks a step may have waited for, in ms
+TIMERS_MS = {"dos": {"bios-18.2hz": 54.925}, "windows3": {"wm_timer": 54.925}, "windows": {"wm_timer-9x": 54.925}}
+
+# DOSBox-X wiki, "CPU settings in DOSBox-X", table of approximate cycles. DOSBox is not cycle accurate: rough guidance,
+# to be confirmed with a sequence of known duration.
+DOSBOX_CYCLES = {
+    "8088-4.77": 240, "286-8": 750, "286-12": 1510, "286-25": 3300, "386dx-25": 4595, "386dx-33": 6075,
+    "486dx-33": 12019, "486dx2-66": 23880, "486dx4-100": 33445, "pentium-60": 31545, "pentium-75": 43500,
+    "pentium-90": 52000, "pentium-100": 60000, "pentium-133": 80000, "pentium-mmx-166": 97240,
+}
+
+
+def cadence(platform, step_ms, mode=None):
+    """Which clock of the machine explains a measured step: whole display fields, or ticks of a system timer.
+    Returns the candidates, the closest first, with the exact step to use in the engine."""
+    plat = norm_platform(platform)
+    if step_ms <= 0:
+        raise ValueError("il passo misurato deve essere maggiore di zero")
+    modes = REFRESH_HZ.get(plat, {})
+    if mode and mode not in modes:
+        raise ValueError(f"modo «{mode}» non in tabella per {plat}: {', '.join(modes) or 'nessuno'}")
+    clocks = [(m, 1000.0 / hz) for m, hz in modes.items() if not mode or m == mode]
+    if not mode:
+        clocks += list(TIMERS_MS.get(plat, {}).items())
+    rows = []
+    for name, unit in clocks:
+        n = max(1, round(step_ms / unit))
+        rows.append({"clock": name, "count": n, "step_ms": round(n * unit, 2), "error_ms": round(n * unit - step_ms, 2)})
+    rows.sort(key=lambda r: abs(r["error_ms"]))
+    return {"platform": plat, "measured_ms": step_ms, "candidates": rows,
+            "note": "più orologi possono spiegare lo stesso passo: decide il codice dell'originale (attesa del ritraccio "
+                    "o timer), o una seconda misura in una scena diversa" if rows else
+                    "piattaforma senza orologi in tabella: cerca la frequenza del modo video che il gioco imposta"}
+
+
+def machine_speed(measures, target, tolerance=0.05):
+    """measures: {machine: result of timing.measure}, the same scenes on machines of different power. Tells whether the
+    speed of the original depends on the machine, and the steps to reproduce on the target one."""
+    if target not in measures:
+        raise ValueError(f"manca la misura della macchina di riferimento «{target}»")
+    steps = {m: {s["name"]: s.get("median_ms") for s in r["segments"] if s.get("median_ms")} for m, r in measures.items()}
+    rows = []
+    for name, ref in steps[target].items():
+        got = {m: v[name] for m, v in steps.items() if name in v}
+        spread = (max(got.values()) - min(got.values())) / ref
+        rows.append({"scene": name, "step_ms": ref, "by_machine": got, "spread": round(spread, 3),
+                     "depends_on_machine": spread > tolerance if len(got) > 1 else None})
+    if not rows:
+        raise ValueError(f"nessun passo misurato su «{target}»")
+    dep = [r["depends_on_machine"] for r in rows]
+    known = [d for d in dep if d is not None]
+    same = max(r["step_ms"] for r in rows) - min(r["step_ms"] for r in rows) <= tolerance * rows[0]["step_ms"]
+    if not known:
+        advice = "una sola macchina misurata: ripeti almeno su una più lenta e una più veloce"
+    elif any(known):
+        advice = ("la velocità dipende dalla macchina: usa i passi della macchina di riferimento, "
+                  + ("uguali in tutte le scene" if same else "diversi per scena (modello sul carico di disegno)"))
+    else:
+        advice = "la velocità non dipende dalla macchina: " + ("un passo fisso basta" if same else "passo per scena, legato all'attesa dello schermo")
+    return {"target": target, "scenes": rows, "advice": advice}

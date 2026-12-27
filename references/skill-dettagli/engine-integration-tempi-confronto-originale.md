@@ -28,3 +28,6 @@ fino a 4 volte più veloce).
 Per i test automatici con molte attese si può forzare un passo corto nella configurazione.
 Lo stesso riferimento serve per l'aspetto (proporzione dei pixel, skill `widescreen`) e per
 la sensazione dei controlli (skill `engine-integration` §1g).
+
+**Velocità della macchina d'epoca**: quale riprodurre, se il gioco dipende dal processore e quale orologio spiega il passo
+sono in `references/conoscenza/motore/08-tempi-calibrati-su-dosbox.md` (`rstool.py engine machine-speed`, `cadence`, `dosbox-cycles`).

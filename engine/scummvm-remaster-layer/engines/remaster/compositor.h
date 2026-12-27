@@ -24,6 +24,7 @@
 
 #include "common/array.h"
 #include "common/hashmap.h"
+#include "common/list.h"
 #include "common/rect.h"
 #include "common/str.h"
 #include "graphics/pixelformat.h"
@@ -93,6 +94,8 @@ public:
 	void setPalette(const byte *rgb, uint start, uint num);
 	void setBackground(const Common::String &scene, const Graphics::Surface &bg8, const byte *rgb, int bgX, int bgY, bool widescreen);
 	const WideInfo &wide() const { return _wide; }
+	/** pictures decoded so far (tests, loading logs) */
+	uint decodedPictures() const { return _decoded; }
 
 	// sprites
 	void beginScene(int bbW, int bbH);
@@ -145,11 +148,19 @@ private:
 
 	Graphics::Surface _frame;	// composed at the square scale
 	Graphics::Surface _out;		// _frame stretched vertically (only with setAspect)
-	Graphics::Surface _hdBg;	// ARGB at _scale
+	/** pictures of the last scenes visited, most recent first: going back costs nothing */
+	struct CachedBg {
+		Common::String key;
+		Graphics::Surface hd, wide;
+	};
+	static const uint kBgCacheSize = 3;
+	Common::List<CachedBg> _bgCache;
+	Graphics::Surface _hdBg;	// ARGB at _scale; pixels owned by _bgCache.front()
 	Graphics::Surface _origBg;	// 8-bit copy of the original background
-	Graphics::Surface _wideBg;	// ARGB at _scale, scene + extensions
+	Graphics::Surface _wideBg;	// ARGB at _scale, scene + extensions; pixels owned by _bgCache.front()
 	WideInfo _wide;
 	int _bgX = 0, _bgY = 0;
+	uint _decoded = 0;
 
 	byte _bgPal[768];
 	byte _curPal[768];
@@ -173,6 +184,7 @@ private:
 	Common::Array<FontAtlas> _fonts;
 	Common::Array<Text> _texts;
 
+	void loadPictures(const Common::String &scene, int w, int h, CachedBg &bg);
 	void computeModes(const byte *ref, byte *mode, uint16 *factor) const;
 	Sprite *loadSprite(uint32 key, const SpriteEntry &e);
 	void scaleIndices(const Graphics::Surface &bb8, int x0, int y0, int w, int h);

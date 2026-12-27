@@ -156,7 +156,11 @@ void Layer::setPalette(const byte *rgb, uint start, uint num) {
 }
 
 void Layer::setBackground(const Common::String &scene, const Graphics::Surface &bg8, const byte *rgb, int bgX, int bgY) {
+	const uint32 start = g_system->getMillis();
+	const uint decoded = _comp->decodedPictures();
 	_comp->setBackground(scene, bg8, rgb, bgX, bgY, _widescreen);
+	// read by `rstool.py engine loading`
+	debug(1, "Remaster: background %s in %u ms, %u decoded", scene.c_str(), g_system->getMillis() - start, _comp->decodedPictures() - decoded);
 	if (!_dumpDir.empty() && bg8.getPixels() && !scene.empty()) {
 		Common::String name = scene;
 		for (uint i = 0; i < name.size(); i++)

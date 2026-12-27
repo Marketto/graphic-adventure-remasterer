@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import importlib
 
 _MODULES = ("assets audio audio_midi audio_sf2 controls detect extract falai font font_bitmap gfx hints keys "
-            "manual plan platforms playthrough project qa rawframe recipe release review style regia text theme timing "
+            "loading manual plan platforms playthrough project qa rawframe recipe release review style regia text theme timing "
             "transcribe usage video voice voiceref voiceseg widescreen").split()
 
 
@@ -243,6 +243,21 @@ def main(argv=None):
     x = sg.add_parser("timing-compare", help="confronta le misure dell'originale e del remaster")
     x.add_argument("original"); x.add_argument("remaster"); x.add_argument("--tolerance", type=float, default=0.03)
     x.set_defaults(fn=lambda a: out(timing.compare(_json(a.original), _json(a.remaster), a.tolerance)))
+    x = sg.add_parser("cadence", help="quale orologio della macchina d'epoca spiega un passo misurato")
+    x.add_argument("--platform", required=True); x.add_argument("--step-ms", type=float, required=True)
+    x.add_argument("--mode", help="modo video, se è noto (es. vga-320x200, pal)")
+    x.set_defaults(fn=lambda a: out(_friendly(platforms.cadence, a.platform, a.step_ms, a.mode)))
+    x = sg.add_parser("machine-speed", help="la velocità dell'originale dipende dalla macchina? misure `engine timing` a confronto")
+    x.add_argument("measures", nargs="+", help="macchina=misura.json (le stesse scene su macchine diverse)")
+    x.add_argument("--target", required=True, help="la macchina da riprodurre: quella consigliata dal gioco all'uscita")
+    x.set_defaults(fn=cmd_machine_speed)
+    x = sg.add_parser("dosbox-cycles", help="cicli di DOSBox indicativi per un processore d'epoca")
+    x.add_argument("cpu", nargs="?", help="es. 486dx2-66; senza: tutta la tabella")
+    x.set_defaults(fn=cmd_dosbox_cycles)
+    x = sg.add_parser("loading", help="tempi di caricamento delle scene dal log del motore")
+    x.add_argument("log"); x.add_argument("--before", help="log di prima della modifica, per il confronto")
+    x.add_argument("--threshold", type=int, default=600, help="ms oltre i quali serve la transizione intera")
+    x.set_defaults(fn=lambda a: out(_friendly(loading.report, a.log, a.before, a.threshold)))
     x = sg.add_parser("controls", help="fluidità di mouse e tasti dal log del driver (inputlog)")
     x.add_argument("log"); x.add_argument("--continuous", nargs="*", default=list(controls.CONTINUOUS),
                                           help="azioni che possono ripetersi a tasto premuto (scorrimento, camminata)")
@@ -975,6 +990,22 @@ def cmd_ws_check(a):
     im = Image.open(a.image)
     from remaster_tools import bands
     out({"band_check": bands.band_check(im, a.left, a.right), "sharpness": bands.sharpness_index(im, a.left, a.right)})
+
+
+def cmd_machine_speed(a):
+    pairs = [m.partition("=") for m in a.measures]
+    bad = [m for m, sep, f in pairs if not (m and sep and f)]
+    if bad:
+        raise SystemExit(f"atteso macchina=misura.json: {', '.join(bad)}")
+    out(_friendly(platforms.machine_speed, {m: _json(f) for m, _, f in pairs}, a.target))
+
+
+def cmd_dosbox_cycles(a):
+    t = platforms.DOSBOX_CYCLES
+    if a.cpu and a.cpu.lower() not in t:
+        raise SystemExit(f"«{a.cpu}» non in tabella: {', '.join(t)}")
+    out({"cycles": {a.cpu.lower(): t[a.cpu.lower()]} if a.cpu else t,
+         "note": "valori indicativi (wiki di DOSBox-X): DOSBox non è esatto al ciclo, conferma con una sequenza di durata nota"})
 
 
 def cmd_timing(a):

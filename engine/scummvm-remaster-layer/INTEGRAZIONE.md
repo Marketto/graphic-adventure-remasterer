@@ -106,6 +106,7 @@ riga deve comportarsi come senza remaster (clip originale o sottotitolo, nessun 
 |---|---|---|
 | `remaster` | true | spegne del tutto il layer |
 | `remaster_scale` | dal manifest (3) | 2-4 |
+| `--debuglevel=1` | — | il log riporta il tempo di ogni fondale (`rstool.py engine loading`); si decodifica una sola immagine per stanza e restano in memoria le ultime tre |
 | `remaster_classic` | false | parte in versione originale (stesso stato del toggle) |
 | `remaster_toggle_key` | 8 | tasto F1-F12 per il cambio in tempo reale |
 | `remaster_widescreen` | true | viewport larga (16:9, o `remaster_view`) |
