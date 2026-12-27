@@ -1,0 +1,15 @@
+{
+  "_nota": "Stili per `rstool.py gfx ref-pack --style`. Testi in inglese perché finiscono nel prompt. Principi di luce e realismo ispirati alle skill open source photoreal-image (olegspiridonovdev-spec, MIT) e street-ink-visual (gioelefani-coder, MIT), riscritti per gli sprite.",
+  "cartoon": {
+    "look": "Hand-inked cartoon with cinematic lighting: confident ink outlines, thicker on the silhouette and on the shadow side, thinner inside and tapered at the ends; clean colour areas; same caricature and proportions as the original.",
+    "light": "one key light from the upper left, one clear direction for every shadow; three tones per colour (light, base, shadow) with a crisp edge between base and shadow; soft occlusion only where shapes touch (under the chin, armpits, cuffs, hems, soles); a thin cool rim light on the right edge to separate the figure from the background.",
+    "materials": "small sharp highlights only where the material asks for it (glass, metal, leather, polished shoes, hair); cloth stays matt, with a few folds that follow the pose (elbows, waist, knees, ankles).",
+    "avoid": "use airbrushed gradients everywhere, uniform line weight, plastic or 3D-render look, halftone or paper texture; leave pixels or blur"
+  },
+  "fotorealismo": {
+    "look": "A photographed person with the build, face shape and clothes of the original character: believable anatomy, keeping the recognisable exaggerations of the design (jaw, hair, posture) at a natural level. An invented person, not a likeness of any real one.",
+    "light": "one soft key light from the upper left, fill two stops lower, a weak cool kicker on the right; shadows fall off naturally and agree in every figure.",
+    "materials": "real cloth weave, seams, stitching, creases from wear and weight; real skin with pores, slight asymmetry and uneven tone; metal and glass with small imperfect reflections.",
+    "avoid": "beautify, smooth or wax the skin, over-sharpen, add HDR halos, depth-of-field blur, lens flare or symmetry that is not in the original"
+  }
+}

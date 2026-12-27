@@ -1,6 +1,6 @@
 ---
 name: hd-graphics
-description: HD locale di fondali, sprite, oggetti, icone, puntatori, font e filmati nel rispetto della style bible, in asset conformi al contratto RAC. Usala nella fase asset del remaster.
+description: HD di fondali, sprite, oggetti, icone, puntatori, font e filmati nel rispetto della style bible, in asset conformi al contratto RAC, usando come riferimento il materiale più dettagliato del gioco (ritratti, primi piani, fondali ravvicinati) e lo stile scelto (cartoon con luce cinematografica o fotorealismo). Usala nella fase asset del remaster.
 ---
 
 # Grafica HD
@@ -40,6 +40,14 @@ Dal motore con l'opzione di dump del Remaster Layer (`remaster_dump=<cartella>`)
 `rstool.py assets inventory <dump>` crea `analysis/assets.csv` (tipo, chiave, dimensioni,
 scena, frequenza d'uso) per dare priorità ai frame più visti.
 
+## 0b. Riferimenti incrociati (prima di fondali e sprite)
+Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/hd-graphics-riferimenti-incrociati.md`.
+Prima di inventare un dettaglio, cerca dove il gioco lo mostra già:
+1. fondali della stessa zona a zoom o porzioni diverse: `rstool.py gfx related <dump>/bg`, verifica del
+   foglio, poi `rstool.py gfx related-apply` (allarga il ravvicinato, arricchisce l'intero);
+2. ritratti e primi piani dei personaggi: riferimento per i volti degli sprite;
+3. scheda di ogni personaggio (volto, capi, materiali, colori, segni distintivi).
+
 ## 1. Fondali
 Dettagli e misure: `${CLAUDE_PLUGIN_ROOT}/references/conoscenza/grafica/02-upscaler-modelli-provati-e-scelta.md` e `03-pipeline-degli-sfondi.md`.
 `rstool.py gfx bg <dump>/bg --out remaster/gfx/bg --scale 3 --format jpg [--model ~/modelli/4x_APISR_RRDB_GAN_generator.pth] [--recipe analysis/style-recipes.json]`
@@ -67,6 +75,10 @@ motore che l'HD sia stato caricato: un'edizione con dimensioni diverse lo fa sca
 - **Coerenza prima di tutto.** Migliaia di fotogrammi non reggono la generazione AI fotogramma
   per fotogramma: solo trattamenti **deterministici** (stesso input → stesso output; i test lo
   verificano). `--ai` (img2img per fotogramma) solo per pochi fotogrammi statici approvati.
+- **Ridisegno guidato (facoltativo, si sceglie dopo una prova)**: `rstool.py gfx ref-pack` mette in un solo foglio le
+  pose, i ritratti e la scheda del personaggio, nello stile `cartoon` o `fotorealismo`; `rstool.py gfx ref-import`
+  riporta la risposta sulle sagome e la misura. Passa solo se regge l'intero ciclo di camminata
+  (dettagli in `hd-graphics-riferimenti-incrociati.md`); altrimenti resta la pipeline deterministica.
 - Prima l'uso: solo i fotogrammi che il gioco carica (`usage scan` o `dumpall` del driver); spesso
   la maggior parte di quelli senza HD sta in file mai caricati.
 - Pipeline (`gfx.remaster_sprite`), quella che ha funzionato meglio in pratica:

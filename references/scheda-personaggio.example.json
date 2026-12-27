@@ -1,0 +1,15 @@
+{
+  "_nota": "Esempio inventato. Una scheda per personaggio (e per costume), nel repository privato del gioco. `certain: false` = i pixel non bastano a dirlo: si chiede all'utente o resta neutro. `source` dice dove si vede.",
+  "name": "guardiano del faro",
+  "costume": "di giorno",
+  "features": ["tall thin man in his sixties", "short grey beard", "round brass spectacles", "slightly hunched"],
+  "garments": [
+    {"type": "sweater", "model": "chunky roll-neck", "material": "wool", "color": "dark green",
+     "marks": ["a white anchor embroidered on the chest"], "source": "sprite di fronte, ritratto", "certain": true},
+    {"type": "trousers", "model": "straight", "material": "canvas", "color": "sand", "marks": ["a patch on the left knee"],
+     "source": "sprite di lato", "certain": true},
+    {"type": "belt", "model": "wide", "material": "leather", "color": "brown", "marks": ["square brass buckle"],
+     "source": "sprite di fronte", "certain": true},
+    {"type": "boots", "model": "ankle", "material": "rubber", "color": "black", "marks": [], "source": "sprite", "certain": false}
+  ]
+}

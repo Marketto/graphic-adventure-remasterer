@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import importlib
 
-_MODULES = ("assets audio audio_midi audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys "
+_MODULES = ("assets related refpack audio audio_midi audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys "
             "loading manual plan platforms playthrough progress project qa rawframe recipe release review style regia text theme timing "
             "transcribe usage video voice voiceref voiceseg widescreen").split()
 
@@ -322,6 +322,29 @@ def main(argv=None):
     x.set_defaults(fn=lambda a: out(gfx.check_dirs(a.orig, a.hd, a.min_ssim, a.max_de)))
     x = sg.add_parser("compare"); x.add_argument("orig"); x.add_argument("hd"); x.add_argument("--out", required=True)
     x.set_defaults(fn=cmd_compare)
+
+    x = sg.add_parser("related", help="trova i fondali che mostrano la stessa zona (intera e ravvicinata, o porzioni diverse)")
+    x.add_argument("src", help="cartella dei fondali originali (1x)"); x.add_argument("--out", default="analysis/fondali-correlati.json")
+    x.add_argument("--sheet", default="review/fondali-correlati.png"); x.add_argument("--min-ncc", type=float, default=.6)
+    x.add_argument("--min-votes", type=int, default=5, help="riquadri (su 9) che devono concordare per uno zoom")
+    x.add_argument("--workers", type=int)
+    x.set_defaults(fn=lambda a: out(related.find(a.src, a.out, min_ncc=a.min_ncc, min_votes=a.min_votes, sheet=a.sheet, workers=a.workers)))
+    x = sg.add_parser("related-apply", help="allarga i ravvicinati con il fondale intero (widen) o arricchisce l'intero (enrich)")
+    x.add_argument("relations"); x.add_argument("mode", choices=["widen", "enrich"]); x.add_argument("--orig", required=True, help="fondali 1x")
+    x.add_argument("--hd", help="fondali HD (altrimenti lavora a 1x)"); x.add_argument("--out", default="review/correlati")
+    x.add_argument("--extend", type=int, default=0, help="widen: pixel originali da aggiungere per lato")
+    x.add_argument("--only", nargs="*"); x.add_argument("--all", action="store_true", help="anche le relazioni non ancora verificate")
+    x.set_defaults(fn=lambda a: out(related.apply(a.relations, a.orig, a.out, a.mode, a.extend, a.hd, a.only, a.all)))
+    x = sg.add_parser("ref-pack", help="fogli e prompt per ridisegnare sprite usando ritratti e primi piani come riferimento")
+    x.add_argument("frames", nargs="+", help=".raw del dump o PNG con alpha"); x.add_argument("--refs", nargs="*", default=[])
+    x.add_argument("--card", help="scheda del personaggio (JSON)"); x.add_argument("--style", default="cartoon")
+    x.add_argument("--size", default="1536x1024"); x.add_argument("--out", required=True)
+    x.set_defaults(fn=lambda a: out(refpack.pack(a.frames, a.out, a.refs, a.card, a.style, a.size)))
+    x = sg.add_parser("ref-import", help="ritaglia la risposta del modello, la riallinea alle sagome e la misura")
+    x.add_argument("pack"); x.add_argument("answer"); x.add_argument("--out", required=True)
+    x.add_argument("--scale", type=int, default=None, help="default: graphics.scale del progetto, altrimenti 3")
+    x.add_argument("--min-iou", type=float, default=.85)
+    x.set_defaults(fn=lambda a: out(refpack.import_sheet(a.pack, a.answer, a.out, a.scale or 3, a.min_iou)))
 
     s = g.add_parser("font", help="atlanti font HD")
     sg = s.add_subparsers(dest="action", required=True)
