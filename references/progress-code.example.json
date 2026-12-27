@@ -1,0 +1,67 @@
+{
+ "folder": "engines/faro",
+ "tip": "1111111111111111111111111111111111111111",
+ "base": "2222222222222222222222222222222222222222",
+ "waiting": 12,
+ "pull_request": 102,
+ "files": 24,
+ "lines": 8800,
+ "lines_merged": 8100,
+ "authors": [
+  {
+   "name": "Persona A",
+   "lines": 5200,
+   "lines_merged": 5600,
+   "waiting": 0,
+   "commits": 140,
+   "engine_commits": 128,
+   "features": 60,
+   "fixes": 40,
+   "other": 28
+  },
+  {
+   "name": "Persona B",
+   "lines": 2650,
+   "lines_merged": 1500,
+   "waiting": 12,
+   "commits": 46,
+   "engine_commits": 46,
+   "features": 18,
+   "fixes": 21,
+   "other": 7
+  },
+  {
+   "name": "Persona C",
+   "lines": 700,
+   "lines_merged": 740,
+   "waiting": 0,
+   "commits": 31,
+   "engine_commits": 9,
+   "features": 0,
+   "fixes": 7,
+   "other": 2
+  },
+  {
+   "name": "Persona D",
+   "lines": 250,
+   "lines_merged": 260,
+   "waiting": 0,
+   "commits": 22,
+   "engine_commits": 1,
+   "features": 0,
+   "fixes": 0,
+   "other": 1
+  },
+  {
+   "name": "Persona E",
+   "lines": 0,
+   "lines_merged": 0,
+   "waiting": 0,
+   "commits": 3,
+   "engine_commits": 0,
+   "features": 0,
+   "fixes": 0,
+   "other": 0
+  }
+ ]
+}

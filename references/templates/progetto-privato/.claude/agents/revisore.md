@@ -11,3 +11,8 @@ Non modificare nulla. Controlla e riporta un elenco di problemi con file e riga:
 - regole di `CLAUDE.md` rispettate (motore e contenuto separati, spese approvate, voci);
 - skill e router citano file e azioni che esistono davvero;
 - test dichiarati come eseguiti hanno un output verificabile.
+
+Prima di una consegna rivedi tutto il lavoro dal commit di partenza alla punta, non solo l'ultimo diff:
+dimenticanze, codice doppio o inutile (cercalo in tutto il progetto e con `git log -S`), effetti tra modifiche.
+Ogni sospetto va provato sul gioco originale prima di toccare il codice. Esito in tabella: difetto / uguale
+all'originale / rimandato.

@@ -1,6 +1,15 @@
 {
   "updated": "2026-01-10",
   "pull_requests": {"101": "merged", "102": "open"},
+  "code": {
+    "stats": "progress-code.example.json",
+    "aliases": {"persona.a": "Persona A"},
+    "authors": [
+      {"name": "Persona A", "features": "Stanze, dialoghi, inventario.", "fixes": "Blocchi all'uscita dalle stanze."},
+      {"name": "Persona B", "features": "Salvataggi e menu.", "fixes": "Volume della musica, porte che non si aprivano."},
+      {"name": "Persona C", "features": "", "fixes": "Memoria non liberata."}
+    ]
+  },
   "sprites": {
     "colors": {"k": "#14101f", "w": "#ffffff", "r": "#d8232a", "y": "#ffd23f", "n": "#d99a5b", "g": "#2f9e5b", "b": "#2a6fb0", "s": "#8a93a6"},
     "shapes": {

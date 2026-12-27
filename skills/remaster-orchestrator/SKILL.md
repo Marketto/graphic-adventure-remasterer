@@ -34,7 +34,9 @@ spese, motore/contenuto, scelte su pagina, repository, privacy. In più, per l'o
   `assets/`), con gli hook di `rstool.py project hooks <repo>`. Le sessioni ripartono da lì, non dalla chat.
   Nella suite (pubblica) solo tecniche generalizzate; `tools/ip_guard.py` deve passare.
 - **Flusso a PR** con revisione dell'agente `revisore`; versioni `patch-N` mai riusate; un bug corretto
-  resta "in verifica" finché l'utente non lo conferma giocando.
+  resta "in verifica" finché l'utente non lo conferma giocando. Prima di una consegna (rilascio, serie di
+  modifiche al motore) il revisore rilegge **tutto l'insieme**, non solo l'ultimo diff:
+  `${CLAUDE_PLUGIN_ROOT}/references/conoscenza/motore/24-difetto-o-originale.md`, "Revisione finale".
 - `docs/stato.md` (fatto, da fare, **decisioni dell'utente con la data**) e `docs/roadmap.md`
   (`project roadmap`) aggiornati nella stessa PR.
 - Consigliato per chi gioca dal telefono: pagina HTML unica (motore web, importazione nel browser),

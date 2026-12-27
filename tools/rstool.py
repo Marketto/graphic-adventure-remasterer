@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import importlib
 
-_MODULES = ("assets audio audio_midi audio_sf2 controls detect extract falai font font_bitmap gfx hints keys "
+_MODULES = ("assets audio audio_midi audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys "
             "loading manual plan platforms playthrough progress project qa rawframe recipe release review style regia text theme timing "
             "transcribe usage video voice voiceref voiceseg widescreen").split()
 
@@ -459,7 +459,8 @@ def main(argv=None):
     x = sg.add_parser("compare"); x.add_argument("orig"); x.add_argument("hd"); x.add_argument("--out", default="review/compare.html")
     x.set_defaults(fn=cmd_review_compare)
     x = sg.add_parser("choose", help="pagina di scelta tra varianti (immagini, audio, testi): messaggio pronto da incollare")
-    x.add_argument("spec"); x.add_argument("--out", default="review/scelte.html"); x.add_argument("--title")
+    x.add_argument("spec", help="JSON: title, items (id, label, note, variants; facoltativi group = titolo sopra la voce, details = testo da aprire, es. un diff)")
+    x.add_argument("--out", default="review/scelte.html"); x.add_argument("--title")
     x.set_defaults(fn=lambda a: out(review.choice_page(a.spec, a.out, a.title)))
 
     s = g.add_parser("text", help="copione, correzioni, traduzioni")
@@ -751,6 +752,15 @@ def main(argv=None):
     x.add_argument("--out", help="pagina HTML in un solo file")
     x.add_argument("--repo", metavar="PROPRIETARIO/NOME", help="legge con gh lo stato vero delle PR")
     x.set_defaults(fn=cmd_progress)
+    x = sg.add_parser("authors", help="righe e commit del motore per autore, da un clone git con la storia completa")
+    x.add_argument("clone")
+    x.add_argument("--dir", required=True, help="cartella del motore nel clone, es. engines/nome")
+    x.add_argument("--tip", default="HEAD", help="ramo o commit da misurare")
+    x.add_argument("--waiting", type=int, default=0, help="quanti degli ultimi commit della punta non sono ancora uniti")
+    x.add_argument("--pr", type=int, help="numero della PR che li contiene")
+    x.add_argument("--data", help="dati di «qa progress»: firme da unire («code.aliases») e file di uscita («code.stats»)")
+    x.add_argument("--out", help="JSON di uscita, al posto di quello dei dati")
+    x.set_defaults(fn=cmd_authors)
     x = sg.add_parser("magic-numbers", help="numeri nuovi senza nome nelle righe aggiunte da una patch C/C++")
     x.add_argument("diff", help="file .patch o .diff")
     x.set_defaults(fn=cmd_magic_numbers)
@@ -763,7 +773,7 @@ def main(argv=None):
     x.add_argument("--rate", type=int, default=44100, help="solo per i file grezzi")
     x.add_argument("--channels", type=int, default=2, help="solo per i file grezzi")
     x.set_defaults(fn=lambda a: _test(_friendly(qa.audio_level, a.file, a.last, a.band, a.min, a.max, a.rate, a.channels)))
-    x = sg.add_parser("leaks", help="memoria non liberata, dal log di un motore compilato con -fsanitize=leak")
+    x = sg.add_parser("leaks", help="errori di memoria e memoria non liberata, dal log di -fsanitize=leak o di valgrind memcheck")
     x.add_argument("log")
     x.set_defaults(fn=lambda a: _test(_friendly(qa.leaks, open(a.log, encoding="utf-8", errors="replace").read())))
 
@@ -874,12 +884,33 @@ def cmd_progress(a):
         for note in progress.refresh(data, a.repo):
             print(f"avviso: {note}", file=sys.stderr)
     games = _friendly(progress.compute, data)
+    code = _friendly(progress.code, data, a.data)
+    if data.get("code") and not code:
+        print("avviso: mancano i numeri del codice per autore: lanciare «qa authors»", file=sys.stderr)
+    if code and a.repo:
+        for note in progress.code_notes(code, data, a.repo):
+            print(f"avviso: {note}", file=sys.stderr)
     if a.out:
-        text = _friendly(progress.page, data, games)
+        text = _friendly(progress.page, data, games, code)
         os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
         with open(a.out, "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
     print(progress.table(games))
+    if code:
+        print("\n" + progress.code_table(code))
+
+
+def cmd_authors(a):
+    data = _friendly(progress.load, a.data) if a.data else {}
+    dst = a.out or (progress.code_path(data, a.data) if a.data else None)
+    if not dst:
+        sys.exit("errore: serve --out, oppure --data con «code.stats»")
+    res = _friendly(authors.measure, a.clone, a.dir, a.tip, a.waiting, data.get("code", {}).get("aliases"), a.pr)
+    os.makedirs(os.path.dirname(os.path.abspath(dst)), exist_ok=True)
+    with open(dst, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(res, f, ensure_ascii=False, indent=1)
+        f.write("\n")
+    out({**res, "authors": len(res["authors"]), "path": dst})
 
 
 def cmd_magic_numbers(a):

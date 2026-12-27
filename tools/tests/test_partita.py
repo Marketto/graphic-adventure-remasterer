@@ -129,3 +129,41 @@ def test_leaks():
     r = qa.leaks(log)
     assert not r["ok"] and r["bytes"] == 120 and r["seen_in"] == ["engine/disk.cpp:40"]
     assert qa.leaks("bye")["ok"]
+
+
+def _memcheck(*body, end="ERROR SUMMARY: 1 errors from 1 contexts (suppressed: 0 from 0)", lost=(0, 0, 0)):
+    lines = ["Memcheck, a memory error detector", *body, "LEAK SUMMARY:",
+             *(f"   {k} lost: {n:,} bytes in {min(n, 2)} blocks" for k, n in zip(("definitely", "indirectly", "  possibly"), lost)), end]
+    return "".join(f"==77== {x}\n" for x in lines)
+
+
+FRAMES = ["   at 0x4850858: malloc (vg_replace_malloc.c:447)", "   by 0x40011: load(int) (disk.cpp:40)", "   by 0x40012: main (main.cpp:9)"]
+
+
+def test_valgrind_clean_and_false_alarms():
+    r = qa.leaks(_memcheck("Mismatched free() / delete / delete []", *FRAMES, lost=(0, 0, 80)))
+    assert r["ok"] and r["possibly_lost"] == 80 and r["mismatched_free"] == 1 and r["seen_in"] == []
+
+
+@pytest.mark.parametrize("what,key", [
+    ("Invalid read of size 4", "invalid"), ("Invalid free() / delete / delete[] / realloc()", "invalid"),
+    ("Syscall param write(buf) points to unaddressable byte(s)", "invalid"),
+    ("Conditional jump or move depends on uninitialised value(s)", "uninitialised"),
+    ("Syscall param write(buf) points to uninitialised byte(s)", "uninitialised")])
+def test_valgrind_errors(what, key):
+    r = qa.leaks(_memcheck(what, *FRAMES) + _memcheck(what, *FRAMES))       # printed again after the summary
+    assert not r["ok"] and r[key] == 1 and r["seen_in"] == ["disk.cpp:40"]
+
+
+def test_valgrind_lost_memory():
+    r = qa.leaks(_memcheck("1,048 (8 direct, 1,040 indirect) bytes in 1 blocks are definitely lost in loss record 1 of 2", *FRAMES, lost=(8, 1040, 0)))
+    assert not r["ok"] and (r["bytes"], r["allocations"], r["seen_in"]) == (1048, 4, ["disk.cpp:40"])
+
+
+def test_valgrind_killed_process_is_not_clean():
+    with pytest.raises(ValueError, match="riepilogo"):
+        qa.leaks(_memcheck(end=""))
+    r = qa.leaks(_memcheck("Process terminating with default action of signal 15 (SIGTERM)"))
+    assert not r["ok"] and r["killed_by"] == ["SIGTERM"]
+    with pytest.raises(ValueError, match="leak-check"):
+        qa.leaks("==7== Memcheck, a memory error detector\n==7== ERROR SUMMARY: 0 errors from 0 contexts\n")
