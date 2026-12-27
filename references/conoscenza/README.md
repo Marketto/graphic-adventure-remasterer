@@ -9,6 +9,7 @@ Regole trasversali: `../regole-comuni.md`. Se una nota e una skill divergono, la
 | | `06` viewport 16:9 · `07` scorrimento fluido · `08` tempi calibrati · `09` input · `10` ordine di disegno | rendering, 16:9, tempi, mouse |
 | | `11` salvataggi · `12` menu · `13` aiuti (tasto H) · `14` driver di test | funzioni in gioco, QA |
 | | `15` build locali · `16` patch del motore · `17` web · `18` rilasci e versioni · `23` rilascio efficiente | build e rilascio |
+| | `24` difetto nostro o comportamento dell'originale | prima di correggere un comportamento dubbio |
 | | `19` camera, veicoli e navigazione · `20` effetti di scena, dissolvenze, filtri · `21` contenuti tagliati (extended) · `22` launcher e salvataggi nel cloud | funzioni avanzate |
 | `grafica/` | `01` ambiente · `02` upscaler · `03` sfondi · `04a-d` bande 16:9 (generazione, controlli, classificazione, proporzione dei pixel) | sfondi e 16:9 |
 | | `05` scritte e insegne · `06` sprite · `07` font · `08` sfondi alti · `09` revisione e costi · `10` controlli · `11` oggetti, icone, puntatori, animazioni | sprite, testi, revisione |

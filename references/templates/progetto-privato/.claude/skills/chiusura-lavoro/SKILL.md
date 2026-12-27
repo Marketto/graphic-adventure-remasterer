@@ -13,7 +13,8 @@ description: Chiudere ogni lavoro completato - aggiornare la documentazione pert
    | sempre | `docs/stato.md`: bug corretto → "In verifica" finché l'utente non lo conferma giocando; decisioni con data assoluta (gg/mm/aaaa) |
 2. Verifiche: la patch del motore si applica da zero; nessun dato privato o segreto in posti
    pubblici; file < 50 MB per push (evita HTTP 413); test eseguiti davvero (un test non eseguito
-   si dichiara come tale).
+   si dichiara come tale) e scritti nel registro (`rstool.py qa record`).
 3. Ramo `fix/…`, `feat/…` o `docs/…` da `origin/main` aggiornato; un commit per unità logica.
 4. Fai rileggere il diff all'agente `revisore` prima della PR.
-5. Push e PR: cosa cambia, come provarlo, test eseguiti e **non** eseguiti. L'utente unisce.
+5. `tools/chiudi.sh` per commit, push e PR: cosa cambia, come provarlo, test eseguiti e **non** eseguiti. L'utente unisce.
+6. Togli build di prova, worktree e cartelle temporanee create per questo lavoro.

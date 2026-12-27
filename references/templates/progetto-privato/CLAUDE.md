@@ -25,6 +25,14 @@ Creato con graphic-adventure-remasterer: le regole generali sono nelle sue skill
 - **Spese** (voci, immagini generative...): solo dopo approvazione esplicita con preventivo;
   le stime gratuite si possono fare. Registra speso e rimasto.
 - **Voci**: una voce per personaggio, sempre con le stesse impostazioni (`docs/voci.md`).
+- **Nel dubbio, si prova l'originale**: difetto solo nostro → si corregge; presente anche nell'originale →
+  miglioria dichiarata, la decide l'utente.
+- **Provato = scritto nel registro** `qa/proofs.tsv` (`rstool.py qa record`); cosa manca lo dice
+  `rstool.py qa coverage`, mai la memoria.
+- **Niente numeri magici** nel motore: valore con nome e fonte (`rstool.py qa magic-numbers <patch>`).
+- **Agenti a tappe**: a circa 120 turni o al budget di token, consegne in `.tmp/consegne/<lavoro>.md`
+  (modello `references/templates/consegne.md` della suite) e si riparte con un agente nuovo.
+- **Pulizia**: chi crea build di prova, worktree o cloni li toglie a fine lavoro. Cartelle durature: <elenco>.
 - Motore = patch git in `engine/patches/` sul commit di `engine/SCUMMVM_COMMIT`.
 
 ## Router: richiesta → procedura
@@ -38,6 +46,12 @@ Creato con graphic-adventure-remasterer: le regole generali sono nelle sue skill
 | Fine di qualunque lavoro | `chiusura-lavoro` | `revisore` |
 Problemi indipendenti: un agente per area in parallelo; gli agenti non committano, chi coordina
 integra, documenta e chiude.
+
+## Comandi pronti
+- `sh tools/stato.sh`: a "riprendi" e "come va?", prima di leggere altro.
+- `sh tools/doc.sh <file.md> [titolo]`: indice o una sola sezione. I documenti grandi non si leggono interi.
+- `tools/chiudi.sh -m "…" [-r ramo]`: commit, push e PR (`--prova` per vedere cosa farebbe).
+- Attese lunghe (build, prove) in background con notifica, mai cicli di `sleep`.
 
 ## Mappa
 `docs/architettura.md`, `docs/formati.md`, `docs/build.md`, `docs/rilascio.md`,

@@ -3,7 +3,7 @@
 
 Run `rstool.py <group> -h` for the commands of a group:
   project, engine, key, assets, style, gfx, font, widescreen, video, review, text, audio, voice, ui,
-  hint, manual, recipe, release, plan, usage
+  hint, manual, recipe, release, plan, usage, qa
 """
 import argparse
 import json
@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import importlib
 
 _MODULES = ("assets audio audio_midi audio_sf2 controls detect extract falai font font_bitmap gfx hints keys "
-            "manual plan platforms project rawframe recipe release review style regia text theme timing "
+            "manual plan platforms project qa rawframe recipe release review style regia text theme timing "
             "transcribe usage video voice voiceref voiceseg widescreen").split()
 
 
@@ -696,6 +696,28 @@ def main(argv=None):
     x.add_argument("--task-id")
     x.set_defaults(fn=cmd_plan)
 
+    s = g.add_parser("qa", help="registro delle prove e controlli sulla patch del motore")
+    sg = s.add_subparsers(dest="action", required=True)
+    x = sg.add_parser("record", help="annota una prova: modifica, caso, versione del gioco, esito prima e dopo")
+    x.add_argument("commit"); x.add_argument("--case", required=True)
+    x.add_argument("--game-version", required=True, help="edizione e piattaforma, es. dos-cd-it")
+    x.add_argument("--before", required=True, choices=qa.RESULTS)
+    x.add_argument("--after", required=True, choices=qa.RESULTS)
+    x.add_argument("--note", default="")
+    x.set_defaults(fn=lambda a: out(_friendly(qa.record, a.register, a.repo, a.commit, a.case, a.game_version,
+                                              a.before, a.after, a.note)))
+    y = sg.add_parser("coverage", help="tabella modifiche x versioni del gioco, con ciò che non è provato")
+    y.add_argument("interval", help="<da>..<a>")
+    y.add_argument("--game-versions", required=True, help="separate da virgola")
+    y.add_argument("--json", action="store_true")
+    y.set_defaults(fn=cmd_qa_coverage)
+    for z in (x, y):
+        z.add_argument("--repo", default=".", help="repository del motore")
+        z.add_argument("--register", default="qa/proofs.tsv")
+    x = sg.add_parser("magic-numbers", help="numeri nuovi senza nome nelle righe aggiunte da una patch C/C++")
+    x.add_argument("diff", help="file .patch o .diff")
+    x.set_defaults(fn=cmd_magic_numbers)
+
     a = p.parse_args(argv)
     _project_defaults(a)
     return a.fn(a)
@@ -715,6 +737,23 @@ def _project_defaults(a):
     if need_cp:
         a.codepage = (data.get("game") or {}).get("codepage") or a.codepage[5:]
     a.credits_per_char = float((data.get("voice") or {}).get("credits_per_char") or 0) or None
+
+
+def cmd_qa_coverage(a):
+    versions = [v.strip() for v in a.game_versions.split(",") if v.strip()]
+    res = _friendly(qa.coverage, a.register, a.repo, a.interval, versions)
+    if a.json:
+        out(res)
+    else:
+        print(qa.coverage_markdown(res, versions))
+
+
+def cmd_magic_numbers(a):
+    with open(a.diff, encoding="utf-8", errors="replace") as f:
+        found = qa.magic_numbers(f.read())
+    out({"ok": not found, "found": found})
+    if found:
+        sys.exit(1)
 
 
 def cmd_compare(a):

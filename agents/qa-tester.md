@@ -18,4 +18,7 @@ manuale leggibile dal menu, aiuti H che avanzano lungo `qa/walkthrough.txt` senz
 Dopo ogni correzione rifai lo `sweep` con screenshot e confrontalo con la passata precedente
 (`rstool.py review diff qa/shot-prima qa/shot-dopo`): ogni stanza cambiata senza motivo è una
 regressione. Controlla il peso del pacchetto (`rstool.py release budget remaster`) per desktop,
-Android e web. Scrivi `qa/report.md` con esito per voce e passi per riprodurre ogni problema.
+Android e web. Ogni esito va nel registro (`rstool.py qa record <commit> --case ... --game-version ... --before ... --after ...`);
+nel rapporto riporta anche ciò che `rstool.py qa coverage` dà come non provato. Un problema che si vede
+anche nell'originale non è un difetto del remaster: segnalalo come possibile miglioria.
+Scrivi `qa/report.md` con esito per voce e passi per riprodurre ogni problema.

@@ -21,3 +21,13 @@ Valgono per tutte le skill e gli agenti. Le skill le richiamano con una riga e n
 8. **Dati del gioco privati.** Originali e derivati (sprite, testi, voci, script) solo nel repository privato del gioco. Mai su pagine pubbliche, artifact pubblici, gist o release pubbliche.
 9. **L'utente può essere al telefono.** Messaggi brevi, pagine leggere che si aprono su mobile, una domanda alla volta.
 10. **Agenti.** Un agente per area indipendente, ciascuno con un budget di token (sotto i 200k). Chi coordina integra, documenta e chiude. Gli agenti non committano da soli.
+   - **A tappe.** Ogni turno rilegge tutto il contesto, quindi un agente lungo costa molto più di due corti. A circa 120 turni o al budget di token scrive un file di consegne (`references/templates/consegne.md`) e chiude; il lavoro riparte con un agente nuovo che ha quel file come istruzioni.
+   - Si riusa un agente che ha già il contesto giusto; non se ne avvia uno per poche chiamate.
+11. **Nel dubbio, si prova l'originale.** Prima di correggere un comportamento strano si controlla cosa fa il gioco originale, sull'emulatore o la VM della sua piattaforma.
+   - Il difetto c'è solo nel nostro motore: si corregge.
+   - C'è anche nell'originale: è una **miglioria**. Si dichiara come tale, sta dietro un'opzione quando cambia il gioco, e non si presenta mai come correzione di fedeltà.
+   - L'originale non si può provare: si scrive "letto negli script" o "non verificato", mai "uguale all'originale".
+   - Dettagli: `references/conoscenza/motore/24-difetto-o-originale.md`.
+12. **Provato = scritto nel registro.** Un esito vale solo se è in `qa/proofs.tsv` (`rstool.py qa record`), con caso, versione del gioco, esito prima e dopo. Cosa è provato e dove si legge da `rstool.py qa coverage`, mai a memoria. Ciò che manca si dichiara non provato.
+13. **Niente numeri magici.** Nel motore ogni valore ha un nome e, accanto, la fonte (misura, script, documentazione). `rstool.py qa magic-numbers <patch>` trova quelli nuovi. Un valore scelto a occhio si dichiara così.
+14. **Chi crea, pulisce.** Build di prova, worktree, cloni e registrazioni si tolgono a fine lavoro da chi li ha creati, dopo aver controllato che non contengano modifiche. Restano solo le cartelle di lavoro durature, elencate nel `CLAUDE.md` del repository privato. Non si cancella mai ciò che ha creato qualcun altro senza chiedere.
