@@ -169,6 +169,10 @@ public:
 		TS_ASSERT_EQUALS(Remaster::Compositor::sideExtension(320, 200, 1.0f), 18);
 		TS_ASSERT_EQUALS(Remaster::Compositor::sideExtension(320, 200, 1.2f), 54);
 		TS_ASSERT_EQUALS(Remaster::Compositor::sideExtension(640, 480, 1.0f), 107);
+		// a phone: the same bands hold the 16:9 view
+		TS_ASSERT_EQUALS(Remaster::Compositor::sideExtension(640, 400, 1.2f, 20.0f / 9.0f), 214);
+		TS_ASSERT_EQUALS(Remaster::Compositor::sideExtension(640, 400, 1.2f), 107);
+		TS_ASSERT_EQUALS(Remaster::Compositor::sideExtension(320, 200, 1.0f, 4.0f / 3.0f), 0);
 		comp.setMaxExtension(54, 54);
 		TS_ASSERT_EQUALS(comp.outputWidth(), 1284);
 		TS_ASSERT_DELTA((double)comp.outputWidth() / comp.outputHeight(), 16.0 / 9.0, 0.01);

@@ -83,8 +83,8 @@ public:
 	 */
 	void setAspect(float pixelAspect);
 	bool stretched() const { return _outH != 0; }
-	/** columns to add on each side for a 16:9 view (same count per side) */
-	static int sideExtension(int screenW, int screenH, float pixelAspect);
+	/** columns to add on each side for a wide view (same count per side); viewAspect: width / height */
+	static int sideExtension(int screenW, int screenH, float pixelAspect, float viewAspect = 16.0f / 9.0f);
 	int extLeft() const { return _maxExtL; }
 
 	void setClassic(bool c) { _classic = c; }

@@ -56,3 +56,12 @@ Larghezza delle bande per lato (`rstool.py widescreen geometry --w W --h H [--pa
 - pixel quadrati: 640x400 → **+36 per lato** (712x400, a 3x 2136x1200), 320x200 → +18, 640x480 → +107;
 - con allungamento 1,2 (320x200 pensato per un CRT 4:3): 320x200 → +54.
 Le bande sono piccole (~11% dell'immagine): l'obiettivo è che non si notino.
+
+**Telefoni (20:9 e simili).** Se il gioco andrà sul telefono, decidilo **prima** di fare le bande: si
+fanno una volta sola per la finestra più larga e il Layer ne ritaglia il 16:9.
+- `rstool.py widescreen geometry --w W --h H --par P --aspect 20:9` dà la larghezza;
+  `rstool.py widescreen classify ... --aspect 20:9` prepara il piano con quelle bande.
+- Nel motore: `remaster_view=20:9` (tra 4:3 e 21:9; senza, o con un valore non valido, 16:9).
+- 640x400 allungato di 1,2: 107 per lato a 16:9, **214** a 20:9. Un terzo del disegno per lato non passa più
+  inosservato: servono le ricette in prospettiva e più revisione.
+- I 107 pixel interni sono quelli che si vedono sempre: si guardano le bande in **entrambi** i formati.

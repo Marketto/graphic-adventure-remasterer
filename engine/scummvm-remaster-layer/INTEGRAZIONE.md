@@ -108,7 +108,8 @@ riga deve comportarsi come senza remaster (clip originale o sottotitolo, nessun 
 | `remaster_scale` | dal manifest (3) | 2-4 |
 | `remaster_classic` | false | parte in versione originale (stesso stato del toggle) |
 | `remaster_toggle_key` | 8 | tasto F1-F12 per il cambio in tempo reale |
-| `remaster_widescreen` | true | viewport 16:9 |
+| `remaster_widescreen` | true | viewport larga (16:9, o `remaster_view`) |
+| `remaster_view` | 16:9 | formato della viewport, `L:A` tra 4:3 e 21:9 (telefoni: `20:9`); i fondali `.wide` più larghi della viewport vengono ritagliati |
 | `remaster_aspect` | true se `pixelAspect` != 1 | allungamento verticale per i giochi pensati per pixel non quadrati; false: pixel quadrati (anche la geometria 16:9 si calcola a 1,0) |
 | `remaster_smooth` | true | scorrimento interpolato tra i tick |
 | `remaster_voices` | true | voci registrate |

@@ -69,6 +69,20 @@ Layer *Layer::create(const Desc &desc) {
 	return l;
 }
 
+/** remaster_view=W:H, e.g. 20:9 on a phone; anything that is not between 4:3 and 21:9 means 16:9 */
+static float viewAspect() {
+	const float kDefault = 16.0f / 9.0f, kNarrowest = 4.0f / 3.0f, kWidest = 21.0f / 9.0f;
+	int w = 0, h = 0;
+	if (!ConfMan.hasKey("remaster_view") || sscanf(ConfMan.get("remaster_view").c_str(), "%d:%d", &w, &h) != 2 || h <= 0)
+		return kDefault;
+	const float a = (float)w / h;
+	if (a < kNarrowest || a > kWidest) {
+		warning("Remaster: remaster_view=%d:%d not supported, using 16:9", w, h);
+		return kDefault;
+	}
+	return a;
+}
+
 Layer::Layer(const Desc &desc, AssetPack *pack, int scale, const Graphics::PixelFormat &fmt) :
 	_desc(desc), _pack(pack), _fmt(fmt) {
 	_comp = new Compositor(*pack, scale, desc.screenW, desc.screenH, fmt);
@@ -84,7 +98,7 @@ Layer::Layer(const Desc &desc, AssetPack *pack, int scale, const Graphics::Pixel
 	if (_aspect)
 		_comp->setAspect(aspect);
 	if (_widescreen) {
-		int side = Compositor::sideExtension(desc.screenW, desc.screenH, _aspect ? aspect : 1.0f);
+		int side = Compositor::sideExtension(desc.screenW, desc.screenH, _aspect ? aspect : 1.0f, viewAspect());
 		_comp->setMaxExtension(side, side);
 	}
 

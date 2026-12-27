@@ -43,3 +43,13 @@ Costo: circa 0,134 $ a immagine a 2K. Rimasto come alternativa più costosa.
 - **Riduzione dei costi:** la tela si manda a metà della risoluzione HD, cioè 1,5x l'originale, che basta per bande strette (qualche decina di pixel a 1x). Con `sync_mode` le immagini non restano nello storico del servizio.
 - **Passata completa: circa 100 stanze, meno di 200 immagini, meno di 10 $.** Circa due terzi delle stanze sono state accettate con le bande Fill, le altre sono tornate al ripiego, soprattutto stanze buie e a scorrimento.
 - **Prompt:** descrive un fondale dipinto, finito e a colori, chiedendo di continuare pareti, pavimenti, cieli e oggetti tagliati dal bordo. Include esplicitamente "not a sketch, not line art, no white paper, no people, no text, no signature, no logos". Se i bordi sono scuri si aggiunge una frase "scena buia", perché in quei casi il modello disegnava schizzi bianchi su carta.
+
+## Bande larghe (telefoni, 20:9)
+- **Una chiamata per lato**, con mezzo disegno di contesto: su una tela quasi vuota il modello ricopia la scena
+  accanto a sé stessa. Lati della tela multipli di 32 e sotto un megapixel, altrimenti il servizio arrotonda e
+  sposta il disegno. `fal-estimate` e `extend --fal` lo fanno da soli; il budget conta le **immagini**, non le scene.
+- Il prompt descrive ciò che si vuole vedere. Un elenco di divieti funziona male: il modello può prendere le parole
+  per richieste.
+- **Si riparte sempre dal confine del disegno originale**, mai da una banda 16:9 già inventata: gli errori si sommano.
+- **Si continua ciò che c'è**: niente edifici, figure o porte nuove. Pareti, binari, cornici e pavimenti si prolungano
+  con le ricette (`rows`, `shift`, `vanish`), non con il modello.

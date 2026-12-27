@@ -8,7 +8,7 @@ description: Porta le scene di un'avventura 2D al 16:9 (proporzione dei pixel, c
 Regole trasversali (uso prima del lavoro, spese, motore/contenuto, scelte, repository): `${CLAUDE_PLUGIN_ROOT}/references/regole-comuni.md`.
 
 ## Geometria e proporzione dei pixel
-Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/widescreen-geometria-e-proporzione.md` prima di fissare risoluzione, estensione e proporzione dei pixel.
+Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/widescreen-geometria-e-proporzione.md` prima di fissare risoluzione, estensione e proporzione dei pixel. Se è previsto il telefono, le bande si fanno subito a 20:9.
 
 ## Classificazione (`rstool.py widescreen classify <dump>/bg --screen-w W --screen-h H --par <allungamento deciso> [--names bg/names.json] [--playfield-h H]`)
 Per ogni scena il tool propone una classe; tu verifichi guardando l'immagine (Read):
@@ -52,6 +52,8 @@ genera una pagina con le scene **numerate** (originale e varianti affiancate), s
 scena (`v-quilt`, `v-lama`, ricette, `v-fal1`, "bordi", 4:3, "rifai") con l'esito dei controlli,
 ed esportazione delle decisioni in JSON. Dal telefono
 l'utente può anche rispondere solo con i numeri da scartare ("scarta 4, 17, 23"). Mandala come file o come artifact **privato**; poi importa le scelte con `rstool.py widescreen apply decisions.json`.
+Prima di chiudere: `rstool.py widescreen cut-sprites` sul giro di tutte le stanze (sprite tagliati o parcheggiati che
+nelle bande si vedono) e `rstool.py widescreen extend-mask` per gli effetti di scena che toccano il bordo.
 Nessuna estensione inventata entra nel pack senza una scelta esplicita dell'utente.
 Animazioni tagliate al bordo dagli autori: in 16:9 si vede il taglio; il motore le segnala e si
 completano nella banda (`references/conoscenza/grafica/11-oggetti-puntatori-icone.md`).

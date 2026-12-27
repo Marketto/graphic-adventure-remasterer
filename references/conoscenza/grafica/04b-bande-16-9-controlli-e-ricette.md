@@ -37,3 +37,24 @@ Esempi: un indice da 0,32 a 0,93, uno da 0,32 a 1,00.
 - Gli sprite che escono dai 640 px vengono ridisegnati in due strisce laterali, con la maschera di priorità letta nella colonna di bordo più vicina. Senza questo i personaggi apparirebbero tagliati al bordo.
 - Le zone cliccabili che toccano il bordo valgono anche nella banda.
 - Limite: uno sprite "parcheggiato" dagli script appena fuori schermo diventa visibile.
+
+## Pareti in prospettiva (`vanish`)
+Per ogni lato si misurano sull'originale due rette della stessa parete dove escono dal quadro (per esempio cornice e
+battiscopa): `y1`, `y2` sono le righe al bordo, `m1`, `m2` le righe guadagnate per colonna **andando verso l'esterno**
+(positive verso il basso). `sample` sono le ultime colonne da ripetere: un periodo esatto del motivo (piastrelle,
+pannelli), o poche colonne per una parete liscia.
+```json
+{"corridoio": {"kind": "vanish", "right": {"y1": 60, "m1": -0.3, "y2": 140, "m2": 0.3, "sample": 24}}}
+```
+- Le rette restano dritte e il motivo cresce o si restringe con la distanza. Rette parallele: basta `m1` uguale a `m2`.
+- Un lato senza rette viene continuato con `rows`.
+- Due pareti sullo stesso lato (l'angolo cade vicino al bordo) non stanno in una ricetta sola: si fanno due immagini e
+  si uniscono lungo lo spigolo.
+- Se le rette si incontrano dentro la banda lo strumento rifiuta: o sono misurate male, o lì la parete finisce davvero.
+
+## Maschere degli effetti nelle bande
+Acqua, neve dietro un vetro, luci: se la maschera si ferma al bordo originale, nella banda l'effetto si interrompe con
+un taglio netto.
+`rstool.py widescreen extend-mask <fondale largo> <maschera del centro> --left L --right R --out <maschera larga>`
+la prolunga per somiglianza di colore e altezza con le colonne vicine. È una **proposta**: due materiali dello stesso
+colore si confondono, quindi va guardata sopra il fondale e, se serve, ritoccata. Il centro non cambia mai.

@@ -333,7 +333,8 @@ def main(argv=None):
     sg = s.add_subparsers(dest="action", required=True)
     x = sg.add_parser("geometry"); x.add_argument("--w", type=int, required=True); x.add_argument("--h", type=int, required=True)
     x.add_argument("--par", type=float, default=1.0, help="allungamento verticale del pixel: 1.0 quadrati (default); altro solo se deciso con `aspect`")
-    x.set_defaults(fn=lambda a: out(widescreen.geometry(a.w, a.h, a.par)))
+    x.add_argument("--aspect", default="16:9", help="finestra: 16:9 (default), 20:9 per i telefoni")
+    x.set_defaults(fn=lambda a: out(widescreen.geometry(a.w, a.h, a.par, _friendly(widescreen.parse_aspect, a.aspect))))
     x = sg.add_parser("aspect", help="proporzione del pixel: candidata da piattaforma, risoluzione, anno, tipo di arte")
     x.add_argument("--platform", required=True); x.add_argument("--w", type=int, required=True); x.add_argument("--h", type=int, required=True)
     x.add_argument("--year", type=int); x.add_argument("--art", choices=["pixel", "digitized"])
@@ -359,11 +360,13 @@ def main(argv=None):
         tuple(int(v) for v in a.box.split(",")) if a.box else None, a.color, a.tolerance, out_path=a.out)))
     x = sg.add_parser("classify"); x.add_argument("src"); x.add_argument("--screen-w", type=int, required=True)
     x.add_argument("--screen-h", type=int, required=True); x.add_argument("--par", type=float, default=1.0)
+    x.add_argument("--aspect", default="16:9", help="bande per la finestra più larga, es. 20:9: il motore ne ritaglia il 16:9")
     x.add_argument("--out", default="analysis/widescreen-plan.json")
     x.add_argument("--names", help="JSON {scena: nome della stanza} (default: <src>/names.json)")
     x.add_argument("--playfield-h", type=int, help="altezza dell'area di gioco (default: l'altezza più comune dei fondali)")
     x.set_defaults(fn=lambda a: out((lambda pl: {"counts": pl["counts"], "ui_bar": pl["ui_bar"], "plan": a.out})(
-        widescreen.classify(a.src, a.screen_w, a.screen_h, a.par, a.out, a.names, a.playfield_h))))
+        widescreen.classify(a.src, a.screen_w, a.screen_h, a.par, a.out, a.names, a.playfield_h,
+                            _friendly(widescreen.parse_aspect, a.aspect)))))
     x = sg.add_parser("bar-rows", help="righe fisse dell'interfaccia (verbi, inventario, cornici) da catture 4:3 di stanze diverse")
     x.add_argument("captures", nargs="+"); x.add_argument("--tol", type=int, default=8)
     x.set_defaults(fn=lambda a: out(widescreen.fixed_rows(a.captures, a.tol)))
@@ -378,7 +381,7 @@ def main(argv=None):
     x.add_argument("--lama", help="modello LaMa TorchScript (big-lama.pt): bande dipinte a 1x e poi ingrandite")
     x.add_argument("--no-quilt", action="store_true", help="senza la variante LaMa + quilting")
     x.add_argument("--no-sharpen", action="store_true")
-    x.add_argument("--recipes", help='JSON {scena: {"kind": "rows"|"shift", ...}} per le stanze residue')
+    x.add_argument("--recipes", help='JSON {scena: {"kind": "rows"|"shift"|"vanish", ...}} per le stanze residue')
     x.add_argument("--only", nargs="*", help="solo queste scene")
     x.add_argument("--fal", action="store_true", help="aggiungi la variante fal.ai (a pagamento)")
     x.add_argument("--approved-images", type=int, default=0, help="immagini fal.ai approvate dall'utente per questo lotto")
@@ -388,6 +391,20 @@ def main(argv=None):
     x.add_argument("--plan", default="analysis/widescreen-plan.json"); x.add_argument("--scenes", type=int)
     x.add_argument("--attempts", type=int, default=2); x.add_argument("--price", type=float, default=falai.PRICE_USD)
     x.set_defaults(fn=cmd_fal_estimate)
+    x.add_argument("--sides", type=int, choices=[1, 2], help="immagini per scena (default: dal piano; 2 = bande larghe, una per lato)")
+    x = sg.add_parser("cut-sprites", help="sprite tagliati al bordo o parcheggiati fuori schermo che nelle bande si vedono")
+    x.add_argument("draws", help="TSV «scena sprite x y» scritto dal driver nel giro di tutte le stanze")
+    x.add_argument("--sprites", required=True, help="cartella dei PNG degli sprite originali")
+    x.add_argument("--screen-w", type=int, required=True)
+    x.add_argument("--side", type=int, required=True, help="banda per lato, in pixel di gioco (`widescreen geometry`)")
+    x.add_argument("--scene-w", help="JSON {scena: larghezza} delle stanze più larghe dello schermo")
+    x.set_defaults(fn=lambda a: _test(_friendly(widescreen.cut_sprites, a.draws, a.sprites, a.screen_w, a.side, 4,
+                                                _json(a.scene_w) if a.scene_w else None)))
+    x = sg.add_parser("extend-mask", help="maschera di un effetto di scena portata nelle bande (proposta da guardare)")
+    x.add_argument("picture", help="fondale allargato"); x.add_argument("mask", help="maschera del centro")
+    x.add_argument("--left", type=int, required=True); x.add_argument("--right", type=int, required=True)
+    x.add_argument("--out", required=True)
+    x.set_defaults(fn=cmd_extend_mask)
     x = sg.add_parser("check", help="band_check e indice di nitidezza di un'immagine 16:9")
     x.add_argument("image"); x.add_argument("--left", type=int, required=True); x.add_argument("--right", type=int, required=True)
     x.set_defaults(fn=cmd_ws_check)
@@ -935,10 +952,22 @@ def cmd_video_upscale(a):
 
 
 def cmd_fal_estimate(a):
-    n = a.scenes
-    if n is None:
-        n = widescreen.count_inventable(_json(a.plan))
-    out(falai.estimate(n, a.attempts, a.price))
+    n, sides = a.scenes, a.sides
+    if n is None or (sides is None and os.path.exists(a.plan)):
+        plan = _json(a.plan)
+        n = widescreen.count_inventable(plan) if n is None else n
+        if sides is None:
+            geo = plan["geometry"]
+            sides = 2 if falai.per_side(geo["screen"][0], geo["left"]) else 1
+    out(falai.estimate(n, a.attempts, a.price, sides=sides or 1))
+
+
+def cmd_extend_mask(a):
+    from PIL import Image
+    from remaster_tools import bands
+    img, rep = _friendly(lambda: bands.extend_mask(Image.open(a.picture), Image.open(a.mask), a.left, a.right))
+    img.save(a.out)
+    out({"written": a.out, **rep, "note": "proposta: guardala sopra il fondale prima di usarla"})
 
 
 def cmd_ws_check(a):

@@ -185,6 +185,104 @@ def recipe_shift(wide, band_mask, src_box, dx=40, dy=0, slope=0.0, join=4):
     return np.clip(out + 0.5, 0, 255).astype(np.uint8)
 
 
+def recipe_vanish(wide, band_mask, src_box, left=None, right=None, sample=32):
+    """The drawing itself continued along its own perspective: no invented wall, corner or object.
+    Per side, two lines measured on the ORIGINAL where they leave the picture: {"y1", "m1", "y2", "m2"
+    [, "sample"]}, y = row at the border, m = rows gained per column going OUTWARDS (positive: down). They
+    meet in the vanishing point of the wall; parallel lines are fine. The last `sample` columns repeat
+    outwards at the size the distance asks for: one period of a pattern (tiles, panels, a frieze), or a few
+    columns for a smooth wall. A side without lines is continued with `rows`."""
+    from scipy import ndimage
+    out = recipe_rows(wide, band_mask, src_box).astype(np.float32)
+    a = wide.astype(np.float32)
+    x0, x1 = src_box
+    h, W = band_mask.shape
+    for spec, is_left in ((left, True), (right, False)):
+        if not spec:
+            continue
+        y1, m1, y2, m2 = (float(spec[k]) for k in ("y1", "m1", "y2", "m2"))
+        if y1 == y2:
+            raise ValueError("vanish: servono due rette diverse (y1 uguale a y2)")
+        n = x0 if is_left else W - x1
+        if n <= 0:
+            continue
+        period = min(int(spec.get("sample", sample)), x1 - x0)
+        # u: columns counted from the border outwards, both sides alike; the picture is at u < 0
+        pic = a[:, x0:x1][:, ::-1] if is_left else a[:, x0:x1]
+        u = np.arange(n, dtype=np.float64) + 1
+        y = np.arange(h, dtype=np.float64)[:, None]
+        k = (m2 - m1) / (y2 - y1)               # growth of the distance between the lines, per column
+        if abs(k) < 1e-6:
+            src_u = np.mod(u - 1, period) - period + 1
+            ys = y - m1 * (u - src_u)[None]
+        else:
+            scale = 1 + k * u
+            if scale.min() <= 0.05 or 1 - k * period <= 0.05:
+                raise ValueError("vanish: le rette si incontrano dentro la banda, rimisurale")
+            far = y1 - m1 / k                   # row of the vanishing point
+            # equal steps of log(scale) are equal steps on the wall
+            step = np.log1p(k * -period) / -period
+            src_u = np.mod(np.log(scale) / step, period) - period
+            ys = far + (y - far) / scale[None] * (1 + k * src_u[None])
+        xs = np.broadcast_to(np.clip(pic.shape[1] - 1 + src_u, 0, pic.shape[1] - 1), (h, n))
+        band = np.stack([ndimage.map_coordinates(pic[..., c], [np.broadcast_to(ys, (h, n)), xs], order=1, mode="nearest")
+                         for c in range(3)], -1)
+        cols = slice(0, x0) if is_left else slice(x1, W)
+        out[:, cols] = np.where(band_mask[:, cols, None], band[:, ::-1] if is_left else band, out[:, cols])
+    return np.clip(out + 0.5, 0, 255).astype(np.uint8)
+
+
+def extend_mask(picture, mask, left, right, context=200, neighbours=7, min_area=40):
+    """Carry the mask of a scene effect (water, view from a window) into the bands. picture: the wide
+    background; mask: the mask of the centre, or already as wide (then only its centre counts). Each band
+    pixel votes with the most similar pixels, by colour and height, among the `context` columns next to it; specks
+    smaller than min_area are dropped. Returns (mask, report): a PROPOSAL to look at."""
+    from scipy import ndimage
+    from scipy.spatial import cKDTree
+    a = np.asarray(picture.convert("RGB"), np.float32)
+    h, W = a.shape[:2]
+    m = np.asarray(mask.convert("L")) > 127
+    inner = W - left - right
+    if m.shape == (h, W):
+        m = m[:, left:left + inner]
+    if m.shape != (h, inner):
+        raise ValueError(f"maschera {m.shape[1]}x{m.shape[0]}: attesa {inner}x{h} (centro) o {W}x{h}")
+    blur = np.asarray(Image.fromarray(a.astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.5)), np.float32)
+    rows = np.broadcast_to(np.arange(h, dtype=np.float32)[:, None] * (255.0 / h), (h, W))
+    feat = np.concatenate([blur, rows[..., None]], 2)
+    out = np.zeros((h, W), bool)
+    out[:, left:left + inner] = m
+    report = {}
+    rng = np.random.default_rng(1)
+    for name, n, near, cols in (("left", left, slice(0, context), slice(0, left)),
+                                ("right", right, slice(max(0, inner - context), inner), slice(W - right, W))):
+        if n <= 0:
+            continue
+        known = m[:, near]
+        share = float(known.mean())
+        report[name] = {"masked_next_to_the_band": round(share, 3), "masked_in_the_band": round(share if share in (0, 1) else 0, 3)}
+        if share in (0.0, 1.0):                 # nothing to tell apart
+            out[:, cols] = bool(share)
+            continue
+        f = feat[:, left:left + inner][:, near].reshape(-1, 4)
+        lab = known.reshape(-1)
+        pick = np.concatenate([rng.permutation(np.nonzero(lab == v)[0])[:20000] for v in (True, False)])
+        prior = np.where(lab[pick], 1 / lab[pick].sum(), 1 / (~lab[pick]).sum())
+        _, idx = cKDTree(f[pick]).query(feat[:, cols].reshape(-1, 4), k=min(neighbours, len(pick)))
+        idx = idx.reshape(h * n, -1)
+        w = prior[idx]
+        band = ((w * lab[pick][idx]).sum(1) > w.sum(1) / 2).reshape(h, n)
+        band = ndimage.binary_opening(ndimage.binary_closing(np.pad(band, 4, mode="edge"), iterations=2), iterations=1)[4:-4, 4:-4]
+        for v in (True, False):                 # specks, then holes
+            lb, k = ndimage.label(band == v)
+            if k:
+                small = np.nonzero(ndimage.sum(np.ones_like(lb), lb, range(1, k + 1)) < min_area)[0] + 1
+                band[np.isin(lb, small)] = not v
+        out[:, cols] = band
+        report[name]["masked_in_the_band"] = round(float(band.mean()), 3)
+    return Image.fromarray(out.astype(np.uint8) * 255), report
+
+
 # ------------------------------------------------------------------ checks
 def band_check(img, left, right, edge=8):
     """Per band, against the border columns of the original area (img is the full 16:9 picture,

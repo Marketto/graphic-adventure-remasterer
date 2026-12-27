@@ -1,4 +1,4 @@
-From c9fd0a9b3f5308e3862c70413e52d0114f587368 Mon Sep 17 00:00:00 2001
+From 5fc150293b60340fc8da343de1dc79a3e80b16a3 Mon Sep 17 00:00:00 2001
 From: Marketto <Marketto@users.noreply.github.com>
 Date: Wed, 21 Oct 2026 14:59:36 +0200
 Subject: [PATCH] ENGINES: Add Remaster Layer (HD, 16:9, smooth scrolling,
@@ -27,6 +27,7 @@ Engine independent helper for remastering 8-bit adventure engines:
 - Unit tests in test/graphics/remaster.h
 
 Assisted-by: Claude:claude-opus-5-5
+Assisted-by: Claude:claude-opus-5-6
 ---
  engines/module.mk               |   4 +
  engines/remaster/assetpack.cpp  | 279 ++++++++++++
@@ -35,11 +36,11 @@ Assisted-by: Claude:claude-opus-5-5
  engines/remaster/compositor.h   | 189 +++++++++
  engines/remaster/keys.cpp       |  77 ++++
  engines/remaster/keys.h         |  45 ++
- engines/remaster/layer.cpp      | 342 +++++++++++++++
+ engines/remaster/layer.cpp      | 356 ++++++++++++++++
  engines/remaster/layer.h        | 159 +++++++
- test/graphics/remaster.h        | 302 +++++++++++++
+ test/graphics/remaster.h        | 306 ++++++++++++++
  test/module.mk                  |   6 +-
- 11 files changed, 2245 insertions(+), 2 deletions(-)
+ 11 files changed, 2263 insertions(+), 2 deletions(-)
  create mode 100644 engines/remaster/assetpack.cpp
  create mode 100644 engines/remaster/assetpack.h
  create mode 100644 engines/remaster/compositor.cpp
@@ -473,7 +474,7 @@ index 00000000..e939d171
 +#endif
 diff --git a/engines/remaster/compositor.cpp b/engines/remaster/compositor.cpp
 new file mode 100644
-index 00000000..39dbaa2b
+index 00000000..5c5a5b21
 --- /dev/null
 +++ b/engines/remaster/compositor.cpp
 @@ -0,0 +1,725 @@
@@ -1108,9 +1109,9 @@ index 00000000..39dbaa2b
 +		_out.free();
 +}
 +
-+int Compositor::sideExtension(int screenW, int screenH, float pixelAspect) {
++int Compositor::sideExtension(int screenW, int screenH, float pixelAspect, float viewAspect) {
 +	// same number of pixels on each side, as in the pipeline tools (rstool widescreen geometry)
-+	float target = screenH * pixelAspect * 16.0f / 9.0f;
++	float target = screenH * pixelAspect * viewAspect;
 +	float half = (target - screenW) / 2.0f - 1e-4f;
 +	int side = (int)half;
 +	if (half > side)
@@ -1204,7 +1205,7 @@ index 00000000..39dbaa2b
 +} // End of namespace Remaster
 diff --git a/engines/remaster/compositor.h b/engines/remaster/compositor.h
 new file mode 100644
-index 00000000..d5be2703
+index 00000000..0d6cfff1
 --- /dev/null
 +++ b/engines/remaster/compositor.h
 @@ -0,0 +1,189 @@
@@ -1293,8 +1294,8 @@ index 00000000..d5be2703
 +	 */
 +	void setAspect(float pixelAspect);
 +	bool stretched() const { return _outH != 0; }
-+	/** columns to add on each side for a 16:9 view (same count per side) */
-+	static int sideExtension(int screenW, int screenH, float pixelAspect);
++	/** columns to add on each side for a wide view (same count per side); viewAspect: width / height */
++	static int sideExtension(int screenW, int screenH, float pixelAspect, float viewAspect = 16.0f / 9.0f);
 +	int extLeft() const { return _maxExtL; }
 +
 +	void setClassic(bool c) { _classic = c; }
@@ -1533,10 +1534,10 @@ index 00000000..abc295b3
 +#endif
 diff --git a/engines/remaster/layer.cpp b/engines/remaster/layer.cpp
 new file mode 100644
-index 00000000..f0d22b79
+index 00000000..7b0af5fc
 --- /dev/null
 +++ b/engines/remaster/layer.cpp
-@@ -0,0 +1,342 @@
+@@ -0,0 +1,356 @@
 +/* ScummVM - Graphic Adventure Engine
 + *
 + * ScummVM is the legal property of its developers, whose names
@@ -1608,6 +1609,20 @@ index 00000000..f0d22b79
 +	return l;
 +}
 +
++/** remaster_view=W:H, e.g. 20:9 on a phone; anything that is not between 4:3 and 21:9 means 16:9 */
++static float viewAspect() {
++	const float kDefault = 16.0f / 9.0f, kNarrowest = 4.0f / 3.0f, kWidest = 21.0f / 9.0f;
++	int w = 0, h = 0;
++	if (!ConfMan.hasKey("remaster_view") || sscanf(ConfMan.get("remaster_view").c_str(), "%d:%d", &w, &h) != 2 || h <= 0)
++		return kDefault;
++	const float a = (float)w / h;
++	if (a < kNarrowest || a > kWidest) {
++		warning("Remaster: remaster_view=%d:%d not supported, using 16:9", w, h);
++		return kDefault;
++	}
++	return a;
++}
++
 +Layer::Layer(const Desc &desc, AssetPack *pack, int scale, const Graphics::PixelFormat &fmt) :
 +	_desc(desc), _pack(pack), _fmt(fmt) {
 +	_comp = new Compositor(*pack, scale, desc.screenW, desc.screenH, fmt);
@@ -1623,7 +1638,7 @@ index 00000000..f0d22b79
 +	if (_aspect)
 +		_comp->setAspect(aspect);
 +	if (_widescreen) {
-+		int side = Compositor::sideExtension(desc.screenW, desc.screenH, _aspect ? aspect : 1.0f);
++		int side = Compositor::sideExtension(desc.screenW, desc.screenH, _aspect ? aspect : 1.0f, viewAspect());
 +		_comp->setMaxExtension(side, side);
 +	}
 +
@@ -2046,10 +2061,10 @@ index 00000000..20a5f385
 +#endif
 diff --git a/test/graphics/remaster.h b/test/graphics/remaster.h
 new file mode 100644
-index 00000000..2db890a7
+index 00000000..55c411ee
 --- /dev/null
 +++ b/test/graphics/remaster.h
-@@ -0,0 +1,302 @@
+@@ -0,0 +1,306 @@
 +#include <cxxtest/TestSuite.h>
 +
 +#include "common/config-manager.h"
@@ -2221,6 +2236,10 @@ index 00000000..2db890a7
 +		TS_ASSERT_EQUALS(Remaster::Compositor::sideExtension(320, 200, 1.0f), 18);
 +		TS_ASSERT_EQUALS(Remaster::Compositor::sideExtension(320, 200, 1.2f), 54);
 +		TS_ASSERT_EQUALS(Remaster::Compositor::sideExtension(640, 480, 1.0f), 107);
++		// a phone: the same bands hold the 16:9 view
++		TS_ASSERT_EQUALS(Remaster::Compositor::sideExtension(640, 400, 1.2f, 20.0f / 9.0f), 214);
++		TS_ASSERT_EQUALS(Remaster::Compositor::sideExtension(640, 400, 1.2f), 107);
++		TS_ASSERT_EQUALS(Remaster::Compositor::sideExtension(320, 200, 1.0f, 4.0f / 3.0f), 0);
 +		comp.setMaxExtension(54, 54);
 +		TS_ASSERT_EQUALS(comp.outputWidth(), 1284);
 +		TS_ASSERT_DELTA((double)comp.outputWidth() / comp.outputHeight(), 16.0 / 9.0, 0.01);
@@ -2372,5 +2391,5 @@ index 171ac91a..25ecb680 100644
 +	-$(RM_REC) test/remaster.tmp
  
 -- 
-2.43.0
+2.53.0
 

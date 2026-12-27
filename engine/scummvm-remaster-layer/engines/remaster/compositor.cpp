@@ -629,9 +629,9 @@ void Compositor::setAspect(float pixelAspect) {
 		_out.free();
 }
 
-int Compositor::sideExtension(int screenW, int screenH, float pixelAspect) {
+int Compositor::sideExtension(int screenW, int screenH, float pixelAspect, float viewAspect) {
 	// same number of pixels on each side, as in the pipeline tools (rstool widescreen geometry)
-	float target = screenH * pixelAspect * 16.0f / 9.0f;
+	float target = screenH * pixelAspect * viewAspect;
 	float half = (target - screenW) / 2.0f - 1e-4f;
 	int side = (int)half;
 	if (half > side)
