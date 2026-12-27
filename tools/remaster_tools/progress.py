@@ -3,10 +3,12 @@
 Data (JSON, see references/progress.example.json): every feature has a weight and, for each version of the game, shares
 that add up to 100: "before:70 101:20 doing:5 missing:5". A number is a pull request, whose state decides the phase.
 "-" = that version does not have the feature. The total is the plain average of the versions.
+The optional "code" section shows who wrote the engine: numbers from authors.py, summaries written by hand.
 The drawings are data too: rows of letters, one letter = one pixel. Draw them new, never from the game's graphics.
 """
 import html
 import json
+import os
 import re
 import subprocess
 
@@ -100,22 +102,135 @@ def table(games):
     return "\n".join(rows)
 
 
+def _pull_request(number, repo):
+    """(state, last commit) read with gh; state "" if it cannot be read."""
+    try:
+        r = subprocess.run(["gh", "pr", "view", str(number), "-R", repo, "--json", "state,headRefOid", "-q", '.state + " " + .headRefOid'],
+                           capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return "", ""
+    state, _, head = r.stdout.strip().lower().partition(" ")
+    return (state, head) if state in PR_PHASE else ("", "")
+
+
 def refresh(data, repo):
     """Reads the real state of the pull requests with gh. Returns the warnings; the file of the data is not touched."""
     notes = []
     for n, old in data.get("pull_requests", {}).items():
-        try:
-            r = subprocess.run(["gh", "pr", "view", n, "-R", repo, "--json", "state", "-q", ".state"],
-                               capture_output=True, text=True, timeout=30)
-            new = r.stdout.strip().lower()
-        except (OSError, subprocess.TimeoutExpired):
-            new = ""
-        if new not in PR_PHASE:
+        new, _ = _pull_request(n, repo)
+        if not new:
             notes.append(f"PR {n}: stato non letto, uso «{old}»")
         elif new != old:
             notes.append(f"PR {n}: ora è «{new}», nei dati «{old}»: aggiornare i dati")
             data["pull_requests"][n] = new
     return notes
+
+
+# ---- code of the engine by author ----
+CODE_KEYS = ("tip", "waiting", "files", "lines", "lines_merged", "authors")
+SHOWN = 10                              # authors listed when the data do not choose them
+
+
+def code_path(data, path):
+    """The file with the numbers, relative to the file of the data."""
+    name = data.get("code", {}).get("stats")
+    return os.path.join(os.path.dirname(os.path.abspath(path)), name) if name else None
+
+
+def code(data, path):
+    """Numbers of authors.py and summaries by hand of the authors in the data, in their order; None without numbers."""
+    stats = code_path(data, path)
+    if not stats or not os.path.exists(stats):
+        return None
+    with open(stats, encoding="utf-8") as f:
+        c = json.load(f)
+    if not isinstance(c, dict) or any(k not in c for k in CODE_KEYS) or not c["lines"] or not c["lines_merged"]:
+        raise ValueError(f"{stats}: non è un file di «qa authors»")
+    known = {a["name"]: a for a in c["authors"]}
+    wanted = data["code"].get("authors") or [{"name": a["name"]} for a in c["authors"][:SHOWN]]
+    for w in wanted:
+        if w["name"] not in known:
+            raise ValueError(f"autore «{w['name']}» assente in {stats}")
+    names = {w["name"] for w in wanted}
+    rest = [a for a in c["authors"] if a["name"] not in names]
+    return {**c, "authors": [{**known[w["name"]], "did": w.get("features", ""), "fixed": w.get("fixes", "")} for w in wanted],
+            "others": {"people": len(rest), **{k: sum(a[k] for a in rest) for k in ("lines", "lines_merged")}}}
+
+
+def code_notes(c, data, repo):
+    """Warnings if the numbers are older than the open pull request. To be called after refresh."""
+    known = data.get("pull_requests", {})
+    mine = [str(c["pull_request"])] if c.get("pull_request") else [n for n, s in known.items() if s == "open"]
+    read = {n: _pull_request(n, repo) for n in mine}
+    lost = [n for n, (state, _) in read.items() if not state]
+    if lost:
+        return [f"PR {', '.join(lost)}: non lette, non so se i numeri del codice sono aggiornati"]
+    heads = [head for state, head in read.values() if state == "open"]
+    if c["tip"].lower() in heads if heads else not c["waiting"]:
+        return []
+    return ["i numeri del codice sono vecchi (la PR è cambiata): rilanciare «qa authors»"]
+
+
+def _thousands(n):
+    return f"{n:,}".replace(",", ".")
+
+
+def _part(n, total):
+    return f"{100 * n / total:.1f}%".replace(".", ",")
+
+
+def _with(c):
+    return f"con la PR {c['pull_request']}" if c.get("pull_request") else "con i commit in attesa"
+
+
+def code_table(c):
+    """Markdown. Without waiting commits the two measures are the same: one column."""
+    two, cell = c["waiting"] > 0, lambda x: str(x or "–").replace("|", "/").replace("\n", " ")
+    lines = lambda a: ([f"{_thousands(a['lines_merged'])} ({_part(a['lines_merged'], c['lines_merged'])})"]  # noqa: E731
+                       + ([f"{_thousands(a['lines'])} ({_part(a['lines'], c['lines'])})"] if two else []))
+    head = ["Autore", "Righe già unite", *([f"Righe {_with(c)}"] if two else []), "Commit solo sul motore",
+            *(["di cui in attesa"] if two else []), "Funzioni", "Correzioni", "Riordino e altro", "Commit generali"]
+    rows = [[cell(a["name"]), *lines(a), a["engine_commits"], *([a["waiting"]] if two else []), a["features"], a["fixes"], a["other"],
+             a["commits"] - a["engine_commits"]] for a in c["authors"]]
+    if c["others"]["people"]:
+        rows.append([f"Altre persone: {c['others']['people']}", *lines(c["others"])])
+    out = [f"Codice del motore, righe presenti: {_thousands(c['lines_merged'])} già unite"
+           + (f", {_thousands(c['lines'])} {_with(c)} ({c['waiting']} commit)" if two else "")
+           + f", {c['files']} file. Il tipo di commit è dedotto dal titolo: è indicativo.", "",
+           "| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+    out += ["| " + " | ".join(map(str, r + [""] * (len(head) - len(r)))) + " |" for r in rows]
+    if any(a["did"] or a["fixed"] for a in c["authors"]):
+        out += ["", "| Autore | Funzioni | Correzioni |", "|---|---|---|"]
+        out += [f"| {cell(a['name'])} | {cell(a['did'])} | {cell(a['fixed'])} |" for a in c["authors"]]
+    return "\n".join(out)
+
+
+def _code_window(c):
+    e, two = lambda s: html.escape(str(s)), c["waiting"] > 0  # noqa: E731
+
+    def who(title, a, more=""):
+        kept = min(a["lines"], a["lines_merged"])
+        bar = "".join(f'<i class="{k}" style="width:{100 * n / c["lines"]:.2f}%"></i>'
+                      for k, n in (("before", kept), ("waiting", a["lines"] - kept)) if n)
+        merged = f"<p>Solo codice già unito: {_part(a['lines_merged'], c['lines_merged'])}, {_thousands(a['lines_merged'])} righe</p>"
+        return (f'<div class="who"><h3><span>{title}</span><span>{_part(a["lines"], c["lines"])}, {_thousands(a["lines"])} righe</span></h3>'
+                f'<div class="mini" aria-hidden="true">{bar}</div>{merged if two else ""}{more}</div>')
+
+    def commits(a):
+        general = a["commits"] - a["engine_commits"]
+        waiting = f" ({a['waiting']} in attesa)" if a["waiting"] else ""
+        more = f" Commit generali che toccano anche il motore: {general}." if general else ""
+        return (f'<p>Commit solo sul motore: {a["engine_commits"]}{waiting}. Funzioni {a["features"]}, correzioni {a["fixes"]}, '
+                f'riordino e altro {a["other"]}.{more}</p>'
+                + "".join(f"<p><b>{t}:</b> {e(a[k])}</p>" for t, k in (("Funzioni", "did"), ("Correzioni", "fixed")) if a[k]))
+    people = "".join(who(e(a["name"]), a, commits(a)) for a in c["authors"])
+    if c["others"]["people"]:
+        people += who(f"Altre persone: {c['others']['people']}", c["others"])
+    total = (f"{_thousands(c['lines'])} righe in {c['files']} file"
+             + (f", {e(_with(c))} ({c['waiting']} commit). Il codice già unito ne ha {_thousands(c['lines_merged'])}" if two else ""))
+    return (f'<section class="win code"><h2>Il codice del motore</h2><div class="in"><p>{total}. Ogni riga conta per chi l\'ha '
+            f'toccata per ultimo, anche solo per riordinarla: non misura il valore del lavoro.</p><p>Il tipo di commit è dedotto dal '
+            f'titolo: è indicativo.</p>{people}</div></section>')
 
 
 # ---- page ----
@@ -197,6 +312,9 @@ summary{cursor:pointer;min-height:44px;padding-top:10px;font-weight:600}
 .list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px 28px;padding-top:8px}
 .list strong,.list small{display:block}.list small{font-size:13px}
 .mini{display:flex;height:12px;background:var(--pit);margin:4px 0}
+.code{--t:#1f4a3c}.code .in>p+p{margin-top:8px}
+.who{margin-top:18px;padding-top:12px;border-top:2px solid #ffffff80}.who p{margin-top:6px}
+.who h3{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 14px;margin:0;font-size:18px;overflow-wrap:anywhere}
 @media(prefers-reduced-motion:no-preference){
 .bar .fill{animation:load 1.8s steps(24) both}.tip{animation:ride 1.8s steps(24) both}
 .bar .doing{animation:blink 1.2s steps(2) 1.8s infinite}}
@@ -208,7 +326,7 @@ summary{cursor:pointer;min-height:44px;padding-top:10px;font-weight:600}
 """
 
 
-def page(data, games):
+def page(data, games, code=None):
     """A single file without scripts, fonts or images from outside."""
     e = lambda s: html.escape(str(s))  # noqa: E731
     sprites = data.get("sprites", {})
@@ -236,7 +354,7 @@ def page(data, games):
     return (f'<!DOCTYPE html>\n<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,'
             f'initial-scale=1">\n<title>{e(title)}</title>\n<style>{CSS}</style></head><body><main>\n<header><h1>{e(title)}</h1>'
             f'<p>Aggiornato al {e(data["updated"])}. È una stima: ogni voce ha un peso e una quota per fase; il totale è la media '
-            f'delle versioni.</p></header>\n<ul class="key">{key}</ul>\n<div id="games">{"".join(wins)}</div>\n</main></body></html>\n')
+            f'delle versioni.</p></header>\n<ul class="key">{key}</ul>\n<div id="games">{"".join(wins)}{_code_window(code) if code else ""}</div>\n</main></body></html>\n')
 
 
 def load(path):

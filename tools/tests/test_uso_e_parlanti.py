@@ -112,6 +112,21 @@ def test_choice_page(tmp_path):
     assert r["items"] == 1 and 'src="../a.png"' in page and "<audio" in page and 'value="altro"' in page
 
 
+def test_choice_page_group_details_and_new_lines(tmp_path):
+    from remaster_tools import review
+    spec = tmp_path / "s.json"
+    spec.write_text(json.dumps({"items": [
+        {"id": "a", "note": "riga 1\nriga <2>", "group": "Porte & <b>",
+         "details": {"title": "Codice <i>", "text": "-if (a < b)\n+if (a <= b)</pre>"}},
+        {"id": "b"}]}), encoding="utf-8")
+    review.choice_page(str(spec), str(tmp_path / "p.html"))
+    page = (tmp_path / "p.html").read_text(encoding="utf-8")
+    assert '<h2 class="group">Porte &amp; &lt;b&gt;</h2><section data-id="a">' in page and page.count('class="group"') == 1
+    assert "riga 1\nriga &lt;2&gt;" in page and "white-space:pre-line" in page
+    assert "<summary>Codice &lt;i&gt;</summary><pre>-if (a &lt; b)\n+if (a &lt;= b)&lt;/pre&gt;</pre>" in page
+    assert page.count("<details>") == 1
+
+
 def test_effect_mask(tmp_path):
     from PIL import Image
     from remaster_tools import gfx

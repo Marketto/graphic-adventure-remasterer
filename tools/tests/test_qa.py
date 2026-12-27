@@ -55,6 +55,36 @@ def test_failed_proof_is_a_gap(tmp_path):
         qa.record(reg, r, "HEAD", "lamp", "dos-it", "ok", "maybe")
 
 
+CHILD = "import sys; sys.path.insert(0, sys.argv[1]); from remaster_tools import qa; "
+
+
+def _child(code, *args):
+    return subprocess.Popen([sys.executable, "-c", CHILD + code, os.path.dirname(os.path.dirname(os.path.abspath(qa.__file__))), *args])
+
+
+def test_parallel_writers_lose_nothing(tmp_path):
+    r, _ = _repo(tmp_path)
+    reg = str(tmp_path / "qa" / "proofs.tsv")
+    code = "[qa.record(sys.argv[2], sys.argv[3], 'HEAD', f'{sys.argv[4]}-{i}', 'dos-it', 'failed', 'ok') for i in range(6)]"
+    children = [_child(code, reg, r, str(n)) for n in range(8)]
+    assert [c.wait(60) for c in children] == [0] * 8
+    assert {x["case"] for x in qa.load(reg)} == {f"{n}-{i}" for n in range(8) for i in range(6)}
+    assert os.listdir(tmp_path / "qa") == ["proofs.tsv"]
+
+
+def test_abandoned_lock_and_limited_wait(tmp_path):
+    r, _ = _repo(tmp_path)
+    reg = str(tmp_path / "p.tsv")
+    dead = _child("import os; lock = qa._locked(sys.argv[2]); lock.__enter__(); os._exit(3)", reg)
+    assert dead.wait(60) == 3 and os.path.exists(reg + ".lock")
+    qa.record(reg, r, "HEAD", "lamp", "dos-it", "failed", "ok")
+    with qa._locked(reg):
+        with pytest.raises(RuntimeError, match="sta scrivendo"):
+            with qa._locked(reg, wait=0.2):
+                pass
+    assert not os.path.exists(reg + ".lock")
+
+
 def test_magic_numbers():
     diff = """--- a/x.cpp
 +++ b/x.cpp

@@ -60,3 +60,18 @@ il dito copre ciò che tocca. L'app di prova ha identificativo e salvataggi prop
   musica muta e un'opzione senza effetto danno entrambe un numero solo.
 - **Memoria**: motore compilato con `-fsanitize=leak`, breve sessione con cambi di stanza, uscita regolare, poi
   `rstool.py qa leaks <log>`. Un processo ucciso non stampa il rapporto: nessun rapporto non vuol dire nessuna perdita.
+- **Memoria, controllo completo**: valgrind trova anche accessi non validi e valori mai inizializzati.
+
+## Valgrind in breve
+1. Motore compilato con i simboli (`-g`, meglio `-O1`) e **senza** `-fsanitize`: i due strumenti non convivono.
+2. `valgrind --leak-check=full --track-origins=yes --show-leak-kinds=definite,indirect --errors-for-leak-kinds=definite --log-file=vg.log <motore> <gioco>`
+3. Giro tipo: avvio, qualche cambio di stanza, salvataggio, caricamento, uscita **normale** dal menu. È lento (decine di volte): scene brevi, attese lunghe nel driver.
+4. `rstool.py qa leaks vg.log`: fallisce per accessi non validi (`invalid`), valori non inizializzati (`uninitialised`), memoria persa (`bytes`) o processo morto (`killed_by`). Senza riepilogo finale dà errore: il giro va rifatto.
+5. Se una perdita c'è, si ripete il giro sul motore senza la modifica: dice se è nuova.
+
+- **Senza installarlo**: si estraggono i pacchetti di valgrind e dei simboli di libc in una cartella (`dpkg -x <pacchetto> <cartella>`), poi `VALGRIND_LIB=<cartella>/usr/libexec/valgrind` e l'opzione `--extra-debuginfo-path=<cartella>/usr/lib/debug`.
+- **Falsi allarmi visti**, riportati a parte senza far fallire:
+  - `mismatched_free` («Mismatched free / delete»), se il programma definisce proprie `new` e `delete`;
+  - `possibly_lost`, nelle librerie audio di sistema.
+
+  Si spiegano uno per uno guardando chi ha chiesto la memoria. Non si sopprimono alla cieca: un `delete` al posto di `delete[]` è un difetto vero.

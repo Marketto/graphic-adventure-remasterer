@@ -168,7 +168,10 @@ def choice_page(spec_path, out_path, title=None):
     """Local choice page between variants: for every item the user picks a variant, "altro" or writes a
     note, then copies the message the page prepares and pastes it in the chat. spec (JSON):
     {"title": "...", "items": [{"id": "door-3", "label": "...", "note": "...",
+      "group": "...", "details": {"title": "...", "text": "..."},
       "variants": [{"name": "A", "file": "a.png", "caption": "..."}, ...]}]}
+    "group" (optional) is a heading above the item, only on the first of its group; "details" (optional) is a text
+    that opens with a tap, e.g. a diff. New lines in "note" and in the details are kept.
     Files (images, audio, video) are referenced relative to the page, so the folder stays light enough
     for a phone. The first variant should be the original or the version already in the game."""
     with open(spec_path, encoding="utf-8") as f:
@@ -203,8 +206,12 @@ def choice_page(spec_path, out_path, title=None):
             opts.append(f'<label class="v"><input type="radio" name="{iid}" value="{nm}"><b>{nm}</b>'
                         f'{"".join(media(x) for x in files)}<span>{cap}</span></label>')
         opts.append(f'<label class="v"><input type="radio" name="{iid}" value="altro"><b>Altro</b></label>')
-        cards.append(f'<section data-id="{iid}"><h2>{html.escape(str(it.get("label", it["id"])))}</h2>'
-                     f'<p>{html.escape(str(it.get("note", "")))}</p><div class="g">{"".join(opts)}</div>'
+        group, det = it.get("group"), it.get("details")
+        more = (f'<details><summary>{html.escape(str(det.get("title", "Dettagli")))}</summary>'
+                f'<pre>{html.escape(str(det.get("text", "")))}</pre></details>') if det else ""
+        cards.append((f'<h2 class="group">{html.escape(str(group))}</h2>' if group else "")
+                     + f'<section data-id="{iid}"><h2>{html.escape(str(it.get("label", it["id"])))}</h2>'
+                     f'<p class="note">{html.escape(str(it.get("note", "")))}</p>{more}<div class="g">{"".join(opts)}</div>'
                      f'<input class="n" placeholder="nota (facoltativa)"></section>')
     js_title = json.dumps("Scelte (" + str(title) + "):").replace("<", "\\u003c")
     page = f"""<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -212,6 +219,8 @@ def choice_page(spec_path, out_path, title=None):
 body{{font:16px system-ui,sans-serif;margin:0 auto;max-width:1100px;padding:12px;background:#f6f4ef;color:#222}}
 @media (prefers-color-scheme:dark){{body{{background:#1b1b1b;color:#eee}}section{{background:#262626!important}}}}
 section{{background:#fff;border-radius:10px;padding:10px 12px;margin:10px 0}}h2{{font-size:1.05em;margin:.2em 0}}
+.group{{font-size:1.25em;margin:1.4em 0 0}}.note{{white-space:pre-line;overflow-wrap:anywhere}}summary{{cursor:pointer;padding:10px 0}}
+pre{{overflow:auto;max-height:60vh;font-size:13px;border:1px solid #8888;border-radius:6px;padding:8px;margin:0 0 8px}}
 .g{{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}}
 .v{{display:flex;flex-direction:column;gap:4px;border:2px solid transparent;border-radius:8px;padding:6px;min-height:44px}}
 .v:has(input:checked){{border-color:#c80}}img,video{{width:100%;height:auto;image-rendering:auto}}audio{{width:100%}}

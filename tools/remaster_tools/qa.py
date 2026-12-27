@@ -3,15 +3,19 @@
 The register is a TSV versioned in the PRIVATE repository of the game (default qa/proofs.tsv): one row per
 change, case and version of the game, with the result before and after the change. A proof belongs to a
 change by its patch-id, which survives a rebase and a new message, or by its title."""
+import contextlib
 import datetime as _dt
 import os
 import re
 import subprocess
+import time
 
 FIELDS = ["date", "commit", "patch", "title", "case", "version", "before", "after", "note"]
 KEY = ("commit", "case", "version")
 RESULTS = ("ok", "failed", "not-run")
 NOT_PROVEN = "—"
+LOCK_WAIT = 30                          # seconds: writing the register takes a few milliseconds
+_LOCK_RETRY = 0.05
 
 
 def _git(repo, *args, stdin=None):
@@ -28,6 +32,52 @@ def _identity(repo, commit):
             "patch": pid[0][:12] if pid else "-"}
 
 
+def _try_lock(fd):
+    """The lock belongs to the system, which frees it when the process ends in any way, even killed."""
+    try:
+        if os.name == "nt":
+            import msvcrt
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except (BlockingIOError, PermissionError):
+        return False
+    return True
+
+
+@contextlib.contextmanager
+def _locked(path, wait=LOCK_WAIT):
+    """One writer at a time, through a file next to the register. A file left by a killed process locks nothing."""
+    lock, end = path + ".lock", time.monotonic() + wait
+    while True:
+        fd = None
+        try:
+            fd = os.open(lock, os.O_RDWR | os.O_CREAT, 0o666)
+            # whoever had it may have deleted the file in the meantime: then this lock protects nothing
+            if _try_lock(fd) and os.path.samestat(os.fstat(fd), os.stat(lock)):
+                break
+        except FileNotFoundError:
+            pass
+        except PermissionError:         # Windows, while another process deletes the file
+            if os.name != "nt":
+                raise
+        if fd is not None:
+            os.close(fd)
+        if time.monotonic() > end:
+            raise RuntimeError(f"{path}: un altro processo lo sta scrivendo da più di {wait:g} secondi")
+        time.sleep(_LOCK_RETRY)
+    try:
+        yield
+    finally:
+        if os.name != "nt":
+            os.unlink(lock)             # while still locked, so nobody else can be using it
+        os.close(fd)
+        if os.name == "nt":             # an open file cannot be deleted there: if it fails, another process has it
+            with contextlib.suppress(OSError):
+                os.unlink(lock)
+
+
 def load(path):
     if not os.path.exists(path):
         return []
@@ -39,22 +89,24 @@ def load(path):
 
 
 def record(path, repo, commit, case, version, before, after, note="", now=None):
-    """Add a proof; the same commit, case and version replaces the previous one."""
+    """Add a proof; the same commit, case and version replaces the previous one.
+    Agents that test in parallel share the register, so reading and writing it happen under a lock."""
     for v in (before, after):
         if v not in RESULTS:
             raise ValueError(f"esito «{v}»: usa {', '.join(RESULTS)}")
     clean = lambda s: re.sub(r"\s+", " ", s or "").strip()  # noqa: E731
     row = {"date": (now or _dt.datetime.now()).strftime("%Y-%m-%d %H:%M"), **_identity(repo, commit),
            "case": clean(case), "version": clean(version), "before": before, "after": after, "note": clean(note)}
-    rows = {tuple(r[k] for k in KEY): r for r in load(path)}
-    rows[tuple(row[k] for k in KEY)] = row
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-        f.write("\t".join(FIELDS) + "\n")
-        for r in sorted(rows.values(), key=lambda r: (r["date"], r["title"], r["case"], r["version"])):
-            f.write("\t".join(r[k] for k in FIELDS) + "\n")
-    os.replace(tmp, path)
+    with _locked(path):
+        rows = {tuple(r[k] for k in KEY): r for r in load(path)}
+        rows[tuple(row[k] for k in KEY)] = row
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            f.write("\t".join(FIELDS) + "\n")
+            for r in sorted(rows.values(), key=lambda r: (r["date"], r["title"], r["case"], r["version"])):
+                f.write("\t".join(r[k] for k in FIELDS) + "\n")
+        os.replace(tmp, path)
     return row
 
 
@@ -175,9 +227,58 @@ def audio_level(path, last=None, band=None, minimum=None, maximum=None, rate=441
             "ok": (minimum is None or rms >= minimum) and (maximum is None or rms <= maximum)}
 
 
+_VALGRIND = re.compile(r"^==(\d+)== ?(.*)$", re.M)
+_INVALID = re.compile(r"Invalid (?:read|write|free|alignment)|Jump to the invalid address|Source and destination overlap"
+                      r"|Syscall param .*unaddressable|Argument .* has a fishy")
+_UNINITIALISED = re.compile(r"Conditional jump or move depends on uninitialised|Use of uninitialised|Syscall param .*uninitialised")
+_LOST = re.compile(r"[\d,]+ (?:\(.*?\) )?bytes in [\d,]+ blocks are (?:definitely|indirectly) lost")
+
+
+def _valgrind(log):
+    """Report of valgrind memcheck. "Possibly lost" and "mismatched free" are told apart and do not fail the test:
+    they are often false alarms, to be explained one by one."""
+    runs = {}
+    for pid, text in _VALGRIND.findall(log):
+        runs.setdefault(pid, []).append(text)
+    count = lambda n: int(n.replace(",", ""))  # noqa: E731
+    res = {"invalid": 0, "uninitialised": 0, "bytes": 0, "allocations": 0, "possibly_lost": 0, "mismatched_free": 0}
+    ended, first = [], {}
+    for lines in runs.values():
+        end = next((i for i, t in enumerate(lines) if t.startswith("ERROR SUMMARY:")), None)
+        if end is None:
+            raise ValueError("log di valgrind senza riepilogo finale: il processo è stato ucciso, il giro va rifatto")
+        lines = lines[:end]             # with -s or -v the errors are printed again after the summary
+        text = "\n".join(lines)
+        if "LEAK SUMMARY:" not in text and "no leaks are possible" not in text:
+            raise ValueError("log di valgrind senza controllo della memoria persa: serve --leak-check=full")
+        ended += re.findall(r"^Process terminating with default action of signal \d+ \((\w+)\)", text, re.M)
+        for what, size, blocks in re.findall(r"^ +(definitely|indirectly|possibly) lost: ([\d,]+) bytes in ([\d,]+) blocks", text, re.M):
+            if what == "possibly":
+                res["possibly_lost"] += count(size)
+            else:
+                res["bytes"] += count(size)
+                res["allocations"] += count(blocks)
+        inside = False                  # only the first line of the engine in each error counts
+        for t in lines:
+            if not t.startswith(" "):
+                invalid, uninitialised = bool(_INVALID.match(t)), bool(_UNINITIALISED.match(t))
+                res["invalid"] += invalid
+                res["uninitialised"] += uninitialised
+                res["mismatched_free"] += t.startswith("Mismatched free")
+                inside = invalid or uninitialised or bool(_LOST.match(t))
+            elif inside and (m := re.match(r" +(?:at|by) 0x\w+: .*\(([^()]+:\d+)\)$", t)) and not m[1].startswith("vg_replace_"):
+                first[m[1]] = first.get(m[1], 0) + 1
+                inside = False
+    return {"ok": not (res["invalid"] or res["uninitialised"] or res["bytes"] or ended), **res, "killed_by": ended,
+            "seen_in": sorted(first, key=first.get, reverse=True)[:10]}
+
+
 def leaks(log):
-    """Memory never freed, from the log of an engine built with -fsanitize=leak (or address). The run must have
-    ended by itself: a killed process prints no report, and no report is not the same as no leaks."""
+    """Memory never freed, from the log of an engine built with -fsanitize=leak (or address), or memory errors of any
+    kind from the log of valgrind memcheck. The run must have ended by itself: a killed process prints no report, and
+    no report is not the same as no leaks."""
+    if _VALGRIND.search(log) and "Sanitizer" not in log:
+        return _valgrind(log)
     found = [(int(b), int(n)) for b, n in re.findall(r"SUMMARY: \w+: (\d+) byte\(s\) leaked in (\d+) allocation\(s\)", log)]
     if "LeakSanitizer has encountered a fatal error" in log:
         raise ValueError("LeakSanitizer non ha potuto controllare (non funziona sotto un debugger)")

@@ -15,6 +15,7 @@ description: Chiudere ogni lavoro completato - aggiornare la documentazione pert
    pubblici; file < 50 MB per push (evita HTTP 413); test eseguiti davvero (un test non eseguito
    si dichiara come tale) e scritti nel registro (`rstool.py qa record`).
 3. Ramo `fix/…`, `feat/…` o `docs/…` da `origin/main` aggiornato; un commit per unità logica.
-4. Fai rileggere il diff all'agente `revisore` prima della PR.
+4. Fai rileggere il diff all'agente `revisore` prima della PR. Prima di una consegna (rilascio, serie di modifiche al
+   motore) fagli rivedere tutto l'insieme, non solo l'ultimo diff.
 5. `tools/chiudi.sh` per commit, push e PR: cosa cambia, come provarlo, test eseguiti e **non** eseguiti. L'utente unisce.
 6. Togli build di prova, worktree e cartelle temporanee create per questo lavoro.
