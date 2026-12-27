@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import importlib
 
-_MODULES = ("assets related refpack audio audio_midi audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
+_MODULES = ("assets related refpack pose decal lighting klein audio audio_midi audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
             "loading manual plan platforms playthrough progress project qa rawframe recipe release review style regia text theme timing "
             "transcribe usage video voice voiceref voiceseg widescreen").split()
 
@@ -58,6 +58,12 @@ def _friendly(fn, *args):
         return fn(*args)
     except (RuntimeError, ValueError) as e:
         sys.exit(f"errore: {e}")
+
+
+def _klein(path):
+    if not path or not os.path.isdir(path):
+        raise ValueError("manca la cartella dei pesi: --model o REMASTER_MODEL_KLEIN (fonte e licenza in references/modelli.json)")
+    return path
 
 
 def cmd_aspect_auto(a):
@@ -345,6 +351,31 @@ def main(argv=None):
     x.add_argument("--scale", type=int, default=None, help="default: graphics.scale del progetto, altrimenti 3")
     x.add_argument("--min-iou", type=float, default=.85)
     x.set_defaults(fn=lambda a: out(refpack.import_sheet(a.pack, a.answer, a.out, a.scale or 3, a.min_iou)))
+
+    x = sg.add_parser("heights", help="rapporti di altezza tra i personaggi, dai fotogrammi originali nella stessa posa ferma")
+    x.add_argument("frames", nargs="+", help=".raw del dump o PNG con alpha; il primo è il riferimento"); x.add_argument("--reference")
+    x.set_defaults(fn=lambda a: out(pose.heights(a.frames, a.reference)))
+    x = sg.add_parser("pose-check", help="lunghezza di ogni segmento del corpo tra le articolazioni, rispetto alla posa di riferimento")
+    x.add_argument("spec"); x.add_argument("--out"); x.set_defaults(fn=lambda a: out(pose.check(a.spec, a.out)))
+    x = sg.add_parser("pose-fit", help="riporta i segmenti fuori misura alla lunghezza di riferimento (poi va ripulito alle giunture)")
+    x.add_argument("spec"); x.add_argument("--pose", required=True); x.add_argument("--out", required=True)
+    x.set_defaults(fn=lambda a: out(pose.fit(a.spec, a.pose, a.out)))
+    x = sg.add_parser("decal", help="proietta una scritta o un disegno dei vestiti su un busto 3D, all'angolo della posa")
+    x.add_argument("spec"); x.add_argument("--out", required=True); x.set_defaults(fn=lambda a: out(decal.apply(a.spec, a.out)))
+    x = sg.add_parser("relight", help="luci, riflessi e ombre calcolati dalle maschere del gioco")
+    x.add_argument("src"); x.add_argument("spec"); x.add_argument("--out", required=True)
+    x.set_defaults(fn=lambda a: out(lighting.apply(a.src, a.spec, a.out)))
+    x = sg.add_parser("tone", help="riporta i toni lenti dell'originale su un fondale ridisegnato")
+    x.add_argument("new"); x.add_argument("ref", help="originale ingrandito"); x.add_argument("--out", required=True)
+    x.add_argument("--strength", type=float, default=.7); x.set_defaults(fn=lambda a: out(lighting.tone(a.new, a.ref, a.out, a.strength)))
+    x = sg.add_parser("match-colors", help="riporta i colori di una posa a quelli della posa approvata, materiale per materiale")
+    x.add_argument("new"); x.add_argument("ref"); x.add_argument("--colors", nargs="+", required=True, help="es. '#4a90b6' '#fb803d'")
+    x.add_argument("--out", required=True); x.add_argument("--reach", type=float, default=60)
+    x.set_defaults(fn=lambda a: out(lighting.regions(a.new, a.ref, a.colors, a.out, a.reach)))
+    x = sg.add_parser("redraw", help="ridisegno locale e gratuito con più riferimenti (FLUX.2 klein 4B su CPU)")
+    x.add_argument("job"); x.add_argument("--model", default=os.environ.get("REMASTER_MODEL_KLEIN"), help="cartella locale dei pesi; default REMASTER_MODEL_KLEIN")
+    x.add_argument("--threads", type=int); x.add_argument("--dry-run", action="store_true", help="controlla il lavoro senza caricare il modello")
+    x.set_defaults(fn=lambda a: out({"images": klein.plan(a.job)} if a.dry_run else klein.redraw(a.job, _klein(a.model), a.threads)))
 
     s = g.add_parser("font", help="atlanti font HD")
     sg = s.add_subparsers(dest="action", required=True)

@@ -16,3 +16,7 @@
 - **Non mescolare solo i dettagli fini di due disegni della stessa zona:** i contorni si raddoppiano. Si sostituisce l'area intera e si riallineano i toni.
 - **Non fidarsi di un abbinamento automatico tra fondali senza guardarlo:** cornici nere e stanze simili ingannano la correlazione.
 - **Non giudicare un ridisegno da una posa sola:** il volto o i vestiti possono cambiare al fotogramma dopo.
+- **Non allineare l'altezza totale di pose diverse:** a passo aperto la figura è più bassa. Allungarla dà gambe troppo lunghe.
+- **Non montare pezzi di modelli diversi** (volto di uno, corpo di un altro): sembrano disegni di due autori.
+- **Non specchiare un pezzo di scena in prospettiva per allargarla:** la fuga va dalla parte sbagliata.
+- **Non pubblicare un modello addestrato su un gioco come se fosse codice:** può riprodurne personaggi e sfondi.

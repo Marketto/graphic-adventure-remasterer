@@ -1,0 +1,9 @@
+{
+  "_nota": "Esempio inventato per `rstool.py gfx relight`: strada bagnata di notte. Coordinate e raggi in frazioni dell'altezza dell'immagine (x può superare 1 in 16:9). masks: immagini in scala di grigi ricavate dal gioco (floor = zona calpestabile, near = primo piano, mid = piani intermedi), a qualunque risoluzione.",
+  "ambient": [0.60, 0.56, 0.74], "wet": 0.34, "glow": 1, "vignette": 0.2,
+  "masks": {"floor": "pavimento.png", "near": "davanti.png", "mid": "mezzo.png"},
+  "lamps": [
+    {"x": 1.57, "y": 0.14, "radius": 0.47, "color": [255, 170, 70], "strength": 0.55},
+    {"x": 0.44, "y": 0.47, "radius": 0.27, "color": [255, 140, 60], "strength": 0.35}
+  ]
+}

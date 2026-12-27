@@ -1,0 +1,19 @@
+{
+  "_nota": "Esempio inventato per `rstool.py gfx pose-check` e `pose-fit`. Tutte le immagini alla stessa scala. Articolazioni in pixel: spalla, gomito, polso, punta delle dita; cintura, ginocchio, orlo. `nome@lontano` si confronta con `nome`. `masks` (solo per pose-fit): poligono di tutto ciò che si muove da quel segmento in giù. `reference_heights`: da `gfx heights`.",
+  "character": "guardiano del faro",
+  "reference": "fronte",
+  "tolerance": 0.06,
+  "reference_heights": {"guardiano": 1.0, "marinaio": 1.05},
+  "poses": {
+    "fronte": {"image": "fronte.png", "limbs": {"braccio": [[130, 155], [97, 250], [107, 345], [105, 402]], "gamba": [[225, 300], [225, 465], [230, 575]]}},
+    "passo": {
+      "image": "passo.png",
+      "limbs": {
+        "braccio": [[160, 170], [100, 257], [100, 365], [103, 425]],
+        "braccio@lontano": [[240, 175], [287, 262], [342, 340], [360, 395]],
+        "gamba": [[205, 318], [250, 466], [282, 605]]
+      },
+      "masks": {"braccio": {"1": [[60, 262], [134, 262], [142, 445], [60, 445]]}, "gamba": {"1": [[213, 475], [290, 460], [365, 600], [365, 670], [235, 670], [218, 560]]}}
+    }
+  }
+}

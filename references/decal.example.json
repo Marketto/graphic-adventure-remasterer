@@ -1,0 +1,14 @@
+{
+  "_nota": "Esempio inventato per `rstool.py gfx decal`. front: disegno di fronte; mark = poligono di ciò che è stampato; axis = x dell'asse del busto; rows = [y, mezza larghezza (dal fronte), mezza profondità (dal profilo)]. pose: disegno senza la scritta; edge = [y, x] del bordo del petto; dy = differenza di altezza tra i due disegni (cintura contro cintura); slant = pendenza della cintura. L'angolo: yaw in gradi (0 = fronte, 90 = profilo) oppure mark_offset, ricavato da un segno sull'asse come la fibbia.",
+  "front": {
+    "image": "fronte.png", "axis": 195,
+    "mark": [[165, 179], [213, 179], [231, 203], [231, 241], [214, 264], [165, 264]],
+    "rows": [[170, 58, 46], [215, 59, 46], [262, 53, 43], [290, 52, 43]]
+  },
+  "pose": {
+    "image": "passo-senza-scritta.png",
+    "edge": [[160, 235], [190, 254], [215, 255], [245, 248], [285, 243]],
+    "dy": 13, "slant": 0.09,
+    "mark_offset": {"half_width_front": 52, "half_depth": 43, "half_width": 45, "offset": 39}
+  }
+}

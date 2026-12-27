@@ -66,6 +66,8 @@ Dettagli e misure: `${CLAUDE_PLUGIN_ROOT}/references/conoscenza/grafica/02-upsca
    (`--no-resume` per rifarla); il modello usato è scritto in `<scena>.jpg.json`.
 6. Le bande 16:9 si ingrandiscono **con lo stesso modello** dei fondali:
    `rstool.py widescreen extend ... --model <stesso file>` (o la stessa `REMASTER_MODEL_BG`).
+7. **Facoltativo, dopo una prova approvata**: scena ridisegnata per intero (`gfx redraw`), toni dell'originale (`gfx tone`) e luci
+   calcolate dalle maschere del gioco (`gfx relight`): stessa procedura, sezione "Scena".
 Controlli automatici (`rstool.py gfx check`): stessa composizione (SSIM sul ridotto ≥ 0.85),
 nessuna deriva cromatica (ΔE medio ≤ 6), nessuna scritta inventata. Verifica sempre nel log del
 motore che l'HD sia stato caricato: un'edizione con dimensioni diverse lo fa scartare in silenzio.
@@ -79,6 +81,10 @@ motore che l'HD sia stato caricato: un'edizione con dimensioni diverse lo fa sca
   pose, i ritratti e la scheda del personaggio, nello stile `cartoon` o `fotorealismo`; `rstool.py gfx ref-import`
   riporta la risposta sulle sagome e la misura. Passa solo se regge l'intero ciclo di camminata
   (dettagli in `hd-graphics-riferimenti-incrociati.md`); altrimenti resta la pipeline deterministica.
+- **Ridisegno locale e gratuito, con misure costanti tra le pose**: `gfx redraw`, `gfx heights`, `gfx pose-check`, `gfx pose-fit`,
+  `gfx decal` (scritte sui vestiti su busto 3D), `gfx match-colors`. Procedura:
+  `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/hd-graphics-pose-e-luci.md`. Le pose si confrontano per segmenti tra le
+  articolazioni, mai per altezza totale.
 - Prima l'uso: solo i fotogrammi che il gioco carica (`usage scan` o `dumpall` del driver); spesso
   la maggior parte di quelli senza HD sta in file mai caricati.
 - Pipeline (`gfx.remaster_sprite`), quella che ha funzionato meglio in pratica:
