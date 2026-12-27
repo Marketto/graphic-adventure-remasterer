@@ -1,9 +1,10 @@
 # Animazioni con lo scheletro: camminate in tutte le direzioni
 
-Provato su un personaggio, quattro direzioni, tre giri di revisione fino all'approvazione. Procedura: `../../skill-dettagli/hd-graphics-animazioni.md`.
+Provato su due personaggi molto diversi (uno magro, uno massiccio e ingobbito), quattro direzioni ciascuno. Il primo approvato dopo tre giri di revisione; il secondo fatto con lo stesso motore, cambiando solo disegni e movimento. Procedura: `../../skill-dettagli/hd-graphics-animazioni.md`.
 
 - **Perché non generare i fotogrammi**: a ogni immagine il modello cambia un po' volto, pieghe e misure, e il ciclo tremola. Piegando lungo le ossa tre disegni approvati, tutto resta identico per costruzione e i fotogrammi possono essere 6 o 60.
 - **Il gesto viene dall'originale**: si leggono gli angoli di coscia, stinco, piede, braccio e avambraccio nei fotogrammi originali di profilo. L'altra gamba è la stessa, mezzo ciclo dopo. Anche i dettagli contano: se nell'originale la scritta appare e scompare, le spalle stanno ruotando.
+- **Il passo è del personaggio.** Quello massiccio ha falcata più corta, piede che appoggia di piatto, braccia che oscillano un terzo, meno rotazione e più dondolio laterale. Riusare il passo di un altro lo snatura.
 - **Un solo movimento 3D per tutte le viste.** La prima prova di fronte accorciava gli arti in verticale ed è stata bocciata: "sembra che si accorcino le gambe". Con gli stessi angoli del profilo proiettati in profondità, la stessa vista è stata approvata.
 - **Cosa fa leggere la profondità di fronte e di spalle**: chi viene avanti è un po' più grande, più basso e davanti agli altri; chi sta dietro è più piccolo e coperto; ciò che guarda il pavimento è più scuro; il piede che si stacca mostra la tomaia di fronte e la **suola** di spalle; l'avambraccio che avanza va verso il centro; i piedi cadono più vicini di quando si sta fermi.
 - **Cosa toglie la rigidità** (richiesta dopo la prima versione, che aveva già 24 fotogrammi):
@@ -17,6 +18,7 @@ Provato su un personaggio, quattro direzioni, tre giri di revisione fino all'app
 - **Le scritte ruotano con le spalle** e si riproiettano a ogni fotogramma; nella vista opposta si riproiettano, non si specchiano.
 - **Stesso ritmo in ogni direzione.** L'originale può avere 6 fotogrammi di profilo e 2 di fronte, con cicli di durata diversa. Per il confronto si prepara anche la versione con gli stessi fotogrammi, scegliendo gli istanti più vicini alle pose originali.
 - **Prova onesta**: originale, HD con gli stessi fotogrammi e HD fluido affiancati, anche rallentati, con tacche a terra che scorrono alla velocità del passo.
+- **Dove si perde tempo**: nel completare ciò che gli arti coprivano (schiena, fianco, tasca, cintura) e nelle maschere. Un arto largo lascia vedere il bordo sotto appena si sposta: si ridisegna il contorno del corpo dietro pugni e braccia prima di animare.
 - **Limiti**: serve un disegno approvato per ogni vista; rotazioni oltre 20-25° dalla vista disegnata mostrano parti che il disegno non ha. Per girarsi, sedersi o prendere oggetti servono altri disegni chiave.
 - **Nel motore**: più fotogrammi dell'originale richiedono un aggancio che scelga il fotogramma HD in base al tempo o alla distanza percorsa. Senza, si usa la versione con gli stessi fotogrammi.
 - **Tempi**: ~2,5 s a fotogramma alti 1300 px su 2 core, quattro direzioni a 24 fotogrammi in circa 4 minuti.

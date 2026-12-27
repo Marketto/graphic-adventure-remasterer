@@ -97,6 +97,22 @@ def test_facing_views_use_depth(puppet):
     assert low[0] - low[1] >= 2
 
 
+def test_a_limb_can_be_its_own_picture_and_long_shoes_are_not_cut(puppet, tmp_path):
+    s = json.loads(puppet.read_text())
+    im = Image.new("RGBA", (120, 176))
+    d = ImageDraw.Draw(im)
+    _limbs(d, 60, 84, 8, [(66, BLUE)])
+    d.rectangle([52, 150, 100, 158], fill=WHITE)                                # a shoe twice as long
+    im.save(puppet.parent / "leg.png")
+    v = s["views"]["right"]
+    v["leg"] = {k: q for k, q in v["leg"].items() if k != "mask"} | {"image": "leg.png"}
+    p = puppet.parent / "w2.json"
+    p.write_text(json.dumps(s))
+    f = walk.load(str(p))[0]["right"](1 / 3)
+    x = np.where(((f[..., 3] > .5) & (f[..., :3].min(2) > 230)).any(0))[0]
+    assert x.max() - x.min() >= 45
+
+
 def test_a_profile_is_needed(tmp_path):
     (tmp_path / "x.json").write_text(json.dumps({"motion": STEP, "views": {}}))
     with pytest.raises(ValueError, match="profilo"):

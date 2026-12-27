@@ -127,16 +127,19 @@ class Profile:
 
     def __init__(self, spec, base, motion):
         self.m, self.s = motion, spec
-        img = _open(os.path.join(base, spec["image"]))
+        img = _open(os.path.join(base, spec.get("image", spec["body"])))
         self.shape = img.shape
         self.u = u = spec["height"] / REF
         self.body = _open(os.path.join(base, spec["body"]))
         self.part = {}
         for k in ("leg", "arm"):
             ln, an = _angles(spec[k]["joints"])
-            near = img * _mask(img.shape, spec[k]["mask"])[..., None]
+            near = _open(os.path.join(base, spec[k]["image"])) if "image" in spec[k] else img * _mask(img.shape, spec[k]["mask"])[..., None]
             before = [0 if k == "leg" else an[0]]                          # above the hip the pelvis does not follow the thigh
-            self.part[k] = (near, ln, an, axis(spec[k]["joints"][0], ln, [*before, *an, an[-1]], 70 * u, 120 * u, 17 * u))
+            line = axis(spec[k]["joints"][0], ln, [*before, *an, an[-1]], 70 * u, 120 * u, 17 * u)
+            yy, xx = np.where(near[::4, ::4, 3] > .1)                         # how far the drawing goes from its bone
+            far = cKDTree(line[1]).query(np.stack([xx, yy], 1) * 4.)[0].max() if len(xx) else 0
+            self.part[k] = (near, ln, an, line, far + 6)
         self.foot = np.asarray(spec["leg"]["foot"], float)                  # heel, ball, toe: what touches the ground
         g = np.arange(0, 1, 1 / 48)
         raw = np.array([max(self._ground(self._leg(t, 1)), self._ground(self._leg(t + .5, -1))) for t in g])
@@ -147,7 +150,7 @@ class Profile:
             self.mark = (f, _mask(f.shape, mk["mark"], .3))
 
     def _leg(self, t, side):
-        _, ln, an, src = self.part["leg"]
+        _, ln, an, src, _ = self.part["leg"]
         a, b, f = self.m.leg(t)
         v = (self.m.leg(t + .008)[1] - self.m.leg(t - .008)[1]) / .096
         lag = np.clip(-v * .13, -8, 8) * self.s["leg"].get("loose", 1)      # wide hems and heavy cloth arrive late
@@ -158,7 +161,7 @@ class Profile:
                     70 * self.u, 120 * self.u, 17 * self.u)
 
     def _ground(self, line):
-        _, ln, _, src = self.part["leg"]
+        _, ln, _, src, _ = self.part["leg"]
         n = float(sum(ln))
         k0, k1 = np.searchsorted(src[0], n), np.searchsorted(line[0], n)
         far = int(60 * self.u)
@@ -193,9 +196,9 @@ class Profile:
             x, y = joint[0] + dx, joint[1]
             at = (x + field[1][int(y)], y + field[0][int(y)] * (x - field[2]))
             a = m.arm_angles(phase)
-            lim.append(ribbon(near_arm, self.part["arm"][3], axis(at, self.part["arm"][1], [a[0], *a[:2], a[2]], 70 * u, 120 * u, 17 * u), 60 * u))
-        for layer in (lim[1] * shade, ribbon(near_leg, self.part["leg"][3], self._leg(t + .5, -1), 75 * u) * shade,
-                      ribbon(near_leg, self.part["leg"][3], self._leg(t, 1), 75 * u)):
+            lim.append(ribbon(near_arm, self.part["arm"][3], axis(at, self.part["arm"][1], [a[0], *a[:2], a[2]], 70 * u, 120 * u, 17 * u), self.part["arm"][4]))
+        for layer in (lim[1] * shade, ribbon(near_leg, self.part["leg"][3], self._leg(t + .5, -1), self.part["leg"][4]) * shade,
+                      ribbon(near_leg, self.part["leg"][3], self._leg(t, 1), self.part["leg"][4])):
             out = _over(out, layer)
         body = self.body
         if s.get("mark"):
@@ -238,8 +241,10 @@ class Facing:
         edge = ndi.binary_dilation((arms > .5) & solid, iterations=n) & ndi.binary_dilation((arms <= .5) & solid, iterations=n)
         edge &= solid & (self.y < spec["waist"] - 30 * self.u)
         e = ndi.gaussian_filter(edge.astype(np.float32), .8)[..., None]
-        near = ndi.uniform_filter(img, (int(9 * self.u) | 1, int(9 * self.u) | 1, 0))
-        self.under = np.dstack([near[..., :3] / np.maximum(near[..., 3:], .01) * .8 * e, e])   # cloth behind the armpit, never a hole
+        paint = img * ((img[..., 3] > .9) & (img[..., :3].max(2) > 90))[..., None]   # the colour beside it, without the ink
+        k = int(13 * self.u) | 1
+        near = ndi.uniform_filter(paint, (k, k, 0))
+        self.under = np.dstack([near[..., :3] / np.maximum(near[..., 3:], .01) * .88 * e, e])  # cloth behind the armpit, never a hole
 
     def _limb(self, name, angles, reach, back):
         s, u = self.s[name], self.u
