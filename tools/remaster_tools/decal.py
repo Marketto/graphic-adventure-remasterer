@@ -1,8 +1,10 @@
-"""Letters and drawings on clothes, seen from another angle: a 3D torso measured on the character's own drawings.
+"""Whatever is printed, sewn or tattooed on a body or on clothes, seen from another angle: 3D parts measured on the drawings.
 
-The torso is a stack of superellipses: half widths from the front view, half depths from the side view. The front
-drawing is its texture; projected at the yaw of the pose it gives the letter the right foreshortening and makes it
-follow the chest. The spec is described in references/decal.example.json."""
+Every part (torso, arm, thigh, head, hat, shoe, sleeve...) is a stack of superellipses: half widths from the front view,
+half depths from the side view. The approved drawing is its texture; projected at the yaw of the pose it gives the mark
+the right foreshortening and makes it follow the shape. Two ways to place a part in the pose: `edge`, the outline it must
+touch (torso), or `bone`, its axis from joint to joint, at any angle (limbs, neck, head).
+Specs: references/decal.example.json and references/decal-arto.example.json."""
 import json
 import os
 
@@ -55,6 +57,45 @@ def project(front, mask, axis, rows, edge, yaw, target, dy=0, slant=0, n=2.3, ss
     return out, a
 
 
+def wrap(front, mask, bone_front, bone_pose, rows, yaw, target, n=2.0, ss=3):
+    """a mark on a part that turns around its own bone. bone: joint to joint, in each drawing; rows: (0..1 along the bone,
+    half width, half depth) in pixels of the front drawing; yaw: turn between the two views, either sign"""
+    h, w = target.shape[:2]
+    f0, f1, p0, p1 = (np.asarray(q, float) for q in (*bone_front, *bone_pose))
+    lf, lp = np.hypot(*(f1 - f0)), np.hypot(*(p1 - p0))
+    df, dp = (f1 - f0) / lf, (p1 - p0) / lp
+    y, x = np.mgrid[0:h * ss, 0:w * ss] / ss
+    rx, ry = x - p0[0], y - p0[1]
+    v = (rx * dp[0] + ry * dp[1]) / lp                                     # along the bone, 0..1
+    d = (rx * dp[1] - ry * dp[0]) * np.sign(yaw or 1) * lf / lp             # across it, at the scale of the front view
+    rv, ra, rb = np.array(rows, float).T
+    a, b = np.interp(v, rv, ra), np.interp(v, rv, rb)
+    # the shape is the same at every height up to its size: one table of the section per ratio depth / width
+    t = np.linspace(-1, 1, 2001)
+    z = (1 - np.abs(t) ** n) ** (1 / n)
+    u = np.full(d.shape, np.nan)
+    ratio = np.round(b / a, 2)
+    c, s = np.cos(abs(yaw)), np.sin(abs(yaw))
+    for q in np.unique(ratio):
+        e = t * c + q * z * s
+        k = int(np.argmax(e))
+        m = ratio == q
+        u[m] = np.interp(d[m] / a[m], e[:k + 1], t[:k + 1], left=np.nan, right=np.nan) * a[m]
+    u *= np.sign(yaw or 1)
+    ok = ~np.isnan(u) & (v >= rv[0]) & (v <= rv[-1])
+    u, v = np.where(ok, u, 0), np.where(ok, v, 0) * lf
+    mx = np.where(ok, f0[0] + v * df[0] + u * df[1], -9)
+    my = np.where(ok, f0[1] + v * df[1] - u * df[0], -9)
+
+    def take(g):
+        return ndi.map_coordinates(g.astype(float), [my, mx], order=1, cval=0).reshape(h, ss, w, ss).mean((1, 3))
+    al = take(mask)
+    rgb = np.dstack([take(front[..., i] * mask) for i in range(3)])
+    r = target.astype(float).copy()
+    r[..., :3] = r[..., :3] * (1 - al[..., None]) + rgb
+    return r, al
+
+
 def apply(spec, out):
     with open(spec, encoding="utf-8") as f:
         s = json.load(f)
@@ -64,6 +105,11 @@ def apply(spec, out):
     ImageDraw.Draw(m).polygon([tuple(p) for p in s["front"]["mark"]], fill=255)
     p = s["pose"]
     target = np.asarray(Image.open(os.path.join(base, p["image"])).convert("RGBA"))
+    if "bone" in p:
+        yaw = p["yaw"]
+        img, a = wrap(front, np.asarray(m) / 255, s["front"]["bone"], p["bone"], s["front"]["rows"], np.radians(yaw), target,
+                      s.get("roundness", 2.0))
+        return _write(img, a, yaw, out)
     n = s.get("roundness", 2.3)
     yaw = p.get("yaw")
     if yaw is None:
@@ -73,6 +119,10 @@ def apply(spec, out):
         yaw = yaw_from_mark(q["half_width_front"], q["half_depth"], q["half_width"], q["offset"], n)
     img, a = project(front, np.asarray(m) / 255, s["front"]["axis"], s["front"]["rows"], p["edge"], np.radians(yaw),
                      target, p.get("dy", 0), p.get("slant", 0), n)
+    return _write(img, a, yaw, out)
+
+
+def _write(img, a, yaw, out):
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     Image.fromarray(img.clip(0, 255).round().astype(np.uint8), "RGBA").save(out)
     ys, xs = np.where(a > .5)

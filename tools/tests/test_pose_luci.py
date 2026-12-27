@@ -89,6 +89,29 @@ def test_print_narrows_and_moves_to_the_edge_as_the_body_turns(tmp_path):
     assert c[2] <= 151 and 150 - c[2] < 150 - a[2]                            # near the outline, never past it
 
 
+def _band(tmp_path, yaw, bone):
+    """a tattoo on a vertical forearm, then on a forearm at another angle"""
+    f = Image.new("RGB", (120, 200), (230, 160, 120))
+    ImageDraw.Draw(f).rectangle([52, 90, 68, 110], fill=(20, 40, 90))
+    f.save(tmp_path / "f.png")
+    Image.new("RGBA", (200, 200), (230, 160, 120, 255)).save(tmp_path / "p.png")
+    s = {"front": {"image": "f.png", "mark": [[52, 90], [68, 90], [68, 110], [52, 110]], "bone": [[60, 40], [60, 160]], "rows": [[0, 20, 20], [1, 16, 16]]},
+         "pose": {"image": "p.png", "bone": bone, "yaw": yaw}}
+    (tmp_path / "w.json").write_text(json.dumps(s))
+    return decal.apply(str(tmp_path / "w.json"), str(tmp_path / "w.png"))["box"]
+
+
+def test_a_tattoo_follows_the_limb(tmp_path):
+    down = [[100, 40], [100, 160]]
+    b = _band(tmp_path, 0, down)
+    assert abs(b[0] - 92) <= 1 and abs(b[2] - 109) <= 1 and abs(b[1] - 90) <= 1       # same view: same place
+    r, l = _band(tmp_path, 50, down), _band(tmp_path, -50, down)
+    assert r[0] > 100 and l[2] < 101 and r[2] - r[0] < 17                              # one turn each side, narrower
+    assert abs((r[0] + r[2]) + (l[0] + l[2]) - 402) <= 3                               # and symmetric
+    h = _band(tmp_path, 0, [[40, 100], [160, 100]])                                    # arm held out: the mark turns with it
+    assert abs((h[2] - h[0]) - 21) <= 2 and abs((h[3] - h[1]) - 17) <= 2
+
+
 def test_yaw_from_buckle():
     y = np.radians(64)
     half = decal.section(52, 43, y)[1][-1]
@@ -143,5 +166,5 @@ def test_examples_are_valid():
     s = json.load(open(os.path.join(REF, "pose.example.json"), encoding="utf-8"))
     r = pose.check(s)
     assert {x["segment"] for x in r["segments"] if not x["ok"]} >= {1}
-    for n in ("decal", "luci", "ridisegno"):
+    for n in ("decal", "decal-arto", "luci", "ridisegno"):
         json.load(open(os.path.join(REF, f"{n}.example.json"), encoding="utf-8"))

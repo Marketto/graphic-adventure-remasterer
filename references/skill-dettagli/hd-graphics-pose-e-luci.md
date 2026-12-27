@@ -16,7 +16,10 @@ Tutto gira in locale e gratis. Le immagini del gioco restano nel repository priv
 4. **Misura**: segna le articolazioni in `pose.json` (`references/pose.example.json`) e lancia `gfx pose-check`. Guarda i segmenti, non l'altezza totale.
 5. **Correggi**: `gfx pose-fit --pose <nome>` con un poligono per segmento; mani e scarpe restano rigide. Poi una passata di `gfx redraw` per le giunture.
 6. **Colori**: `gfx match-colors <posa> <fronte> --colors ...`, un colore per materiale.
-7. **Scritte e disegni**: togli quella disegnata, `gfx decal` (`references/decal.example.json`), poi `gfx redraw` per contorno e pieghe.
+7. **Dettagli su corpo e vestiti** (scritte, loghi, tatuaggi, toppe, strisce), su qualsiasi parte: togli quello disegnato, `gfx decal`, poi `gfx redraw` per
+   contorno e pieghe. Il busto si aggancia al bordo del petto (`edge`, `references/decal.example.json`); braccia, gambe, collo, testa e accessori
+   si agganciano al loro asse tra due articolazioni, con qualunque inclinazione (`bone`, `references/decal-arto.example.json`).
+   `yaw` positivo o negativo secondo il lato verso cui gira. Nella vista speculare il segno non si specchia: si riproietta dal disegno originale.
 8. Confronta il risultato con la guida: posa, dita, accessori, oggetti comparsi dal nulla. Si riprende dalla guida ciò che è cambiato.
 9. Le pose passano solo se il **ciclo intero** regge in movimento, con le stesse misure in ogni fotogramma.
 

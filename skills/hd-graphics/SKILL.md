@@ -82,7 +82,7 @@ motore che l'HD sia stato caricato: un'edizione con dimensioni diverse lo fa sca
   riporta la risposta sulle sagome e la misura. Passa solo se regge l'intero ciclo di camminata
   (dettagli in `hd-graphics-riferimenti-incrociati.md`); altrimenti resta la pipeline deterministica.
 - **Ridisegno locale e gratuito, con misure costanti tra le pose**: `gfx redraw`, `gfx heights`, `gfx pose-check`, `gfx pose-fit`,
-  `gfx decal` (scritte sui vestiti su busto 3D), `gfx match-colors`. Procedura:
+  `gfx decal` (scritte, loghi, tatuaggi e altri dettagli proiettati in 3D su qualsiasi parte del corpo o dei vestiti), `gfx match-colors`. Procedura:
   `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/hd-graphics-pose-e-luci.md`. Le pose si confrontano per segmenti tra le
   articolazioni, mai per altezza totale.
 - Prima l'uso: solo i fotogrammi che il gioco carica (`usage scan` o `dumpall` del driver); spesso

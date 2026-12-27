@@ -360,7 +360,7 @@ def main(argv=None):
     x = sg.add_parser("pose-fit", help="riporta i segmenti fuori misura alla lunghezza di riferimento (poi va ripulito alle giunture)")
     x.add_argument("spec"); x.add_argument("--pose", required=True); x.add_argument("--out", required=True)
     x.set_defaults(fn=lambda a: out(pose.fit(a.spec, a.pose, a.out)))
-    x = sg.add_parser("decal", help="proietta una scritta o un disegno dei vestiti su un busto 3D, all'angolo della posa")
+    x = sg.add_parser("decal", help="proietta scritte, loghi, tatuaggi o altri dettagli su una parte 3D del corpo o dei vestiti, all'angolo della posa")
     x.add_argument("spec"); x.add_argument("--out", required=True); x.set_defaults(fn=lambda a: out(decal.apply(a.spec, a.out)))
     x = sg.add_parser("relight", help="luci, riflessi e ombre calcolati dalle maschere del gioco")
     x.add_argument("src"); x.add_argument("spec"); x.add_argument("--out", required=True)
