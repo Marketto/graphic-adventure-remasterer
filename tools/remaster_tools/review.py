@@ -4,6 +4,8 @@ import html
 import io
 import json
 import os
+import re
+import shutil
 
 from PIL import Image
 
@@ -239,3 +241,37 @@ t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.r
     with open(out_path, "w", encoding="utf-8") as f:
         f.write(page)
     return {"page": out_path, "items": len(spec["items"]), "warnings": warn}
+
+
+VERDICTS = ["Va bene", "Da correggere", "Da scartare"]
+
+
+def listen_page(spec, folder):
+    """Folder ready to publish or open: index.html + audio/. spec (path or dict): title, intro, round (new name = new
+    notes), tags, groups [{id, title, text, tags, versions [{id, label, note, file}]}]. Files are copied under plain names."""
+    if not isinstance(spec, dict):
+        with open(spec, encoding="utf-8") as f:
+            spec = json.load(f)
+    os.makedirs(os.path.join(folder, "audio"), exist_ok=True)
+    groups, seen = [], set()
+    for g in spec["groups"]:
+        vs = []
+        for v in g["versions"]:
+            name = f"{g['id']}-{v['id']}"
+            if name in seen or not re.fullmatch(r"[A-Za-z0-9-]+", name):
+                raise ValueError(f"id ripetuto o con caratteri non ammessi: {name}")
+            seen.add(name)
+            dst = f"audio/{name}{os.path.splitext(v['file'])[1].lower()}"
+            shutil.copyfile(v["file"], os.path.join(folder, dst))
+            vs.append({**v, "file": dst})
+        groups.append({**g, "versions": vs})
+    data = {"round": spec.get("round", "1"), "verdicts": spec.get("verdicts", VERDICTS), "tags": spec.get("tags", []), "groups": groups}
+    with open(os.path.join(os.path.dirname(__file__), "templates", "listen.html"), encoding="utf-8") as f:
+        page = f.read()
+    for k, v in (("LANG", spec.get("lang", "it")), ("TITLE", html.escape(spec["title"])), ("INTRO", html.escape(spec.get("intro", ""))),
+                 ("DATA", json.dumps(data, ensure_ascii=False).replace("<", "\\u003c"))):
+        page = page.replace(f"@@{k}@@", v)
+    out = os.path.join(folder, "index.html")
+    with open(out, "w", encoding="utf-8") as f:
+        f.write(page)
+    return {"written": out, "versions": len(seen)}

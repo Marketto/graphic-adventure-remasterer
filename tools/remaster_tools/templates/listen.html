@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="@@LANG@@"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>@@TITLE@@</title>
+<meta name="claude:search" content="Pagina d'ascolto: più versioni dello stesso brano o della stessa battuta, una sotto l'altra. Si ascolta, si dà un giudizio, si toccano i difetti e si scrive una nota; tutto si salva da solo. Confronto audio, revisione, feedback.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#12181b);--pan:light-dark(#eaf1f2,#1d272b);--ink:light-dark(#10201f,#eef4f3);--dim:light-dark(#4b5f60,#a5b7b8);--line:light-dark(#b9cacb,#3a4a4f);--top:#0d4f57;--hot:#ff7a45}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:68px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Barlow Condensed",Impact,sans-serif;font-weight:600;line-height:1.05;margin:0}
+button,textarea{font:inherit;color:inherit}button{cursor:pointer;min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:4px 12px}
+button[aria-pressed=true]{background:var(--top);border-color:var(--top);color:#fff;font-weight:600}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}.w{max-width:860px;margin:auto;padding-inline:16px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--top);color:#fff;padding:26px 0 22px}h1{font-size:clamp(36px,8vw,52px)}header p{margin:10px 0 0;max-width:62ch}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}nav .w{display:flex;gap:6px;overflow-x:auto;padding-block:8px}
+nav a{flex:none;display:grid;place-items:center;min-height:44px;padding:0 12px;border-radius:6px;background:var(--pan);color:inherit;text-decoration:none}
+</style>
+<header><div class="w"><h1>@@TITLE@@</h1><p>@@INTRO@@</p></div></header>
+<nav aria-label="Sezioni"><div class="w" id="nav"></div></nav>
+<style>
+section{padding:26px 0 8px}h2{font-size:32px}.say{margin:6px 0 0;max-width:64ch}.v{background:var(--pan);border-radius:8px;padding:14px;margin-top:12px;display:grid;gap:10px}
+.v.on{outline:3px solid var(--hot)}.v h3{margin:0;font-size:18px}.v p{margin:0;color:var(--dim)}audio{width:100%;height:44px}
+.ch{display:flex;flex-wrap:wrap;gap:6px}textarea{width:100%;min-height:48px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px;resize:vertical}
+#end{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);margin-top:26px}#end .w{display:flex;gap:12px;align-items:center;padding-block:8px}#cp{background:var(--hot);border-color:var(--hot);color:#1a0d06;font-weight:600}#save{color:var(--dim);font-size:14px}
+</style>
+<main class="w" id="main"></main>
+<div id="end"><div class="w"><button id="cp" type="button">Copia i giudizi</button><span id="save" role="status"></span></div></div>
+<script id="data" type="application/json">@@DATA@@</script>
+<script>{
+const X=JSON.parse(document.getElementById("data").textContent),R=X.round,key="ascolto-"+R,$=i=>document.getElementById(i);
+let S={},db=null;const busy={},again={},tm={},draw={};
+try{S=JSON.parse(localStorage.getItem(key))||{}}catch(e){}
+const D=k=>S[k]=S[k]||{v:"",t:[],n:"",at:0},msg=t=>$("save").textContent=t;
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e};
+async function push(k){if(!db)return;if(busy[k]){again[k]=1;return}busy[k]=1;
+ try{await db.doc("notes/"+R+"-"+k).set(JSON.parse(JSON.stringify(D(k))));msg("Salvato")}catch(e){msg("Non salvato online: usa Copia i giudizi")}
+ busy[k]=0;if(again[k]){again[k]=0;push(k)}}
+function save(k){D(k).at=Date.now();try{localStorage.setItem(key,JSON.stringify(S))}catch(e){}msg(db?"Salvo…":"Salvato su questo dispositivo");clearTimeout(tm[k]);tm[k]=setTimeout(()=>push(k),500)}
+X.groups.forEach(g=>{const a=el("a","",g.title);a.href="#"+g.id;$("nav").append(a);
+ const s=el("section");s.id=g.id;s.append(el("h2","",g.title));if(g.text)s.append(el("p","say",g.text));
+ g.versions.forEach(v=>{const k=g.id+"-"+v.id,c=el("article","v"),p=el("audio");c.append(el("h3","",v.label));if(v.note)c.append(el("p","",v.note));
+  p.controls=true;p.preload="none";p.src=v.file;p.setAttribute("aria-label",g.title+", "+v.label);
+  p.onplay=()=>{document.querySelectorAll("audio").forEach(o=>{if(o!==p)o.pause()});c.classList.add("on")};p.onpause=()=>c.classList.remove("on");c.append(p);
+  const row=(list,on,tap)=>{const r=el("div","ch"),b=list.map(t=>{const x=el("button","",t);x.type="button";x.onclick=()=>{tap(t);save(k);draw[k]()};r.append(x);return x});c.append(r);return()=>b.forEach((x,i)=>x.setAttribute("aria-pressed",on(list[i])))};
+  const d1=row(X.verdicts,t=>D(k).v===t,t=>{D(k).v=D(k).v===t?"":t});
+  const d2=row(g.tags||X.tags,t=>D(k).t.includes(t),t=>{const q=D(k).t,i=q.indexOf(t);i<0?q.push(t):q.splice(i,1)});
+  const n=el("textarea");n.placeholder="Nota";n.setAttribute("aria-label","Nota su "+v.label);n.oninput=()=>{D(k).n=n.value;save(k)};c.append(n);
+  draw[k]=()=>{d1();d2();if(document.activeElement!==n)n.value=D(k).n};draw[k]();s.append(c)});$("main").append(s)});
+$("cp").onclick=async()=>{const o=[];X.groups.forEach(g=>g.versions.forEach(v=>{const d=S[g.id+"-"+v.id];if(d&&(d.v||d.t.length||d.n))o.push(`${g.title} / ${v.label}: ${[d.v,d.t.join(", "),d.n].filter(Boolean).join(" · ")}`)}));
+ try{await navigator.clipboard.writeText(o.join("\n")||"Nessun giudizio");msg("Copiato")}catch(e){msg("Copia non riuscita")}};
+(async()=>{try{db=window.claude&&await window.claude.use("db")}catch(e){}if(!db){msg("Alla fine usa Copia i giudizi");return}
+ try{const q=await db.collection("notes").get(),seen={};q.docs.forEach(s=>{if(!s.id.startsWith(R+"-"))return;const k=s.id.slice(R.length+1),v=s.data();seen[k]=1;
+  if(!S[k]||S[k].at<v.at)S[k]={v:v.v||"",t:[...(v.t||[])],n:v.n||"",at:v.at||0};draw[k]&&draw[k]()});
+  for(const k in S)if(!seen[k]&&S[k].at)push(k);msg("I giudizi si salvano da soli")}catch(e){msg("Salvataggio online non disponibile: usa Copia i giudizi")}})();
+}</script></body></html>

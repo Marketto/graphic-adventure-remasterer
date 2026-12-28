@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import importlib
 
-_MODULES = ("assets related refpack pose decal walk framepack trainset lighting klein audio audio_midi audio_restyle audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
+_MODULES = ("assets related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
             "loading manual plan platforms playthrough progress project qa rawframe recipe release review style regia text theme timing "
             "transcribe usage video voice voiceref voiceseg widescreen").split()
 
@@ -525,6 +525,10 @@ def main(argv=None):
     x.add_argument("spec", help="JSON: title, items (id, label, note, variants; facoltativi group = titolo sopra la voce, details = testo da aprire, es. un diff)")
     x.add_argument("--out", default="review/scelte.html"); x.add_argument("--title")
     x.set_defaults(fn=lambda a: out(review.choice_page(a.spec, a.out, a.title)))
+    x = sg.add_parser("listen", help="pagina d'ascolto (anche da telefono): più versioni audio, giudizio, difetti e nota per ognuna")
+    x.add_argument("spec", help="JSON: title, intro, round, tags, groups [{id, title, text, versions [{id, label, note, file}]}]")
+    x.add_argument("--out", default="review/ascolto", help="cartella: index.html e audio/")
+    x.set_defaults(fn=lambda a: out(_friendly(review.listen_page, a.spec, a.out)))
 
     s = g.add_parser("text", help="copione, correzioni, traduzioni")
     sg = s.add_subparsers(dest="action", required=True)
@@ -682,6 +686,9 @@ def main(argv=None):
     x.add_argument("--retake", type=float, default=1.15); x.add_argument("--codepage", default="auto:cp850")
     x.set_defaults(fn=lambda a: out(voice.estimate(a.source, a.dedupe, a.expand, a.retake, a.codepage,
                                                      cpc=a.credits_per_char)))
+    x = sg.add_parser("phrase", help="scrive nel testo per la voce i legami tra parole (it: raddoppiamento, \"più ggrande\")")
+    x.add_argument("text"); x.add_argument("--lang", default="it"); x.add_argument("--skip", nargs="*", default=[], help="nomi e parole straniere")
+    x.set_defaults(fn=lambda a: out(dict(zip(("text", "joined"), _friendly(phrase.join_words, a.text, a.lang, a.skip)))))
     x = sg.add_parser("speaker-audit", help="chi parla davvero (ritratto mostrato, genere/età della voce, copie per "
                       "ogni personaggio giocabile) prima di un lotto")
     x.add_argument("script"); x.add_argument("--cast", required=True); x.add_argument("--voice-dir")

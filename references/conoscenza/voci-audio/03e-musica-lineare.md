@@ -28,7 +28,8 @@ dice cosa si riusa.
 - **Ripassata con un modello locale** (ACE-Step 1.5, pesi MIT, `acestep.cpp` su CPU), sopra il rendering a campioni, mai al suo posto:
   - la modalità cover normale ricompone il brano (note riconosciute vicine al caso): scartata;
   - si usa la cover sui latenti dell'audio di partenza (`cover-nofsq`), con lo stesso audio come sorgente e come riferimento;
-  - forza 1,0 = quasi solo timbro più brillante; **0,75 = scelta dall'utente all'ascolto**; 0,5 = si allontana troppo e non piace;
+  - forza 1,0 = quasi solo timbro più brillante; 0,75 approvata su una prova breve, poi **bocciata sui brani: suona ancora MIDI**; 0,5 = si allontana troppo e non piace;
+  - il rendering come riferimento del suono è la causa principale: `--mode cover` lo toglie e lascia gli strumenti alla descrizione (`--bpm` e `--key` dalle note). Somiglianza delle armonie misurata su un brano, senza riferimento: forza 1,0 = 0,97; 0,8 = 0,85; 0,6 = 0,54; 0,4 = 0,50; caso = 0,35. Sotto 0,8 il tema si perde;
   - comando: `rstool.py audio restyle <rendering> --engine <ace-synth> --models <pesi> --caption "..." --out <file>`; taglia i brani lunghi in pezzi da 24 s, riporta ogni pezzo a tempo e livello della sorgente e li unisce in dissolvenza;
   - prima 24 s per brano da far approvare (strumenti e forza), poi i brani interi;
   - controllo: `rstool.py audio notes-heard <mid> <rendering a campioni> <versioni...>`; cali fino al 15% per traccia accettati (all'ascolto: -10% approvato, -46% bocciato);

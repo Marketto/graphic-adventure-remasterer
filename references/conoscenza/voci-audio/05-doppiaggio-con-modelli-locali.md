@@ -25,12 +25,14 @@ Ricerca su schede e classifiche, più **una prova d'ascolto in italiano** (sotto
 
 - La trascrizione automatica approva anche voci bocciate all'ascolto: controlla le parole, non la recitazione né l'accento.
 - Descrivere voce e regia **nella lingua della battuta** e con intensità misurata: le descrizioni in inglese con toni forti sono il primo sospetto per accento ed enfasi (in verifica).
+- **Le parole vanno legate nella frase**: un modello può dire bene ogni parola e suonare straniero. Con i modelli che leggono solo testo semplice l'alfabeto fonetico non serve: i legami si scrivono nel testo mandato alla voce, mai in quello a schermo. `rstool.py voice phrase "<battuta>"` applica le regole della lingua (italiano: raddoppiamento, "più ggrande"; tabelle in `phrase.py`, una per lingua). Non raddoppiare "qu" (letto male). Va confrontato ogni volta con la versione senza: beneficio **da confermare all'ascolto**.
+- Emozioni come "complice" o "spaccone" possono suonare losche o da ubriaco: descrivere anche il ritmo e la limpidezza della voce.
 - **Poca memoria** (VoxCPM2 in 6 GB): costruire i livelli senza pesi (`device='meta'`), agganciarli al file con `assign=True`, copiarne in memoria circa metà, cache del contesto a 2048. Con tutti i pesi letti dal file la cache del disco non basta e ogni passo è 7 volte più lento.
 
 **Metodo di prova** (prima di cambiare fornitore):
 1. sei battute diverse per emozione: neutra, sarcastica, arrabbiata, sussurrata, esitante, con risata; almeno due personaggi;
 2. stessa voce per tutte le battute dello stesso personaggio: si inventa la voce una volta, poi si clona quel campione con le indicazioni di stile;
-3. ascolto alla cieca, a pari LUFS, con file separati e senza nomi;
+3. ascolto a pari LUFS con `rstool.py review listen <json>`: una pagina da pubblicare in privato, con giudizio, difetti e nota per versione (dal telefono i file sciolti sono scomodi);
 4. misure: trascrizione automatica uguale al copione, durata entro il tempo a schermo, somiglianza della voce tra battute;
 5. criteri dell'utente: intonazione, enfasi, accento italiano senza cadenza straniera, stabilità del personaggio.
 
