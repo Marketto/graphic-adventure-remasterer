@@ -152,6 +152,8 @@ forme rotonde trovate, moda), così l'utente la vede e può contestarla. Chiedi:
 `project set` (es. `extras.manual false`) e la tabella si rigenera. Approvato:
 `rstool.py plan packages analysis/conti.json --register` (registro in `remaster.json`),
 `project set plan.approved true`, decisione con la data in `docs/stato.md`.
+Subito dopo nasce il **report** (skill `remaster-report`): tutte le sezioni scelte, nello stile del gioco, ancora da fare.
+Da qui in poi ogni avanzamento e ogni revisione passano da quella pagina, aggiornando solo i dati.
 
 ## Esecuzione a pacchetti: orchestrazione e monitoraggio
 Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/remaster-orchestrator-esecuzione-a-pacchetti.md` quando lanci i pacchetti di lavoro (subagenti, budget, monitoraggio).
@@ -180,6 +182,7 @@ Subagente `build-engineer` con skill `engine-integration`, un pacchetto alla vol
   → provini dei personaggi nuovi → regia → stima dei crediti → **cancello**: approvazione →
   generazione → verifica. Prima il doppiaggio dell'intro come prova, da far ascoltare.
 
+Ogni lotto finito entra nel report (`report items`, `report build`) e si ripubblicano solo i file cambiati.
 Manda all'utente un confronto originale/HD appena il primo fondale è pronto, per correggere
 la direzione presto.
 

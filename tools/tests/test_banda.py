@@ -106,3 +106,13 @@ def test_loop_file_has_two_identical_moments(tmp_path, period, silence):
     y = b._read(r["written"], np)[:, 0]
     i, j = first * b.RATE // 1000, last * b.RATE // 1000
     assert len(y) >= j and np.corrcoef(y[i - 4800:i], y[j - 4800:j])[0, 1] > .98
+
+
+def test_a_grace_note_follows_its_main_note():
+    grid = [k * .5 for k in range(20)]
+    # an ornament of 40 ms, one semitone under a note played a little late, and a lone short note
+    notes = [[1.10, 1.14, 71], [1.14, 1.60, 72], [3.05, 3.09, 60]]
+    grace, main, lone = b.place(notes, grid, [0, .5], 1.0)
+    assert main[0] == 2.5 or main[0] == 2.0
+    assert abs((main[0] - grace[0]) - .08) < 1e-6      # still 40 ms before it
+    assert abs(lone[0] - 6.1) < 1e-6                   # nothing to follow: left where it was played

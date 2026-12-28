@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="it" data-frame="@@FRAME@@" data-glyphs="@@GLYPHS@@"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>@@TITLE@@</title>
+<meta name="claude:search" content="Report di un remaster: avanzamento per sezione, confronto tra originale e nuovo per personaggi, ambientazioni e oggetti, ascolto delle musiche. Si tocca un'immagine per confrontarla e si segnala solo ciò che non va. Stato lavori, revisione, prima e dopo.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?@@FONTS@@&display=swap">
+<style>
+:root{@@CSS@@;color-scheme:light}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:12px;background:var(--ground)}
+body{margin:0;background:var(--ground);color:var(--paper);font:16px/1.5 var(--body),system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:var(--display),system-ui,sans-serif;font-weight:400;line-height:1.08;margin:0}
+button,textarea{font:inherit;color:inherit}button{cursor:pointer;min-height:44px;border:0;border-radius:6px;padding:6px 14px;background:var(--paper);color:var(--ink)}
+:focus-visible{outline:3px solid var(--second);outline-offset:2px}.w{max-width:1180px;margin:auto;padding-inline:14px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{padding:30px 0 20px}h1{font-size:clamp(32px,8vw,56px)}header p{margin:10px 0 0;max-width:64ch}
+#nav{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px;margin-top:22px}
+#nav a{display:flex;flex-direction:column;gap:4px;background:var(--paper);color:var(--ink);text-decoration:none;border-radius:8px;padding:12px;box-shadow:0 4px 0 rgba(0,0,0,.35);min-height:112px}
+#nav .g{font:400 34px/1 var(--display),serif;color:var(--accent)}#nav b{line-height:1.15;margin-top:auto}#nav i{font-style:normal;font-size:14px}
+.bar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:rgba(0,0,0,.28)}.bar span{display:block}
+</style>
+<header class="w"><h1>@@TITLE@@</h1><p id="intro"></p><p id="sum"></p><nav id="nav" aria-label="Sezioni"></nav></header>
+<style>
+main{display:grid;gap:26px;padding-block:8px 24px}
+section{background:var(--board);border-radius:12px;padding:20px 16px;position:relative}
+[data-frame=beads] section{border:9px dotted var(--second);outline:3px solid var(--accent);outline-offset:-6px;background-clip:padding-box}
+[data-frame=line] section{border:2px solid var(--second)}
+h2{font-size:clamp(26px,6vw,38px)}section>p{margin:8px 0 0;max-width:68ch}.leg{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0 0;padding:0;list-style:none;font-size:15px}
+.leg li::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;background:var(--c);vertical-align:-1px}section .bar{height:14px;margin-top:14px}
+h3{font-size:20px;margin:22px 0 0}.grid{display:grid;gap:10px;margin-top:10px;grid-template-columns:repeat(auto-fill,minmax(148px,1fr))}.grid.big{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}.grid.row{grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr))}
+.it{background:var(--paper);color:var(--ink);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}.it.bad{outline:4px solid var(--accent)}
+.pic{display:grid;place-items:center;padding:0;border-radius:0;background:#4b4f55;width:100%;min-height:96px}.big .pic{background:#000}.pic i{display:block;max-width:100%}
+.it div.t{padding:8px 10px;display:grid;gap:2px;flex:1;align-content:start}.it b{line-height:1.2}.it small{font-size:14px;line-height:1.3}.it .f{margin:0 8px 8px;background:none;border:1.5px solid var(--ink)}.it.bad .f{background:var(--accent);color:var(--on);border-color:var(--accent)}
+audio{width:100%;height:44px}.more{margin-top:12px}.mk{display:grid;gap:8px}.ch{display:flex;flex-wrap:wrap;gap:6px}.ch button{border:1.5px solid var(--ink);background:none;padding:4px 12px}.ch button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on)}
+textarea{width:100%;min-height:64px;border:1.5px solid var(--ink);border-radius:6px;padding:8px;background:#fff;color:#111}
+</style>
+<main class="w" id="main"><p id="wait">Carico i dati…</p></main>
+<style>
+#end{position:sticky;bottom:0;background:var(--paper);color:var(--ink);z-index:3}#end .w{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding-block:8px}#done{background:var(--accent);color:var(--on)}#cp{border:1.5px solid var(--ink)}#msg{font-size:14px;flex:1 1 180px}
+dialog{border:0;padding:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:var(--paper);color:var(--ink)}dialog[open]{display:flex;flex-direction:column}
+#vh{display:flex;gap:8px;align-items:center;padding:8px}#vh b{flex:1}#stage{flex:1;display:grid;place-items:center;background:#24272b;overflow:hidden;position:relative;touch-action:pan-y}#stage>i{grid-area:1/1}
+#cmp{width:100%;accent-color:var(--accent);height:44px;margin:0}#vb{padding:4px 12px 12px;max-height:46dvh;overflow:auto}#vb p{margin:0 0 6px}.lab{display:flex;justify-content:space-between;font-size:14px}
+</style>
+<div id="end"><div class="w"><button id="done" type="button">Ho finito la revisione</button><button id="cp" type="button">Copia le segnalazioni</button><span id="msg" role="status">Tocca un'immagine per il confronto. Segnala solo quello che non va.</span></div></div>
+<dialog id="v" aria-label="Confronto"><div id="vh"><button id="pv" type="button" aria-label="Precedente">‹</button><b id="vn"></b><button id="nx" type="button" aria-label="Successivo">›</button><button id="cl" type="button">Chiudi</button></div><div id="stage"></div><div id="vb"><div id="sl"><div class="lab"><span>Originale</span><span>Nuovo</span></div><input id="cmp" type="range" min="0" max="100" value="100" aria-label="Quanto si vede del nuovo"></div><p id="vt"></p><div id="vm" class="mk"></div></div></dialog>
+<script>{
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const COL={todo:"#8d949b",doing:"#e3b23c",enlarged:"#7fa7c9",ready:"#f08a4b",approved:"#58a862",fix:"#d64550"};
+let D,M={},db=null,list=[],at=0;const key="report-"+document.title,busy={},again={},tm={},cards={};
+try{M=JSON.parse(localStorage.getItem(key))||{}}catch(e){}
+const msg=t=>$("msg").textContent=t,K=(s,i)=>s.id+"--"+i.id;
+// un segno vale per la revisione su cui è stato messo
+const mark=(k,i)=>M[k]&&M[k].rev===i.rev?M[k]:null,on=(k,i)=>!!(mark(k,i)||{}).bad;
+async function push(k){if(!db)return;if(busy[k]){again[k]=1;return}busy[k]=1;try{await db.doc("notes/"+k).set(JSON.parse(JSON.stringify(M[k])));msg("Salvato")}catch(e){msg("Non salvato online: usa Copia le segnalazioni")}busy[k]=0;if(again[k]){again[k]=0;push(k)}}
+function save(k){M[k].at=Date.now();try{localStorage.setItem(key,JSON.stringify(M))}catch(e){}msg(db?"Salvo…":"Salvato su questo dispositivo");clearTimeout(tm[k]);tm[k]=setTimeout(()=>push(k),500)}
+const edit=(k,i)=>M[k]=mark(k,i)||{bad:false,tags:[],text:"",rev:i.rev,at:0};
+function cell(c,pix,box){const[f,W,H,x,y,w,h]=c,e=el("i");e.style.cssText=`width:${box||w+"px"};aspect-ratio:${w}/${h};background-repeat:no-repeat;background-size:${W/w*100}% ${H/h*100}%;background-position:${W>w?x/(W-w)*100:0}% ${H>h?y/(H-h)*100:0}%;image-rendering:${pix?"pixelated":"auto"}`;e.dataset.src=f;return e}
+const show=e=>{if(e.dataset.src){e.style.backgroundImage=`url("${e.dataset.src}")`;delete e.dataset.src}};
+const io=new IntersectionObserver(q=>q.forEach(x=>{if(x.isIntersecting){show(x.target);io.unobserve(x.target)}}),{rootMargin:"600px"});
+function marks(box,s,i,k,done){box.textContent="";const m=mark(k,i)||{bad:false,tags:[],text:""};
+ const b=el("button","",m.bad?"Segnalato: tocca per togliere":"Non va");b.type="button";if(m.bad)b.style.cssText="background:var(--accent);color:var(--on)";else b.style.border="1.5px solid var(--ink)";
+ b.onclick=()=>{const q=edit(k,i);q.bad=!q.bad;save(k);marks(box,s,i,k,done);done()};box.append(b);if(!m.bad)return;
+ const r=el("div","ch");(i.audio?D.audio_tags:D.tags).forEach(t=>{const c=el("button","",t);c.type="button";c.setAttribute("aria-pressed",m.tags.includes(t));c.onclick=()=>{const q=edit(k,i),n=q.tags.indexOf(t);n<0?q.tags.push(t):q.tags.splice(n,1);c.setAttribute("aria-pressed",n<0);save(k)};r.append(c)});
+ const n=el("textarea");n.placeholder="Che cosa non va?";n.setAttribute("aria-label","Nota su "+i.name);n.value=m.text;n.oninput=()=>{edit(k,i).text=n.value;save(k)};box.append(r,n)}
+function paint(k){const c=cards[k];if(!c)return;const b=on(k,c.i);c.e.classList.toggle("bad",b);c.f.textContent=b?"Segnalato":"Non va";c.f.setAttribute("aria-pressed",b)}
+function card(s,i){const k=K(s,i),e=el("article","it"),t=el("div","t"),f=el("button","f","Non va");f.type="button";cards[k]={e,f,i};
+ if(i.after||i.before){const p=el("button","pic");p.type="button";p.setAttribute("aria-label","Confronta "+i.name);const c=cell(i.after||i.before,!i.after);c.style.width=`min(100%,${(i.after||i.before)[5]}px)`;p.append(c);io.observe(c);p.onclick=()=>open(k);e.append(p)}
+ t.append(el("b","",i.name));if(i.state!=="ready"&&i.state!=="approved")t.append(el("small","",D.states[i.state]+(i.asked?": "+i.asked:"")));if(i.note)t.append(el("small","",i.note));e.append(t);
+ if(i.audio){const a=el("audio");a.controls=true;a.preload="none";a.src=i.audio;a.setAttribute("aria-label",i.name);a.onplay=()=>document.querySelectorAll("audio").forEach(o=>{if(o!==a)o.pause()});t.append(a);const m=el("div","mk");t.append(m);const r=()=>{marks(m,s,i,k,()=>e.classList.toggle("bad",on(k,i)))};r();cards[k].r=r;e.classList.toggle("bad",on(k,i));cards[k].f=el("b");return e}
+ f.onclick=()=>{const q=edit(k,i);q.bad=!q.bad;save(k);paint(k)};e.append(f);if(i.after||i.before)list.push([s,i,k]);paint(k);return e}
+function open(k){at=list.findIndex(x=>x[2]===k);draw();if(!$("v").open)$("v").showModal()}
+function draw(){const[s,i,k]=list[at],st=$("stage");st.textContent="";$("vn").textContent=i.name;$("vt").textContent=[s.title,i.group,D.states[i.state],i.note].filter(Boolean).join(" · ");
+ const c=i.after||i.before,R=c[5]/c[6],size=()=>`min(100%,calc((100dvh - 300px)*${R}),${Math.max(c[5],c[6]*3>600?c[5]:c[5]*2)}px)`;
+ if(i.before){const o=cell(i.before,1,size());o.style.aspectRatio=c[5]+"/"+c[6];show(o);st.append(o)}let a=null;if(i.after){a=cell(i.after,0,size());show(a);st.append(a)}
+ const both=i.after&&i.before;$("sl").hidden=!both;$("cmp").value=100;const cut=()=>{if(both){a.style.clipPath=`inset(0 0 0 ${100-$("cmp").value}%)`}};$("cmp").oninput=cut;cut();
+ if(both){st.onpointerdown=()=>{a.style.visibility="hidden"};st.onpointerup=st.onpointerleave=st.onpointercancel=()=>{a.style.visibility=""}}else st.onpointerdown=null;
+ marks($("vm"),s,i,k,()=>paint(k))}
+const go=d=>{at=(at+d+list.length)%list.length;draw()};$("pv").onclick=()=>go(-1);$("nx").onclick=()=>go(1);$("cl").onclick=()=>$("v").close();
+$("v").addEventListener("keydown",e=>{if(/TEXTAREA|INPUT/.test(e.target.tagName))return;if(e.key==="ArrowRight")go(1);if(e.key==="ArrowLeft")go(-1)});
+function bar(c){const b=el("div","bar"),n=Object.values(c).reduce((a,x)=>a+x,0)||1;for(const k in COL)if(c[k]){const q=el("span");q.style.cssText=`width:${c[k]/n*100}%;background:${COL[k]}`;b.append(q)}return b}
+function page(){$("intro").textContent=D.intro||"";const when=new Date(D.updated);$("sum").textContent="Aggiornato il "+when.toLocaleString("it-IT",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"});$("main").textContent="";
+ D.sections.forEach(s=>{const a=el("a");a.href="#"+s.id;if(document.documentElement.dataset.glyphs)a.append(el("span","g",s.glyph));a.append(el("b","",s.title),el("i","",s.percent+"%"),bar(s.counts));$("nav").append(a);
+  const x=el("section");x.id=s.id;x.append(el("h2","",s.title));if(s.goal)x.append(el("p","",s.goal));x.append(bar(s.counts));const l=el("ul","leg");for(const k in D.states)if(s.counts[k]){const q=el("li","",`${s.counts[k].toLocaleString("it-IT")} ${D.counted[k]}`);q.style.setProperty("--c",COL[k]);l.append(q)}x.append(l);if(s.note)x.append(el("p","",s.note));
+  const G=new Map();s.items.forEach(i=>{const g=i.group||"";G.has(g)||G.set(g,[]);G.get(g).push(i)});
+  G.forEach((q,g)=>{if(g)x.append(el("h3","",`${g} (${q.length})`));const wide=q.some(i=>i.audio)?" row":(q[0].after||q[0].before||[])[5]>=480?" big":"",d=el("div","grid"+wide);x.append(d);const N=wide?24:36;let n=0;
+   const m=el("button","more"),add=()=>{q.slice(n,n+N).forEach(i=>d.append(card(s,i)));n+=N;m.hidden=n>=q.length;m.textContent=`Mostra altri ${Math.min(N,q.length-n)} di ${q.length-n}`};m.type="button";m.onclick=add;x.append(m);add()});$("main").append(x)})}
+$("cp").onclick=async()=>{const o=[];D.sections.forEach(s=>s.items.forEach(i=>{const m=mark(K(s,i),i);if(m&&m.bad)o.push(`${s.title} / ${i.name}: ${[...m.tags,m.text].filter(Boolean).join(" · ")||"non va"}`)}));try{await navigator.clipboard.writeText(o.join("\n")||"Nessuna segnalazione");msg("Copiato")}catch(e){msg("Copia non riuscita")}};
+$("done").onclick=()=>{let n=0;D.sections.forEach(s=>s.items.forEach(i=>n+=on(K(s,i),i)));M.review={round:D.round,at:0};save("review");$("done").textContent="Revisione chiusa";setTimeout(()=>msg(`${n} segnalazioni inviate. Il resto vale come approvato.`),1200)};
+(async()=>{try{const r=await fetch("data.json");if(!r.ok)throw 0;D=await r.json()}catch(e){$("wait").textContent="Dati non caricati: ricarica la pagina.";return}page();
+ try{db=window.claude&&await window.claude.use("db")}catch(e){}if(!db)return;
+ try{const q=await db.collection("notes").get(),seen={};q.docs.forEach(d=>{const v=d.data();seen[d.id]=1;if(!M[d.id]||M[d.id].at<v.at)M[d.id]={...v,tags:[...(v.tags||[])]};if(cards[d.id]){cards[d.id].r?cards[d.id].r():0;cards[d.id].r?cards[d.id].e.classList.toggle("bad",on(d.id,cards[d.id].i)):paint(d.id)}});for(const k in M)if(!seen[k]&&M[k].at)push(k)}catch(e){msg("Salvataggio online non disponibile")}})();
+}</script></body></html>

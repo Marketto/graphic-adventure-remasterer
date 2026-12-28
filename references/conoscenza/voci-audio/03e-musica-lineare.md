@@ -86,6 +86,12 @@ dice cosa si riusa.
   - versioni sullo stesso passaggio forte, 15-40 s, allo stesso LUFS, ognuna annunciata da una voce di sintesi ("Versione C");
   - una tabella spiega le versioni a parole;
   - lettere nuove a ogni serie e un diario delle bocciature.
+- **"Suoni a caso, stonati" con le note giuste** (difetto segnalato all'ascolto): quasi sempre è il *quando*, non il *quale*.
+  - Gli abbellimenti brevissimi (sotto 0,07 s) allungati dallo strumento o spostati sulla griglia da soli diventano note
+    estranee: `audio band` li lega alla nota principale.
+  - Gli accordi tenuti oltre il cambio del basso stonano: `hold_beats` li chiude sulla battuta.
+  - Le frasi veloci agganciate a una griglia larga si accavallano: `slots` e `tighten` si regolano per parte.
+  - Prima di cambiare le note si contano questi tre casi nel brano.
 - **Lotti** nell'ordine del gioco, raggruppati per carattere. Stima: 0,5-1 h per brano.
 - **Interruttore nel motore**: Remastered (brano rimasterizzato → CD → MIDI) / Originale (CD → MIDI), con effetto immediato.
 - **Licenze**: ogni campione CC BY va nei crediti del pacchetto.

@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import importlib
 
 _MODULES = ("assets related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
-            "loading manual plan platforms playthrough progress project qa rawframe recipe release review style regia text theme timing "
+            "loading manual plan platforms playthrough progress project qa rawframe recipe release report review style regia text theme timing "
             "transcribe usage video voice voiceref voiceseg widescreen").split()
 
 
@@ -748,6 +748,29 @@ def main(argv=None):
     x.set_defaults(fn=lambda a: out(_friendly(voiceref.match, a.ref, a.candidates, a.top, a.out, a.cache,
                                               a.measured, a.gender, a.age, a.strict)))
 
+    s = g.add_parser("report", help="report del remaster: una pagina nello stile del gioco, poi cambiano solo i dati")
+    sg = s.add_subparsers(dest="action", required=True)
+    rep = lambda x: x.add_argument("--data", default="report/report.json", help="dati del report nel repository del gioco")  # noqa: E731
+    x = sg.add_parser("init", help="dopo l'analisi e le scelte dell'utente: sezioni e aspetto, tutto ancora da fare"); rep(x)
+    x.add_argument("--title", required=True); x.add_argument("--screens", nargs="*", default=[], help="schermate dei menu del gioco, per i colori")
+    x.add_argument("--theme", help="JSON che corregge il tema: ground, board, paper, ink, accent, second, display, body, frame (line|beads), glyphs")
+    x.add_argument("--force", action="store_true")
+    x.set_defaults(fn=lambda a: out(_friendly(report.init, a.data, a.title, project.load(".") if os.path.exists(project.FILE) else None, a.screens, _json(a.theme) if a.theme else None, a.force)))
+    x = sg.add_parser("set", help="obiettivo, nota e conteggi di una sezione"); rep(x)
+    x.add_argument("section"); x.add_argument("--goal"); x.add_argument("--note"); x.add_argument("--title")
+    x.add_argument("--count", nargs="*", metavar="STATO=N", help="cose solo contate, senza immagine: " + ", ".join(("todo", "doing", "enlarged", "ready", "approved", "fix")))
+    x.set_defaults(fn=cmd_report_set)
+    x = sg.add_parser("items", help="aggiunge o aggiorna gli elementi di una sezione da un JSON"); rep(x)
+    x.add_argument("section"); x.add_argument("items", help="[{id, name, group, state, note, before, after, audio, n}], percorsi relativi al JSON")
+    x.set_defaults(fn=cmd_report_items)
+    x = sg.add_parser("notes", help="segnalazioni dell'utente lette dal database della pagina"); rep(x)
+    x.add_argument("notes", help="JSON [{id, data}]"); x.set_defaults(fn=cmd_report_notes)
+    x = sg.add_parser("table", help="avanzamento per la chat"); rep(x); x.set_defaults(fn=lambda a: print(report.table(report.load(a.data))))
+    x = sg.add_parser("build", help="cartella da pubblicare; dice quali file sono cambiati"); rep(x)
+    x.add_argument("--out", default="report/pagina"); x.set_defaults(fn=lambda a: out(_friendly(report.build, a.data, a.out)))
+    x = sg.add_parser("published", help="dopo la pubblicazione: da qui si contano i cambiamenti")
+    x.add_argument("--out", default="report/pagina"); x.set_defaults(fn=lambda a: out(report.published(a.out)))
+
     s = g.add_parser("ui", help="interfaccia del motore nello stile del gioco")
     sg = s.add_subparsers(dest="action", required=True)
     x = sg.add_parser("palette", help="ruoli di colore proposti da uno screenshot dell'interfaccia originale")
@@ -975,6 +998,36 @@ def cmd_qa_coverage(a):
         out(res)
     else:
         print(qa.coverage_markdown(res, versions))
+
+
+def cmd_report_set(a):
+    data = report.load(a.data)
+    try:
+        counts = {k: int(v) for k, v in (c.split("=") for c in a.count)} if a.count is not None else None
+    except ValueError:
+        sys.exit("--count: scrivere STATO=N, per esempio todo=12")
+    sec = _friendly(report.set_section, data, a.section, a.goal, a.note, counts, a.title)
+    report.save(data, a.data)
+    out({"section": sec["id"], "counts": report.totals(sec), "percent": report.percent(report.totals(sec))})
+
+
+def cmd_report_items(a):
+    data, items = report.load(a.data), _json(a.items)
+    root, here = os.path.dirname(os.path.abspath(a.data)), os.path.dirname(os.path.abspath(a.items))
+    for i in items:
+        for k in ("before", "after", "audio"):
+            if i.get(k):
+                i[k] = os.path.relpath(i[k] if os.path.isabs(i[k]) else os.path.join(here, i[k]), root)
+    changed = _friendly(report.merge, data, a.section, items, root)
+    report.save(data, a.data)
+    out({"changed": len(changed), "ids": changed[:20], "counts": report.totals(report.section(data, a.section))})
+
+
+def cmd_report_notes(a):
+    data = report.load(a.data)
+    r = _friendly(report.notes, data, _json(a.notes))
+    report.save(data, a.data)
+    out(r)
 
 
 def cmd_progress(a):

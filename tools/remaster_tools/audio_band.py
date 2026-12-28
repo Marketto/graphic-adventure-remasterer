@@ -65,6 +65,24 @@ def snap(x, slots, strength):
     return x + strength * (best - x)
 
 
+def place(notes, grid, slots, strength, grace=.07):
+    """[[beat, seconds, key]] in time order, moved towards the grid. A grace note (very short, a tone or less from the next
+    one, touching it) goes wherever its main note goes: moved apart it would be heard as a wrong note."""
+    out = [[to_beats(a, grid), b - a, k] for a, b, k in sorted(notes)]
+    gone = [snap(n[0], slots, strength) - n[0] if n[1] > grace else None for n in out]
+    for i in range(len(out) - 1, -1, -1):
+        if gone[i] is None:
+            near = i + 1 < len(out) and abs(out[i + 1][2] - out[i][2]) <= 2 and notes_gap(out[i], out[i + 1], grid) < .06
+            gone[i] = gone[i + 1] if near else 0.0
+    return [[n[0] + g, n[1], n[2]] for n, g in zip(out, gone)]
+
+
+def notes_gap(n, m, grid):
+    """seconds of silence between two placed notes (grid: beat times)"""
+    i = min(int(max(0, n[0])), len(grid) - 2)
+    return (m[0] - n[0]) * (grid[i + 1] - grid[i]) - n[1]
+
+
 def fit_range(notes, low, high, rest=.35, few=.15):
     """notes [[time, length, key]] in time order: a phrase that leaves the instrument moves by whole octaves,
     all of it, so that the tune keeps its shape. A sampler is silent outside its keys and says nothing."""
@@ -224,7 +242,7 @@ def _room(x, np, seconds=.9, seed=5):
 
 def render(mid, spec, out, program, only=None):
     """spec (path or dict): level ("active" = loudness of a part measured only where it plays), period (s per beat), slots, tighten 0-1, bpm, parts {name: {tracks, sfz, octave, range [low, high], velocity,
-    gain_db, pan -1..1, room, fx (ffmpeg filters), cc {n: v}, vibrato {cc, depth, from_s}, legato_s, mono, beats [[from, to]] (sections where it plays), delay_ms, strum_ms, roles}},
+    gain_db, pan -1..1, room, fx (ffmpeg filters), cc {n: v}, vibrato {cc, depth, from_s}, tighten and slots (its own), hold_beats (chords sustained to the bar line), legato_s, mono, beats [[from, to]] (sections where it plays), delay_ms, strum_ms, roles}},
     drums {sfz, gain_db, patterns, order, every}, master (ffmpeg filters). Paths are relative to the spec file."""
     import numpy as np
     here = "."
@@ -275,10 +293,11 @@ def render(mid, spec, out, program, only=None):
             if only and name not in only:
                 continue
             ns = []
-            for t, a, b, k in notes:
-                if t in p["tracks"] and any(u <= to_beats(a, grid) < v for u, v in p.get("beats", [[-9, 1e9]])):
-                    x = snap(to_beats(a, grid), spec["slots"], spec.get("tighten", .7)) if b - a > .07 else to_beats(a, grid)
-                    ns.append([x * sec, max(.05, (b - a) * p.get("length", 1)), k + 12 * p.get("octave", 0)])
+            for t in p["tracks"]:
+                mine = [(a, b, k) for u, a, b, k in notes if u == t]
+                for x, d, k in place(mine, grid, p.get("slots", spec["slots"]), p.get("tighten", spec.get("tighten", .7))):
+                    if any(u <= x < v for u, v in p.get("beats", [[-9, 1e9]])):
+                        ns.append([x * sec, max(.03 if d <= .07 else .05, d * (p.get("length", 1) if d > .07 else 1)), k + 12 * p.get("octave", 0), d <= .07])
             ns.sort()
             keys = playable(program, os.path.join(here, os.path.expandvars(p["sfz"])), np)
             before = [n[2] for n in ns]
@@ -288,13 +307,18 @@ def render(mid, spec, out, program, only=None):
             if mute:
                 raise ValueError(f"{name}: tasti senza suono in {p['sfz']}: {mute}")
             ev, groups = [], {}
-            for i, (a, d, k) in enumerate(ns):
-                if p.get("legato_s") and i + 1 < len(ns) and 0 < ns[i + 1][0] - (a + d) < p["legato_s"]:
+            for i, (a, d, k, grace) in enumerate(ns):
+                if p.get("hold_beats"):       # sustained chords: until the next one, never over the line where the bass moves
+                    line = (a / sec // p["hold_beats"] + 1) * p["hold_beats"] * sec
+                    after = next((n[0] for n in ns[i + 1:] if n[0] > a + .05), total)
+                    d = max(d, min(line, after) - a - .02)
+                if p.get("legato_s") and not grace and i + 1 < len(ns) and 0 < ns[i + 1][0] - (a + d) < p["legato_s"]:
                     d = ns[i + 1][0] - a
                 if p.get("mono") and i + 1 < len(ns):
                     d = max(.04, min(d, ns[i + 1][0] - a))    # one breath, one note: a wind part never overlaps
-                late = p.get("delay_ms", 0) / 1000 + rnd.gauss(0, p.get("loose_ms", 5) / 1000)
-                g = groups.setdefault(round(a, 1), [0, late])
+                if not (i and ns[i - 1][3]):    # a main note shares the hand of its grace note
+                    late = p.get("delay_ms", 0) / 1000 + rnd.gauss(0, p.get("loose_ms", 5) / 1000)
+                g = groups.setdefault(round(a, 1) if p.get("strum_ms") else i, [0, late])
                 at = max(0, a + g[1] + g[0] * p.get("strum_ms", 0) / 1000)
                 g[0] += 1
                 v = accent(a / sec, d, p.get("velocity", 84), rnd)
@@ -342,12 +366,12 @@ def pitch_offset(x, key, np):
     return move, float(1200 * np.log2((a + int(s[a:z].argmax())) * q / f))
 
 
-def sfz_from_recordings(folder, out, reach=3, release=.4, pattern=r"([A-Ga-g][#b]?)(-?\d)[_-](vl\d|[a-z]+)"):
+def sfz_from_recordings(folder, out, reach=3, release=.4, pattern=r"([A-Ga-g][#b]?)(-?\d)[_-](vl?\d|[a-z]+)"):
     """SFZ from raw recordings named by note and dynamics (C#3_mf_1.wav). Names can be an octave off and
     strings out of tune: both are measured and corrected. The common octave shift wins over single doubts."""
     import re
     import numpy as np
-    order = ["ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"] + [f"vl{i}" for i in range(1, 10)]
+    order = ["ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"] + [f"{v}{i}" for v in ("v", "vl") for i in range(1, 10)]
     found = []
     for n in sorted(os.listdir(folder)):
         m = re.search(pattern, n)
