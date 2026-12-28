@@ -95,7 +95,7 @@ def look(img, head, glance):
         eye = Image.new("RGB", size, tuple(e.get("white", (250, 250, 250))))
         d = ImageDraw.Draw(eye)
         cx, cy, r = e["pupil"]
-        cx += gaze * (e["travel"][1] if gaze > 0 else e["travel"][0])
+        cx += abs(gaze) * e["travel"][int(gaze > 0)]
         d.ellipse(px([(cx - r, cy - r), (cx + r, cy + r)])[0] + px([(cx + r, cy + r)])[0], fill=(8, 6, 6))
         d.ellipse(px([(cx - r * .45, cy - r * .7)])[0] + px([(cx + r * .1, cy - r * .3)])[0], fill=(235, 225, 220))
         top, low = q[:, 1].min(), q[:, 1].max()
