@@ -43,6 +43,7 @@ dice cosa si riusa.
   - ogni tasto dello strumento viene provato: le raccolte tacciono senza avvisi sui tasti mancanti; le frasi fuori estensione si spostano intere di ottava;
   - i campioni scaricati da git possono arrivare rovinati (attributi che trattano l'audio come testo): le note diventano fruscio. Il comando lo controlla e si ferma; rimedio in `audio_band.damaged`;
   - prima di consegnare, ogni strumento da solo (`--only`): energia sopra 5 kHz e fondo; un "suono sporco" si trova così, non nel missaggio;
+  - **prima di suonare il primo brano si scrive la tavolozza di tutti**: uno strumento protagonista diverso per personaggio o luogo. Scelti uno alla volta, finiscono per avere tutti lo stesso solista (bocciato all'ascolto);
   - la batteria aggiunta va dichiarata all'utente; ripassata del modello solo dopo, con la band come sorgente e riferimento (forza 0,9).
 - **Strumenti di stile solo come raddoppi**:
   - coro sulle note lunghe dei passaggi densi;

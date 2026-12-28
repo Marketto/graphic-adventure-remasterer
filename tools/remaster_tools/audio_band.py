@@ -176,7 +176,7 @@ def _room(x, np, seconds=.9, seed=5):
 
 def render(mid, spec, out, program, only=None):
     """spec (path or dict): period (s per beat), slots, tighten 0-1, bpm, parts {name: {tracks, sfz, octave, range [low, high], velocity,
-    gain_db, pan -1..1, room, fx (ffmpeg filters), cc {n: v}, vibrato {cc, depth, from_s}, legato_s, mono, delay_ms, strum_ms, roles}},
+    gain_db, pan -1..1, room, fx (ffmpeg filters), cc {n: v}, vibrato {cc, depth, from_s}, legato_s, mono, beats [[from, to]] (sections where it plays), delay_ms, strum_ms, roles}},
     drums {sfz, gain_db, patterns, order, every}, master (ffmpeg filters). Paths are relative to the spec file."""
     import numpy as np
     here = "."
@@ -223,7 +223,7 @@ def render(mid, spec, out, program, only=None):
                 continue
             ns = []
             for t, a, b, k in notes:
-                if t in p["tracks"]:
+                if t in p["tracks"] and any(u <= to_beats(a, grid) < v for u, v in p.get("beats", [[-9, 1e9]])):
                     x = snap(to_beats(a, grid), spec["slots"], spec.get("tighten", .7)) if b - a > .07 else to_beats(a, grid)
                     ns.append([x * sec, max(.05, (b - a) * p.get("length", 1)), k + 12 * p.get("octave", 0)])
             ns.sort()
