@@ -108,3 +108,34 @@ def regions(new, ref, colors, out, reach=60):
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     r.save(out)
     return {"out": out, "moved": moved}
+
+
+def faithful(new, ref, out, low=.09, high=.15, sigma=.0075, restore=()):
+    """A redraw that changes nothing: colours and content of the enlarged original, strokes and texture of the redraw only
+    where the shapes agree. Models repaint signs, faces on posters, small objects, and add people in dark doorways.
+    `restore`: boxes (x0, y0, x1, y1 as fractions) that go back to the original whatever they hold, for what the eye finds.
+    Lower limits keep almost only the original and leave the new strokes in patches."""
+    r = _rgb(ref) / 255
+    h, w = r.shape[:2]
+    n, s = _rgb(new, (w, h)) / 255, sigma * w
+    t = n + _blur(r, s) - _blur(n, s)                                   # slow tones of the original
+    luma = np.array([.3, .59, .11], np.float32)
+    ty, ry = t @ luma, r @ luma
+    chroma_t, chroma_r = t - ty[..., None], _blur(r - ry[..., None], w / 640)
+    t = ty[..., None] + .35 * chroma_t + .65 * chroma_r
+    # what changed: compared at the size of the shapes, not of the strokes
+    d = np.abs(_blur(t, w / 440) - _blur(r, w / 440))
+    e = _blur(d @ luma + .35 * d.max(2), w / 320)
+    k = max(3, round(w / 107) | 1)
+    m = ((_blur(ndi.maximum_filter(e, k), w / 240) - low) / (high - low)).clip(0, 1)
+    m = m * m * (3 - 2 * m)
+    if restore:
+        z = np.zeros((h, w), np.float32)
+        for x0, y0, x1, y1 in restore:
+            z[round(y0 * h):round(y1 * h), round(x0 * w):round(x1 * w)] = 1
+        m = np.maximum(m, _blur(z, w / 320))
+    m = m[..., None]
+    o = t * (1 - m) + r * m
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+    Image.fromarray((o.clip(0, 1) * 255 + .5).astype(np.uint8)).save(out)
+    return {"written": out, "from_original": round(float(m.mean()), 3)}
