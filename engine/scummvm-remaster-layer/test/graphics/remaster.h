@@ -151,6 +151,40 @@ public:
 		s.free();
 	}
 
+	void test_music_files_and_loops() {
+#if NULL_OSYSTEM_IS_AVAILABLE
+		Common::install_null_g_system();
+		Common::FSNode game(Common::Path("test/remaster.tmp"));
+		if (!game.exists())
+			game.createDirectory();
+		Common::FSNode dir = game.getChild("remaster");
+		if (!dir.exists())
+			dir.createDirectory();
+		dir = dir.getChild("music");
+		if (!dir.exists())
+			dir.createDirectory();
+		touch(dir, "theme.ogg");
+		touch(dir, "night.mp3");
+		Common::SeekableWriteStream *f = dir.getChild("loops.tsv").createWriteStream(false);
+		f->writeString("other\t1\t2\ntheme\t3000\t97118\n");
+		delete f;
+		ConfMan.setPath("path", game.getPath(), Common::ConfigManager::kTransientDomain);
+		{
+			Remaster::AssetPack pack;
+			TS_ASSERT(pack.open());
+			uint32 from = 1, to = 1;
+			TS_ASSERT_EQUALS(pack.musicPath("THEME", from, to), "music/theme");
+			TS_ASSERT_EQUALS(from, 3000u);
+			TS_ASSERT_EQUALS(to, 97118u);
+			TS_ASSERT_EQUALS(pack.musicPath("night", from, to), "music/night");	// no line: the whole piece
+			TS_ASSERT_EQUALS(from, 0u);
+			TS_ASSERT_EQUALS(to, 0u);
+			TS_ASSERT(pack.musicPath("silence", from, to).empty());
+		}
+		ConfMan.removeKey("path", Common::ConfigManager::kTransientDomain);
+#endif
+	}
+
 	void test_backgrounds_decoded_once() {
 #if NULL_OSYSTEM_IS_AVAILABLE && defined(USE_PNG)
 		Common::install_null_g_system();

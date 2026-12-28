@@ -2,7 +2,7 @@ From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Marketto <Marketto@users.noreply.github.com>
 Date: Wed, 21 Oct 2026 14:59:36 +0200
 Subject: [PATCH] ENGINES: Add Remaster Layer (HD, 16:9, smooth scrolling,
- texts, voices)
+ texts, voices, music)
 
 Engine independent helper for remastering 8-bit adventure engines:
 
@@ -28,23 +28,25 @@ Engine independent helper for remastering 8-bit adventure engines:
   below; game cursors enlarged like the screen; only the changed part of
   the frame is composed again
 - Keys (frameKey, textKey) compatible with the graphic-adventure-remasterer tools
+- Recorded music (music/<name>.ogg) with its own repeat points (loops.tsv);
+  the toggle key also goes back to the original music
 - Unit tests in test/graphics/remaster.h
 
 Assisted-by: Claude:claude-opus-5-5
 Assisted-by: Claude:claude-opus-5-6
 ---
  engines/module.mk               |   4 +
- engines/remaster/assetpack.cpp  | 297 ++++++++++
- engines/remaster/assetpack.h    | 122 ++++
+ engines/remaster/assetpack.cpp  | 317 +++++++++++
+ engines/remaster/assetpack.h    | 128 +++++
  engines/remaster/compositor.cpp | 978 ++++++++++++++++++++++++++++++++
  engines/remaster/compositor.h   | 234 ++++++++
  engines/remaster/keys.cpp       |  77 +++
  engines/remaster/keys.h         |  45 ++
- engines/remaster/layer.cpp      | 378 ++++++++++++
- engines/remaster/layer.h        | 173 ++++++
- test/graphics/remaster.h        | 539 ++++++++++++++++++
+ engines/remaster/layer.cpp      | 422 ++++++++++++++
+ engines/remaster/layer.h        | 188 ++++++
+ test/graphics/remaster.h        | 573 +++++++++++++++++++
  test/module.mk                  |   6 +-
- 11 files changed, 2851 insertions(+), 2 deletions(-)
+ 11 files changed, 2970 insertions(+), 2 deletions(-)
  create mode 100644 engines/remaster/assetpack.cpp
  create mode 100644 engines/remaster/assetpack.h
  create mode 100644 engines/remaster/compositor.cpp
@@ -68,10 +70,10 @@ index d79c5a7d..86ec4b4b 100644
  	savestate.o
 diff --git a/engines/remaster/assetpack.cpp b/engines/remaster/assetpack.cpp
 new file mode 100644
-index 00000000..0baca9b7
+index 00000000..c22c12e2
 --- /dev/null
 +++ b/engines/remaster/assetpack.cpp
-@@ -0,0 +1,297 @@
+@@ -0,0 +1,317 @@
 +/* ScummVM - Graphic Adventure Engine
 + *
 + * ScummVM is the legal property of its developers, whose names
@@ -99,6 +101,7 @@ index 00000000..0baca9b7
 +#include "common/endian.h"
 +#include "common/formats/json.h"
 +#include "common/textconsole.h"
++#include "common/tokenizer.h"
 +#include "image/jpeg.h"
 +#include "image/png.h"
 +
@@ -359,8 +362,11 @@ index 00000000..0baca9b7
 +}
 +
 +Common::String AssetPack::voicePath(uint32 key, const Common::String &lang) const {
++	return audioPath(Common::String::format("voice/%s/%08x", lang.c_str(), key));
++}
++
++Common::String AssetPack::audioPath(const Common::String &base) const {
 +	static const char *const exts[] = { ".ogg", ".flac", ".mp3", ".wav" };
-+	Common::String base = Common::String::format("voice/%s/%08x", lang.c_str(), key);
 +	for (uint i = 0; i < ARRAYSIZE(exts); i++) {
 +		if (exists(base + exts[i]))
 +			return base;
@@ -368,13 +374,29 @@ index 00000000..0baca9b7
 +	return Common::String();
 +}
 +
++Common::String AssetPack::musicPath(const Common::String &name, uint32 &loopStart, uint32 &loopEnd) const {
++	loopStart = loopEnd = 0;
++	Common::String piece = name;
++	piece.toLowercase();
++	Common::String base = audioPath("music/" + piece);
++	Common::ScopedPtr<Common::SeekableReadStream> s(base.empty() ? nullptr : openFile("music/loops.tsv"));
++	while (s && !s->eos()) {
++		Common::StringTokenizer t(s->readLine(), "\t");
++		if (!t.nextToken().equalsIgnoreCase(piece))
++			continue;
++		loopStart = strtoul(t.nextToken().c_str(), nullptr, 10);
++		loopEnd = strtoul(t.nextToken().c_str(), nullptr, 10);
++	}
++	return base;
++}
++
 +} // End of namespace Remaster
 diff --git a/engines/remaster/assetpack.h b/engines/remaster/assetpack.h
 new file mode 100644
-index 00000000..3b0517b1
+index 00000000..b2cd1911
 --- /dev/null
 +++ b/engines/remaster/assetpack.h
-@@ -0,0 +1,122 @@
+@@ -0,0 +1,128 @@
 +/* ScummVM - Graphic Adventure Engine
 + *
 + * ScummVM is the legal property of its developers, whose names
@@ -475,6 +497,11 @@ index 00000000..3b0517b1
 +
 +	/** Recorded voice for a text key: path relative to the pack, empty if none */
 +	Common::String voicePath(uint32 key, const Common::String &lang) const;
++	/**
++	 * Recorded piece of music (music/<name>.ogg, name in lower case), empty if none. The part to repeat
++	 * comes from music/loops.tsv (name, first and last millisecond); 0, 0: the whole piece
++	 */
++	Common::String musicPath(const Common::String &name, uint32 &loopStart, uint32 &loopEnd) const;
 +
 +private:
 +	bool _open;
@@ -489,6 +516,7 @@ index 00000000..3b0517b1
 +
 +	Common::FSNode node(const Common::String &relPath) const;
 +	bool hasImage(const Common::String &relPathNoExt) const;
++	Common::String audioPath(const Common::String &base) const;
 +	void loadManifest();
 +	void loadSpriteIndex();
 +	void loadSpriteFlags(const Common::String &file, bool SpriteEntry::*flag);
@@ -1857,10 +1885,10 @@ index 00000000..abc295b3
 +#endif
 diff --git a/engines/remaster/layer.cpp b/engines/remaster/layer.cpp
 new file mode 100644
-index 00000000..6955f748
+index 00000000..5577ee19
 --- /dev/null
 +++ b/engines/remaster/layer.cpp
-@@ -0,0 +1,378 @@
+@@ -0,0 +1,422 @@
 +/* ScummVM - Graphic Adventure Engine
 + *
 + * ScummVM is the legal property of its developers, whose names
@@ -1952,6 +1980,7 @@ index 00000000..6955f748
 +	_widescreen = confBool("remaster_widescreen", true);
 +	_smooth = confBool("remaster_smooth", true);
 +	_voices = confBool("remaster_voices", true);
++	_musicOn = confBool("remaster_music", true);
 +	_toggleKey = ConfMan.hasKey("remaster_toggle_key") ? CLIP(ConfMan.getInt("remaster_toggle_key"), 1, 12) : 8;
 +	memset(_pal, 0, sizeof(_pal));
 +
@@ -1984,6 +2013,7 @@ index 00000000..6955f748
 +
 +Layer::~Layer() {
 +	stopVoice();
++	stopMusic();
 +	if (_textDump) {
 +		_textDump->finalize();
 +		delete _textDump;
@@ -1999,6 +2029,7 @@ index 00000000..6955f748
 +		show(_scrollTo << 8);
 +	if (c)
 +		stopVoice();
++	updateMusic();
 +}
 +
 +void Layer::toggle() {
@@ -2177,6 +2208,47 @@ index 00000000..6955f748
 +	return u.encode(_desc.codePage);
 +}
 +
++bool Layer::playMusic(const Common::String &name) {
++	stopMusic();
++	uint32 from, to;
++	Common::String base = _musicOn ? _pack->musicPath(name, from, to) : Common::String();
++	if (base.empty())
++		return false;
++	Audio::SeekableAudioStream *stream = Audio::SeekableAudioStream::openStreamFile(Common::Path(base, '/'));
++	if (!stream) {
++		warning("Remaster: cannot decode %s", base.c_str());
++		return false;
++	}
++	// the opening is heard once, then only from..to repeats
++	const Audio::Timestamp start(from, stream->getRate()), end(to, stream->getRate());
++	Audio::AudioStream *loop;
++	if (start < end && end <= stream->getLength())
++		loop = new Audio::SubLoopingAudioStream(stream, 0, start, end);
++	else
++		loop = Audio::makeLoopingAudioStream(stream, 0);
++	g_system->getMixer()->playStream(Audio::Mixer::kMusicSoundType, &_music, loop);
++	debug(1, "Remaster: music %s, repeats %u-%u ms", name.c_str(), from, to);
++	updateMusic();
++	return true;
++}
++
++void Layer::stopMusic() {
++	g_system->getMixer()->stopHandle(_music);
++}
++
++void Layer::pauseMusic(bool pause) {
++	_musicPaused = pause;
++	updateMusic();
++}
++
++void Layer::updateMusic() {
++	g_system->getMixer()->pauseHandle(_music, _musicPaused || classic());
++}
++
++bool Layer::musicReplaced() const {
++	return !classic() && g_system->getMixer()->isSoundHandleActive(_music);
++}
++
 +bool Layer::playVoice(const Common::String &original) {
 +	if (!_voices || classic() || _lang.empty() || original.empty())
 +		return false;
@@ -2241,10 +2313,10 @@ index 00000000..6955f748
 +} // End of namespace Remaster
 diff --git a/engines/remaster/layer.h b/engines/remaster/layer.h
 new file mode 100644
-index 00000000..ed68c7ea
+index 00000000..6ff88dfa
 --- /dev/null
 +++ b/engines/remaster/layer.h
-@@ -0,0 +1,173 @@
+@@ -0,0 +1,188 @@
 +/* ScummVM - Graphic Adventure Engine
 + *
 + * ScummVM is the legal property of its developers, whose names
@@ -2371,6 +2443,17 @@ index 00000000..ed68c7ea
 +	void setCursor(const byte *pixels, int w, int h, int hotX, int hotY, byte keyColor);
 +	bool aspectCorrected() const { return _aspect; }
 +
++	// --- music ------------------------------------------------------------
++	/**
++	 * Recorded version of a piece, repeated for ever. The engine keeps playing its own music too and
++	 * silences it while musicReplaced(): so the toggle key changes the music at once, both ways.
++	 */
++	bool playMusic(const Common::String &name);
++	void stopMusic();
++	void pauseMusic(bool pause);
++	/** the recorded piece is the one to hear now (false in classic mode or without a recording) */
++	bool musicReplaced() const;
++
 +	// --- texts and voices -------------------------------------------------
 +	/** corrected or translated string in the game code page (original in classic mode) */
 +	Common::String text(const Common::String &original, const char *kind = "", const char *location = "", const char *speaker = "", int boxW = 0);
@@ -2405,6 +2488,10 @@ index 00000000..ed68c7ea
 +	void show(int scrollX256);
 +
 +	Audio::SoundHandle _voice;
++	Audio::SoundHandle _music;
++	bool _musicOn;
++	bool _musicPaused = false;
++	void updateMusic();
 +
 +	// developer dump (remaster_dump=<folder>)
 +	Common::String _dumpDir;
@@ -2420,10 +2507,10 @@ index 00000000..ed68c7ea
 +#endif
 diff --git a/test/graphics/remaster.h b/test/graphics/remaster.h
 new file mode 100644
-index 00000000..496fb0b6
+index 00000000..53e018e7
 --- /dev/null
 +++ b/test/graphics/remaster.h
-@@ -0,0 +1,539 @@
+@@ -0,0 +1,573 @@
 +#include <cxxtest/TestSuite.h>
 +
 +#include "common/config-manager.h"
@@ -2575,6 +2662,40 @@ index 00000000..496fb0b6
 +		f->finalize();
 +		delete f;
 +		s.free();
++	}
++
++	void test_music_files_and_loops() {
++#if NULL_OSYSTEM_IS_AVAILABLE
++		Common::install_null_g_system();
++		Common::FSNode game(Common::Path("test/remaster.tmp"));
++		if (!game.exists())
++			game.createDirectory();
++		Common::FSNode dir = game.getChild("remaster");
++		if (!dir.exists())
++			dir.createDirectory();
++		dir = dir.getChild("music");
++		if (!dir.exists())
++			dir.createDirectory();
++		touch(dir, "theme.ogg");
++		touch(dir, "night.mp3");
++		Common::SeekableWriteStream *f = dir.getChild("loops.tsv").createWriteStream(false);
++		f->writeString("other\t1\t2\ntheme\t3000\t97118\n");
++		delete f;
++		ConfMan.setPath("path", game.getPath(), Common::ConfigManager::kTransientDomain);
++		{
++			Remaster::AssetPack pack;
++			TS_ASSERT(pack.open());
++			uint32 from = 1, to = 1;
++			TS_ASSERT_EQUALS(pack.musicPath("THEME", from, to), "music/theme");
++			TS_ASSERT_EQUALS(from, 3000u);
++			TS_ASSERT_EQUALS(to, 97118u);
++			TS_ASSERT_EQUALS(pack.musicPath("night", from, to), "music/night");	// no line: the whole piece
++			TS_ASSERT_EQUALS(from, 0u);
++			TS_ASSERT_EQUALS(to, 0u);
++			TS_ASSERT(pack.musicPath("silence", from, to).empty());
++		}
++		ConfMan.removeKey("path", Common::ConfigManager::kTransientDomain);
++#endif
 +	}
 +
 +	void test_backgrounds_decoded_once() {

@@ -610,6 +610,10 @@ def main(argv=None):
     x.add_argument("mid"); x.add_argument("spec", help="JSON: strumenti per traccia, tempo, batteria (vedi audio_band.render)"); x.add_argument("--out", required=True)
     x.add_argument("--sampler", required=True, help="programma sfizz_render"); x.add_argument("--only", nargs="*", help="solo queste parti, per controllarle")
     x.set_defaults(fn=lambda a: out(_friendly(audio_band.render, a.mid, a.spec, a.out, a.sampler, a.only)))
+    x = sg.add_parser("loop-file", help="brano per il gioco (OGG) che ricomincia senza stacco, con la riga in music/loops.tsv")
+    x.add_argument("src"); x.add_argument("--out", required=True); x.add_argument("--period", type=float, required=True, help="secondi da un inizio al successivo")
+    x.add_argument("--lead", type=float, default=3.0); x.add_argument("--loops", help="loops.tsv del pacchetto"); x.add_argument("--name")
+    x.set_defaults(fn=lambda a: out(_friendly(audio_band.loop_file, a.src, a.out, a.period, a.lead, a.loops, a.name)))
     x = sg.add_parser("midi-diagnose", help="musica MIDI dinamica: note e programmi per canale, confronto tra "
                                             "versioni, distribuzione dell'energia per bande")
     x.add_argument("midi", nargs="*", help="uno o più .mid (versioni dello stesso brano per --compare)")

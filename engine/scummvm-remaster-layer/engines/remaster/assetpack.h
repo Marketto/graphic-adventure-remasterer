@@ -98,6 +98,11 @@ public:
 
 	/** Recorded voice for a text key: path relative to the pack, empty if none */
 	Common::String voicePath(uint32 key, const Common::String &lang) const;
+	/**
+	 * Recorded piece of music (music/<name>.ogg, name in lower case), empty if none. The part to repeat
+	 * comes from music/loops.tsv (name, first and last millisecond); 0, 0: the whole piece
+	 */
+	Common::String musicPath(const Common::String &name, uint32 &loopStart, uint32 &loopEnd) const;
 
 private:
 	bool _open;
@@ -112,6 +117,7 @@ private:
 
 	Common::FSNode node(const Common::String &relPath) const;
 	bool hasImage(const Common::String &relPathNoExt) const;
+	Common::String audioPath(const Common::String &base) const;
 	void loadManifest();
 	void loadSpriteIndex();
 	void loadSpriteFlags(const Common::String &file, bool SpriteEntry::*flag);

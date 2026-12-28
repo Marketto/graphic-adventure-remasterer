@@ -2,7 +2,7 @@
 
 `0001-ENGINES-Add-remaster-layer.patch` aggiunge `engines/remaster/` (codice comune, namespace
 `Remaster`) e i test `test/graphics/remaster.h`. Verificata su ScummVM `5d13ee16` (14 ottobre 2026):
-si applica pulita, compila, i 418 test di `make test` passano e l'eseguibile si collega.
+si applica pulita, compila, i 419 test di `make test` passano e l'eseguibile si collega.
 
 ```
 git clone https://github.com/scummvm/scummvm && cd scummvm
@@ -89,6 +89,18 @@ if (_remaster) _remaster->setCursor(buf, w, h, hotX, hotY, key); else CursorMan.
 if (!_remaster || !_remaster->playVoice(original)) showSubtitle(...);
 ```
 
+## Musica
+`music/<nome>.ogg` nel pacchetto sostituisce il brano; `music/loops.tsv` (nome, primo e ultimo ms) dice che cosa si ripete.
+```cpp
+// dove il motore avvia, ferma, mette in pausa la sua musica (che continua a suonare, muta)
+_remaster->playMusic(name); _remaster->stopMusic(); _remaster->pauseMusic(p);
+// a ogni tick: così F8 cambia subito la musica nei due sensi
+setOriginalVolume(_remaster->musicReplaced() ? 0 : 255);
+```
+Il file si prepara con `rstool.py audio loop-file`. Prima si guarda quanto dura la traccia originale, non solo le sue note:
+alcuni giochi tacciono per minuti tra una ripetizione e l'altra, ed è una scelta da mostrare all'utente.
+Verifica senza ascoltare: `SDL_AUDIODRIVER=disk SDL_DISKAUDIOFILE=<file>` registra ciò che esce davvero dal motore.
+
 ## Motori senza back buffer
 Alcuni motori disegnano direttamente sullo schermo (`lockScreen`, `copyRectToScreen`). Il Layer compone
 da un back buffer: con `_remaster` attivo se ne crea uno 8 bit grande quanto lo schermo, tutto il disegno
@@ -145,6 +157,7 @@ riga deve comportarsi come senza remaster (clip originale o sottotitolo, nessun 
 | `remaster_aspect` | true se `pixelAspect` != 1 | allungamento verticale per i giochi pensati per pixel non quadrati; false: pixel quadrati (anche la geometria 16:9 si calcola a 1,0) |
 | `remaster_smooth` | true | scorrimento interpolato tra i tick |
 | `remaster_voices` | true | voci registrate |
+| `remaster_music` | true | musica registrata |
 | `remaster_language` | lingua ScummVM | testi/voci da `text/<lang>.tsv`, `voice/<lang>/`; fondali localizzati `gfx/bg/<scena>.<lang>[.wide].png` se presenti |
 | `remaster_dump` | — | cartella dove scrivere `bg/` (chiave scena con `_`), `spr/`, `text.jsonl` per la pipeline |
 

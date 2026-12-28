@@ -25,6 +25,7 @@
 #include "common/endian.h"
 #include "common/formats/json.h"
 #include "common/textconsole.h"
+#include "common/tokenizer.h"
 #include "image/jpeg.h"
 #include "image/png.h"
 
@@ -285,13 +286,32 @@ bool AssetPack::text(uint32 key, Common::String &utf8) const {
 }
 
 Common::String AssetPack::voicePath(uint32 key, const Common::String &lang) const {
+	return audioPath(Common::String::format("voice/%s/%08x", lang.c_str(), key));
+}
+
+Common::String AssetPack::audioPath(const Common::String &base) const {
 	static const char *const exts[] = { ".ogg", ".flac", ".mp3", ".wav" };
-	Common::String base = Common::String::format("voice/%s/%08x", lang.c_str(), key);
 	for (uint i = 0; i < ARRAYSIZE(exts); i++) {
 		if (exists(base + exts[i]))
 			return base;
 	}
 	return Common::String();
+}
+
+Common::String AssetPack::musicPath(const Common::String &name, uint32 &loopStart, uint32 &loopEnd) const {
+	loopStart = loopEnd = 0;
+	Common::String piece = name;
+	piece.toLowercase();
+	Common::String base = audioPath("music/" + piece);
+	Common::ScopedPtr<Common::SeekableReadStream> s(base.empty() ? nullptr : openFile("music/loops.tsv"));
+	while (s && !s->eos()) {
+		Common::StringTokenizer t(s->readLine(), "\t");
+		if (!t.nextToken().equalsIgnoreCase(piece))
+			continue;
+		loopStart = strtoul(t.nextToken().c_str(), nullptr, 10);
+		loopEnd = strtoul(t.nextToken().c_str(), nullptr, 10);
+	}
+	return base;
 }
 
 } // End of namespace Remaster

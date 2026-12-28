@@ -375,3 +375,45 @@ def sfz_from_recordings(folder, out, reach=3, release=.4, pattern=r"([A-Ga-g][#b
     with open(out, "w", encoding="utf-8") as f:
         f.write(f"<global> ampeg_release={release} amp_veltrack=70\n" + "\n".join(rows) + "\n")
     return {"written": out, "octave_shift": shift, "used": len(good), "left_out": [f[0] for f in found if f not in good], "keys": [keys[0], keys[-1]]}
+
+
+def loop_file(src, out, period, lead=3.0, loops=None, name=None, quality=6):
+    """Game music that repeats without a seam. period: seconds from one start to the next (whole bars, or the length of
+    the original track, silence included). Written: the piece up to `period`, then its first `lead` seconds again with the
+    ring of the ending under them; the repeat goes from `lead` to `period + lead`, two identical moments.
+    loops: loops.tsv of the pack, where the line of this piece is written or replaced (name, first ms, last ms)."""
+    import numpy as np
+    x = _read(src, np)
+    a, b = round(period * 1000), round(lead * 1000)
+    n, m = a * RATE // 1000, b * RATE // 1000
+    k = min(len(x), int(.8 * RATE))      # the recording may stop on a sounding note
+    x[-k:] *= np.linspace(1, 0, k)[:, None] ** 2
+    sound = len(_trim(x, np)) / RATE
+    if len(x) < n:
+        x = np.pad(x, ((0, n - len(x)), (0, 0)))
+    tail = x[n:n + m].copy()
+    fade = np.clip((len(tail) - np.arange(len(tail))) / (.3 * RATE), 0, 1)[:, None]     # gone before the seam
+    again = x[:m].copy()
+    again[:len(tail)] += tail * fade
+    y = np.concatenate([x[:n], again, np.zeros((RATE // 10, 2), np.float32)])
+    peak = float(np.abs(y).max())
+    if peak > .98:
+        y *= .98 / peak
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(RATE), "-ac", "2", "-i", "-",
+                    "-c:a", "libvorbis", "-q:a", str(quality), out], input=y.astype("<f4").tobytes(), check=True)
+    if loops:
+        name = (name or os.path.splitext(os.path.basename(out))[0]).lower()
+        rows = {}
+        if os.path.exists(loops):
+            with open(loops, encoding="utf-8") as f:
+                rows = {r.split("\t")[0]: r.rstrip("\n") for r in f if r.strip()}
+        rows[name] = f"{name}\t{b}\t{a + b}"
+        with open(loops, "w", encoding="utf-8") as f:
+            f.write("\n".join(rows[k] for k in sorted(rows)) + "\n")
+    return {"written": out, "loop_ms": [b, a + b], "ring_s": round(len(tail) / RATE, 2), "silence_s": round(max(0, period - sound), 1)}
+
+
+def _trim(x, np):
+    loud = np.nonzero(np.abs(x).max(1) > 1e-3)[0]
+    return x[:loud[-1] + 1] if len(loud) else x[:0]

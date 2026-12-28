@@ -124,6 +124,17 @@ public:
 	void setCursor(const byte *pixels, int w, int h, int hotX, int hotY, byte keyColor);
 	bool aspectCorrected() const { return _aspect; }
 
+	// --- music ------------------------------------------------------------
+	/**
+	 * Recorded version of a piece, repeated for ever. The engine keeps playing its own music too and
+	 * silences it while musicReplaced(): so the toggle key changes the music at once, both ways.
+	 */
+	bool playMusic(const Common::String &name);
+	void stopMusic();
+	void pauseMusic(bool pause);
+	/** the recorded piece is the one to hear now (false in classic mode or without a recording) */
+	bool musicReplaced() const;
+
 	// --- texts and voices -------------------------------------------------
 	/** corrected or translated string in the game code page (original in classic mode) */
 	Common::String text(const Common::String &original, const char *kind = "", const char *location = "", const char *speaker = "", int boxW = 0);
@@ -158,6 +169,10 @@ private:
 	void show(int scrollX256);
 
 	Audio::SoundHandle _voice;
+	Audio::SoundHandle _music;
+	bool _musicOn;
+	bool _musicPaused = false;
+	void updateMusic();
 
 	// developer dump (remaster_dump=<folder>)
 	Common::String _dumpDir;

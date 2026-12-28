@@ -88,3 +88,21 @@ def test_sfz_from_recordings_fixes_octave_and_tuning(tmp_path):
     assert r["octave_shift"] == 12 and r["keys"] == [57, 64] 
     cents = int((tmp_path / "o.sfz").read_text().split("tune=")[1].split()[0])
     assert abs(cents + 10) <= 2       # the spectrum bins are 1-2 cents wide
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg assente")
+@pytest.mark.parametrize("period, silence", [(4.0, 0), (9.0, 4.0)])
+def test_loop_file_has_two_identical_moments(tmp_path, period, silence):
+    np = pytest.importorskip("numpy")
+    t = np.arange(int(5 * b.RATE)) / b.RATE
+    x = (np.sin(2 * np.pi * (200 + 40 * t) * t) * .4 * 32767).astype("<i2")
+    src = str(tmp_path / "a.wav")
+    with wave.open(src, "wb") as w:
+        w.setnchannels(1), w.setsampwidth(2), w.setframerate(b.RATE), w.writeframes(x.tobytes())
+    r = b.loop_file(src, str(tmp_path / "Theme.ogg"), period, 2.0, str(tmp_path / "loops.tsv"))
+    first, last = r["loop_ms"]
+    assert (last - first) / 1000 == period and abs(r["silence_s"] - silence) < .1
+    assert (tmp_path / "loops.tsv").read_text() == f"theme\t{first}\t{last}\n"
+    y = b._read(r["written"], np)[:, 0]
+    i, j = first * b.RATE // 1000, last * b.RATE // 1000
+    assert len(y) >= j and np.corrcoef(y[i - 4800:i], y[j - 4800:j])[0, 1] > .98
