@@ -43,6 +43,7 @@ class Motion:
         self.arm = {"upper": [-5, 30], "fore": [27, 27], "delay": .08, "hand_drag": 15, **spec.get("arms", {})}
         self.turn = {"shoulders": 16, "pelvis": 9, "delay": .04, **spec.get("turn", {})}
         self.tilt = {"shoulders": 2.4, "pelvis": 2.6, "sway": 7.5, **spec.get("weight", {})}
+        self.look = {"phase": .667, "head": 11, "gaze": 1, "hold": 3, "delay": .07, "lid": .25, "blink": .5, **spec.get("look", {})}
         self.lean = {"pelvis": 3., "chest": 4.2, "head": -.5, "bounce": 2.4, **spec.get("spine", {})}
 
     def leg(self, t):
@@ -69,6 +70,65 @@ class Motion:
     def tilts(self, t):
         """shoulders and pelvis lean opposite ways, towards and away from the leg that carries the weight"""
         return -self.tilt["shoulders"] * np.cos(TAU * (t - .4)), self.tilt["pelvis"] * np.cos(TAU * (t - .333))
+
+    def glance(self, t):
+        """eyes (-1..1, right of the picture positive), head (degrees), lids (0 open, 1 closed). The eyes jump and stay, the
+        head follows late, the lids drop while the eyes cross"""
+        k = self.look
+        side = lambda v: np.tanh(k["hold"] * np.cos(TAU * (v - k["phase"]))) / np.tanh(k["hold"])  # noqa: E731
+        cross = min(abs((t - k["phase"] - q + .5) % 1 - .5) for q in (.25, .75))
+        return k["gaze"] * side(t), k["head"] * side(t - k["delay"]), k["lid"] + k["blink"] * np.exp(-(cross / .045) ** 2)
+
+
+def look(img, head, glance):
+    """draw the eyes and turn the head of a drawing. The outline of the head stays, what is inside slides on a rounded solid"""
+    gaze, yaw, lid = glance
+    h, w = img.shape[:2]
+    for e in head.get("eyes", []):
+        q = np.asarray(e["shape"], float)
+        x0, y0 = np.maximum(np.floor(q.min(0)) - 6, 0).astype(int)
+        x1, y1 = np.minimum(np.ceil(q.max(0)) + 7, [w, h]).astype(int)
+        k, size = 4, ((x1 - x0) * 4, (y1 - y0) * 4)
+        px = lambda p: [((x - x0) * k, (y - y0) * k) for x, y in p]  # noqa: E731
+        hole = Image.new("L", size)
+        ImageDraw.Draw(hole).polygon(px(q), fill=255)
+        eye = Image.new("RGB", size, tuple(e.get("white", (250, 250, 250))))
+        d = ImageDraw.Draw(eye)
+        cx, cy, r = e["pupil"]
+        cx += gaze * (e["travel"][1] if gaze > 0 else e["travel"][0])
+        d.ellipse(px([(cx - r, cy - r), (cx + r, cy + r)])[0] + px([(cx + r, cy + r)])[0], fill=(8, 6, 6))
+        d.ellipse(px([(cx - r * .45, cy - r * .7)])[0] + px([(cx + r * .1, cy - r * .3)])[0], fill=(235, 225, 220))
+        top, low = q[:, 1].min(), q[:, 1].max()
+        y, tilt = top + lid * (low - top), e.get("lid_tilt", 0)
+        line = [(x0 - 9, y - tilt * (x1 - x0) / 2), (x1 + 9, y + tilt * (x1 - x0) / 2)]
+        d.polygon(px([(x0 - 9, y0 - 30), (x1 + 9, y0 - 30), line[1], line[0]]), fill=tuple(head["skin"]))
+        d.line(px(line), fill=(12, 8, 8), width=int(k * e.get("ink", 3)))
+        s = ((x1 - x0), (y1 - y0))
+        a = np.asarray(hole.resize(s, Image.BOX)).astype(np.float32)[..., None] / 255
+        img = img.copy()
+        box = img[y0:y1, x0:x1]
+        box[..., :3] = box[..., :3] * (1 - a) + np.asarray(eye.resize(s, Image.BOX)) * a
+    if not head.get("shape") or not yaw:
+        return img
+    sh = np.asarray(head["shape"], float)                                     # (height, half width) of the head
+    top, low = int(sh[0, 0]), min(h, int(sh[-1, 0]))
+    y, x = np.mgrid[top:low, 0:w].astype(float)
+    a = np.interp(y[:, 0], sh[:, 0], sh[:, 1])[:, None]
+    u, turn = x - head["axis"], np.sin(np.radians(yaw))
+    move = head["half_depth"] * turn * np.clip(1 - (u / a) ** 2, 0, 1) ** 1.2     # flat at the edge: the ink there keeps its thickness
+    if head.get("nose"):                                                       # it sticks out: it slides more than the cheeks
+        nx, ny, nr = head["nose"]
+        move += .32 * head["half_depth"] * turn * np.exp(-((u - move + head["axis"] - nx) ** 2 + (y - ny) ** 2) / (2 * nr ** 2)) * (np.abs(u) < a)
+    if head.get("ears"):                                                       # the ear on the side we turn to hides, the other comes round
+        e0, e1 = head["ears"]
+        band = _smooth((y - e0 + 6) / 12) * _smooth((e1 + 6 - y) / 12)
+        k = 1 - np.sign(u) * turn * head.get("ear_turn", 1.6) * band
+        out = np.abs(u) >= a
+        move = np.where(out, (np.abs(u) - a) * (1 - 1 / k) * np.sign(u), move)
+    fade = np.minimum(1, (low - y) / max(1, .12 * (low - top)))
+    img = img.copy()
+    img[top:low] = _sample(img, x - move * fade, y)
+    return img
 
 
 def axis(start, lengths, angles, before, after, soft, step=1.):
@@ -203,6 +263,8 @@ class Profile:
         body = self.body
         if s.get("mark"):
             body = self._marked(80 - m.shoulders(t), mirror)
+        if s.get("head"):
+            body = look(body, s["head"], m.glance(t))
         out = _over(_over(out, self._bent(body, field)), lim[0])
         out = ndi.shift(out, (s["ground"] - float(self.low(t % 1)), 0, 0), order=1)
         return out[:, ::-1] if mirror else out
@@ -300,14 +362,20 @@ class Facing:
             out = _over(out, np.dstack([m * np.array(c, np.float32), m]).astype(np.float32))
         return out
 
-    def _torso(self, shoulders, pelvis):
+    def _head(self, t):
+        if not self.s.get("head"):
+            return self.body
+        gaze, yaw, lid = self.m.glance(t)
+        return look(self.body, self.s["head"], (gaze, yaw * self.d, lid))     # from behind, what we see slides the other way
+
+    def _torso(self, body, shoulders, pelvis):
         s, u = self.s, self.u
         n, c, w, r = s["neck"], s["chest"], s["waist"], s["crotch"]
         y = self.y[:, 0]
         phi = np.radians(np.interp(y, [n, .75 * n + .25 * c, c, w, w + (r - w) * .5, r], [.15 * shoulders, shoulders, shoulders, -pelvis, -pelvis, 0]))
         a = np.interp(y, [n, .75 * n + .25 * c, r], [34 * u, s["half_width"], s["half_width"] * 1.05])[:, None]
         q = np.clip(1 - np.abs((self.x - s["axis"]) / a) ** 2.3, 0, 1) ** .5
-        return _sample(self.body, self.x - s.get("half_depth", 46 * u) * np.sin(phi)[:, None] * q, self.y)
+        return _sample(body, self.x - s.get("half_depth", 46 * u) * np.sin(phi)[:, None] * q, self.y)
 
     def frame(self, t):
         m, s, u, cx = self.m, self.s, self.u, self.s["axis"]
@@ -328,7 +396,7 @@ class Facing:
         out = np.zeros(self.shape, np.float32)
         for z, o in [q for q in arms if q[0] < 0] + sorted(legs, key=lambda q: q[0]):
             out = _over(out, o)
-        out = _over(_over(out, self.under), self._torso(-m.shoulders(t) * self.d, -m.pelvis(t) * self.d))
+        out = _over(_over(out, self.under), self._torso(self._head(t), -m.shoulders(t) * self.d, -m.pelvis(t) * self.d))
         for z, o in [q for q in arms if q[0] >= 0]:
             out = _over(out, o)
         return self._weight(out, t)

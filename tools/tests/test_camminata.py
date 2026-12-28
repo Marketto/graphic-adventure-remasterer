@@ -113,6 +113,33 @@ def test_a_limb_can_be_its_own_picture_and_long_shoes_are_not_cut(puppet, tmp_pa
     assert x.max() - x.min() >= 45
 
 
+def test_the_face_looks_around(puppet):
+    s = json.loads(puppet.read_text())
+    s["motion"] = {**STEP, "look": {"phase": 0, "head": 20, "lid": 0, "blink": 1}, "weight": {"shoulders": 0, "pelvis": 0, "sway": 0}, "spine": {"bounce": 0}}
+    s["views"]["front"]["head"] = {"axis": 60, "half_depth": 10, "skin": SKIN[:3], "shape": [[5, 3], [12, 10], [28, 10], [33, 3]],
+                                   "eyes": [{"shape": [[52, 14], [68, 14], [68, 22], [52, 22]], "pupil": [60, 18, 3], "travel": [-5, 5], "ink": .3}]}
+    p = puppet.parent / "w3.json"
+    p.write_text(json.dumps(s))
+    f, seen = walk.load(str(p))[0]["front"], {}
+    for t in (0, .25, .5):
+        o = f(t)[4:34, 48:73]
+        d = (o[..., 3] > .9) & (o[..., :3].max(2) < 150)
+        seen[t] = np.where(d)[1].mean() if d.any() else None
+        w = (o[..., :3].min(2) > 200).sum()
+        assert (w == 0) if t == .25 else w > 20                                 # eyes shut while they cross
+    assert seen[0] - seen[.5] > 8
+
+
+def test_from_behind_the_head_slides_the_other_way():
+    img = np.zeros((40, 40, 4), np.float32)
+    img[5:35, 8:32] = (200, 200, 200, 1)
+    img[18:22, 19:21, :3] = 0
+    h = {"axis": 20, "half_depth": 12, "skin": [0, 0, 0], "shape": [[4, 12], [36, 12]]}
+    x = [np.where((walk.look(img, h, (0, y, 0))[20, 10:30, 0] < 100))[0].mean() for y in (15, -15)]
+    assert x[0] - x[1] > 3
+    assert np.allclose(walk.look(img, h, (0, 15, 0))[..., 3], img[..., 3], atol=.02)   # the outline does not move
+
+
 def test_a_profile_is_needed(tmp_path):
     (tmp_path / "x.json").write_text(json.dumps({"motion": STEP, "views": {}}))
     with pytest.raises(ValueError, match="profilo"):

@@ -23,3 +23,4 @@
 - **Non accorciare gli arti in verticale per fingere la camminata di fronte:** sembra che le gambe si ritirino. Servono gli stessi angoli del profilo, proiettati in profondità.
 - **Non muovere tutto nello stesso istante e non lasciare il busto rigido:** la camminata sembra di legno, anche con molti fotogrammi.
 - **Non specchiare un personaggio con una scritta addosso:** la vista opposta va proiettata di nuovo dal disegno di fronte.
+- **Non animare solo il corpo:** se nell'originale il personaggio si guarda intorno, sbatte le palpebre o muove la bocca, un volto fermo gli toglie il carattere.
