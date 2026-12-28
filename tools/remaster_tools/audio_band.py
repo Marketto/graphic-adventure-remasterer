@@ -65,14 +65,34 @@ def snap(x, slots, strength):
     return x + strength * (best - x)
 
 
-def fit_range(notes, low, high, rest=.35):
+def fit_range(notes, low, high, rest=.35, few=.15):
     """notes [[time, length, key]] in time order: a phrase that leaves the instrument moves by whole octaves,
     all of it, so that the tune keeps its shape. A sampler is silent outside its keys and says nothing."""
     out, phrase = [], []
 
     def close():
         ks = [n[2] for n in phrase]
-        if ks and (min(ks) < low or max(ks) > high):
+        far = [i for i, k in enumerate(ks) if k < low or k > high]
+        if far and len(ks) > 12 and len(far) <= few * len(ks):
+            # a long phrase with a few notes outside: only the run around them moves, cut where the tune leaps or rests
+            for i in far:
+                n = phrase[i]
+                if low <= n[2] <= high:
+                    continue
+                a = z = i
+                while a > 0 and i - a < 4 and abs(ks[a - 1] - ks[a]) < 5 and phrase[a][0] - phrase[a - 1][0] - phrase[a - 1][1] < .12:
+                    a -= 1
+                while z + 1 < len(ks) and z - i < 4 and abs(ks[z + 1] - ks[z]) < 5 and phrase[z + 1][0] - phrase[z][0] - phrase[z][1] < .12:
+                    z += 1
+                move = -12 if n[2] > high else 12
+                for q in phrase[a:z + 1]:
+                    if low <= q[2] + move <= high:
+                        q[2] += move
+                while n[2] > high:
+                    n[2] -= 12
+                while n[2] < low:
+                    n[2] += 12
+        elif far:
             moves = [m for m in (-12, 12, -24, 24) if min(ks) + m >= low and max(ks) + m <= high]
             for n in phrase:
                 if moves:
@@ -194,7 +214,7 @@ def _room(x, np, seconds=.9, seed=5):
 
 
 def render(mid, spec, out, program, only=None):
-    """spec (path or dict): period (s per beat), slots, tighten 0-1, bpm, parts {name: {tracks, sfz, octave, range [low, high], velocity,
+    """spec (path or dict): level ("active" = loudness of a part measured only where it plays), period (s per beat), slots, tighten 0-1, bpm, parts {name: {tracks, sfz, octave, range [low, high], velocity,
     gain_db, pan -1..1, room, fx (ffmpeg filters), cc {n: v}, vibrato {cc, depth, from_s}, legato_s, mono, beats [[from, to]] (sections where it plays), delay_ms, strum_ms, roles}},
     drums {sfz, gain_db, patterns, order, every}, master (ffmpeg filters). Paths are relative to the spec file."""
     import numpy as np
@@ -228,6 +248,9 @@ def render(mid, spec, out, program, only=None):
             rms = float(np.sqrt((x ** 2).mean()))
             if rms < 1e-5:
                 raise RuntimeError(f"{name}: muto (note fuori dall'estensione dello strumento?)")
+            if spec.get("level") == "active":       # a part that plays only in some sections is measured there
+                f = np.sqrt((x[:len(x) // 4800 * 4800] ** 2).mean(1).reshape(-1, 4800).mean(1))
+                rms = float(np.sqrt((f[f > .05 * f.max()] ** 2).mean()))
             x *= 10 ** ((-20 + p.get("gain_db", 0)) / 20) / rms
             if p.get("fx"):
                 x = _filter(x, p["fx"], np)[:len(x)]

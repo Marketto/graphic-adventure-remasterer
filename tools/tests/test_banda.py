@@ -56,3 +56,10 @@ def test_second_pass_follows_a_player_who_speeds_up():
     x = [b.to_beats(o, g) for o in on[:390]]
     assert max(abs(q - b.snap(q, (0, .5), 1)) for q in x) < .1
     assert round(x[380]) == 190
+
+
+def test_one_high_note_does_not_drag_a_long_phrase():
+    ns = [[i * .25, .2, 70 + i % 3] for i in range(30)]
+    ns[15][2] = 88
+    out = [n[2] for n in b.fit_range(ns, 40, 86)]
+    assert out[15] == 76 and [k for i, k in enumerate(out) if i != 15] == [70 + i % 3 for i in range(30) if i != 15]
