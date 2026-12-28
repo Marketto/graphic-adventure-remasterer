@@ -31,3 +31,7 @@ Valgono per tutte le skill e gli agenti. Le skill le richiamano con una riga e n
 12. **Provato = scritto nel registro.** Un esito vale solo se è in `qa/proofs.tsv` (`rstool.py qa record`), con caso, versione del gioco, esito prima e dopo. Cosa è provato e dove si legge da `rstool.py qa coverage`, mai a memoria. Ciò che manca si dichiara non provato.
 13. **Niente numeri magici.** Nel motore ogni valore ha un nome e, accanto, la fonte (misura, script, documentazione). `rstool.py qa magic-numbers <patch>` trova quelli nuovi. Un valore scelto a occhio si dichiara così.
 14. **Chi crea, pulisce.** Build di prova, worktree, cloni e registrazioni si tolgono a fine lavoro da chi li ha creati, dopo aver controllato che non contengano modifiche. Restano solo le cartelle di lavoro durature, elencate nel `CLAUDE.md` del repository privato. Non si cancella mai ciò che ha creato qualcun altro senza chiedere.
+15. **Generico prima di tutto, e subito nella suite.** Davanti a un problema di un gioco si cerca la soluzione valida per qualsiasi gioco: meccanismo o comando con i dati in un file, non uno script su misura.
+   - Il miglioramento si porta nella suite nello stesso lavoro, senza aspettare che l'utente lo chieda: codice, test, skill, nota.
+   - Se una soluzione resta specifica, si scrive perché.
+   - Un gioco di prova si affronta con la suite com'è; dove non basta si completa la suite, non si prende una scorciatoia da un altro progetto.

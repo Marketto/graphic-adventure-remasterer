@@ -164,7 +164,47 @@ def test_training_set(tmp_path):
         trainset.build(str(p), str(tmp_path / "o2"))
 
 
+def test_redrawn_frames_enter_the_pack(tmp_path):
+    from remaster_tools import rawframe
+    pal, out = bytes(range(256)) * 3, tmp_path / "spr"
+    os.makedirs(out)
+    fr = []
+    for i in range(3):
+        px = np.zeros((20, 10), np.uint8)
+        px[4:18, 3:7] = 5 + i
+        f = rawframe.RawFrame(10, 20, 0, pal, px)
+        rawframe.write_raw(str(tmp_path / f"{i}.raw"), f)
+        a = np.zeros((120, 60, 4), np.uint8)
+        a[24:102, 12:36] = 255          # one pixel left of the original and one shorter
+        Image.fromarray(a, "RGBA").save(tmp_path / f"{i}.png")
+        fr.append(f)
+    (out / f"{fr[0].key}.jpg").write_bytes(b"x")
+    rawframe.write_index(str(out / "index.dat"), 3, [(fr[2].key, 0, 10, 20)], [pal])
+    spec = {"roomlight": True, "groups": [{"name": "destra", "dx": 0, "frames": [{"raw": "0.raw", "image": "0.png"}, {"raw": "1.raw", "image": "1.png"}]}]}
+    p = tmp_path / "s.json"
+    p.write_text(json.dumps(spec))
+    r = json.loads(_cli.run(["gfx", "pack-frames", p, "--out", out], check=True).stdout)
+    assert (r["packed"], r["indexed"]) == (2, 3) and r["groups"][0]["head_off"] == 1 and r["groups"][0]["feet_off"] == 1
+    assert {e[0] for e in rawframe.read_index(str(out / "index.dat"))["entries"]} == {f.key for f in fr}
+    assert (out / "freeform.tsv").read_text().split() == sorted([fr[0].key, fr[1].key]) == (out / "roomlight.tsv").read_text().split()
+    assert not (out / f"{fr[0].key}.jpg").exists()
+    spec["groups"][0].update(dx=1, dy=1)
+    p.write_text(json.dumps(spec))
+    g = framepack_groups(p, out)
+    assert g["head_off"] == 0 and g["feet_off"] == 0 and not g["cut_at_the_border"]
+    assert len((out / "freeform.tsv").read_text().split()) == 2         # not listed twice
+    spec["groups"][0]["dx"] = 6
+    p.write_text(json.dumps(spec))
+    assert len(framepack_groups(p, out)["cut_at_the_border"]) == 2
+
+
+def framepack_groups(spec, out):
+    from remaster_tools import framepack
+    return framepack.pack(str(spec), str(out))["groups"][0]
+
+
 def test_examples_are_valid():
     s = json.load(open(os.path.join(REF, "camminata.example.json"), encoding="utf-8"))
     assert {"destra", "sinistra", "fronte"} == set(s["views"]) and os.path.exists(os.path.join(REF, s["motion"]))
     json.load(open(os.path.join(REF, "addestramento.example.json"), encoding="utf-8"))
+    assert json.load(open(os.path.join(REF, "fotogrammi.example.json"), encoding="utf-8"))["groups"][0]["frames"]

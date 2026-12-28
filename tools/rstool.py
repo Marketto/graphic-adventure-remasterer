@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import importlib
 
-_MODULES = ("assets related refpack pose decal walk trainset lighting klein audio audio_midi audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
+_MODULES = ("assets related refpack pose decal walk framepack trainset lighting klein audio audio_midi audio_restyle audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
             "loading manual plan platforms playthrough progress project qa rawframe recipe release review style regia text theme timing "
             "transcribe usage video voice voiceref voiceseg widescreen").split()
 
@@ -365,6 +365,9 @@ def main(argv=None):
     x = sg.add_parser("walk", help="ciclo di camminata in tutte le direzioni dai disegni approvati: un solo movimento 3D, fotogrammi a piacere")
     x.add_argument("spec"); x.add_argument("--out", required=True); x.add_argument("--frames", type=int, default=24)
     x.add_argument("--only", nargs="*", help="solo queste viste"); x.set_defaults(fn=lambda a: out(walk.render(a.spec, a.out, a.frames, a.only)))
+    x = sg.add_parser("pack-frames", help="mette i fotogrammi ridisegnati nel pacchetto al posto degli originali, con sagoma propria e luce della scena")
+    x.add_argument("spec", help="references/fotogrammi.example.json"); x.add_argument("--out", required=True, help="remaster/gfx/spr: l'indice esistente si aggiorna")
+    x.set_defaults(fn=lambda a: out(_friendly(framepack.pack, a.spec, a.out)))
     x = sg.add_parser("train-set", help="raccoglie le immagini approvate e bocciate nelle revisioni per addestrare un modello su misura")
     x.add_argument("spec"); x.add_argument("--out", required=True); x.add_argument("--size", type=int, default=1024)
     x.set_defaults(fn=lambda a: out(trainset.build(a.spec, a.out, a.size)))
@@ -587,6 +590,15 @@ def main(argv=None):
     x.add_argument("--start", type=float, default=0.0, help="inizio nel MIDI; gli audio partono da li'"); x.add_argument("--duration", type=float, default=30.0)
     x.add_argument("--limit", type=float, default=0.15, help="calo ammesso per traccia rispetto al riferimento")
     x.set_defaults(fn=lambda a: out(_friendly(audio_midi.heard, a.mid, a.audio, a.start, a.duration, a.limit)))
+    x = sg.add_parser("restyle", help="ripassata del timbro con ACE-Step 1.5 locale (acestep.cpp), a pezzi, su un brano già reso dalle note")
+    x.add_argument("src"); x.add_argument("--out", required=True); x.add_argument("--caption", required=True, help="strumenti e stile, in inglese")
+    x.add_argument("--engine", required=True, help="programma ace-synth compilato"); x.add_argument("--models", required=True, help="cartella dei pesi GGUF")
+    x.add_argument("--strength", type=float, default=0.75, help="1 = quasi solo timbro, 0.75 predefinito, 0.5 reinterpreta")
+    x.add_argument("--start", type=float, default=0.0); x.add_argument("--duration", type=float); x.add_argument("--chunk", type=float, default=24.0)
+    x.add_argument("--overlap", type=float, default=2.0); x.add_argument("--seed", type=int, default=1234)
+    x.add_argument("--jobs", type=int, default=1, help="pezzi in parallelo: ~4 GB di memoria l'uno")
+    x.set_defaults(fn=lambda a: out(_friendly(audio_restyle.restyle, a.src, a.out, a.caption, a.engine, a.models, a.strength, a.chunk,
+                                              a.overlap, a.seed, a.jobs, a.start, a.duration)))
     x = sg.add_parser("midi-diagnose", help="musica MIDI dinamica: note e programmi per canale, confronto tra "
                                             "versioni, distribuzione dell'energia per bande")
     x.add_argument("midi", nargs="*", help="uno o più .mid (versioni dello stesso brano per --compare)")

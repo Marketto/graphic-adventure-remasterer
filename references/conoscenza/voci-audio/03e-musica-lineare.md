@@ -29,6 +29,8 @@ dice cosa si riusa.
   - la modalità cover normale ricompone il brano (note riconosciute vicine al caso): scartata;
   - si usa la cover sui latenti dell'audio di partenza (`cover-nofsq`), con lo stesso audio come sorgente e come riferimento;
   - forza 1,0 = quasi solo timbro più brillante; **0,75 = scelta dall'utente all'ascolto**; 0,5 = si allontana troppo e non piace;
+  - comando: `rstool.py audio restyle <rendering> --engine <ace-synth> --models <pesi> --caption "..." --out <file>`; taglia i brani lunghi in pezzi da 24 s, riporta ogni pezzo a tempo e livello della sorgente e li unisce in dissolvenza;
+  - prima 24 s per brano da far approvare (strumenti e forza), poi i brani interi;
   - controllo: `rstool.py audio notes-heard <mid> <rendering a campioni> <versioni...>`; cali fino al 15% per traccia accettati (all'ascolto: -10% approvato, -46% bocciato);
   - costo: ~4 min per 24 s su 2 core (il programma parte con un solo thread: va impostato);
   - il giudizio finale è d'ascolto, a pari LUFS, con un file per versione: su telefono un video unico può non comparire.

@@ -309,3 +309,28 @@ def test_notes_heard_tells_a_faithful_version_from_an_invented_one(tmp_path):
     assert a["ok"] and b["ok"] and not c["ok"]
     assert a["heard"]["1"] > .9 and a["heard"]["2"] > .9
     assert c["heard"]["2"] < .4 < c["heard"]["1"]
+
+
+@need_ffmpeg
+def test_restyle_joins_chunks_in_time_and_level(tmp_path):
+    from remaster_tools import audio_restyle as ar
+    assert ar.plan(20) == [(0.0, 20.0)]
+    parts = ar.plan(60, 24, 2)
+    assert parts[0][0] == 0 and parts[-1][0] + 24 == 60 and all(b[0] <= a[0] + 22 for a, b in zip(parts, parts[1:]))
+    with pytest.raises(ValueError):
+        ar.plan(60, 4, 2)
+    notes = audio_midi.note_list(two_tracks(tmp_path / "a.mid"))
+    src = render(tmp_path / "src.wav", notes)
+    seen = []
+
+    def late_and_loud(program, models, piece, dst, seconds, caption, strength, seed):
+        x = ar._read(piece, np)
+        seen.append(strength)
+        ar._write(dst, np.concatenate([np.zeros((int(.05 * ar.RATE), 2)), x * 1.7]), np)
+        return dst
+    r = ar.restyle(src, str(tmp_path / "out.wav"), "sax", "x", "y", chunk=4, overlap=.5, run=late_and_loud)
+    assert r["chunks"] == 3 and seen == [.75] * 3 and all(abs(m - 50) <= 5 for m in r["moved_ms"])
+    a, b = ar._read(src, np), ar._read(r["written"], np)
+    assert len(a) == len(b)
+    assert abs(20 * np.log10(np.sqrt((b ** 2).mean() / (a ** 2).mean()))) < .5
+    assert audio_midi.heard(str(tmp_path / "a.mid"), [src, r["written"]], duration=8)["files"][1]["ok"]

@@ -15,6 +15,11 @@ rimasterizzare avventure grafiche 2D. Lingua di lavoro: italiano.
   **testi del gioco**: elenca le cartelle dei testi privati (catalogo, OCR del manuale...) in
   `<.git>/ipguard-private`, una per riga, e il controllo li usa da solo, mai committati. Se lavorando su un gioco emergono nuovi nomi
   da proteggere, aggiungili con `python3 tools/ip_guard.py --add "<termine>"` (salvati come hash).
+- **Aggiornamento continuo** (richiesta dell'utente, 28/12/2026): ogni miglioramento nato lavorando su un gioco si porta
+  qui subito e senza chiederlo, nello stesso lavoro: strumento o motore, test, skill, nota.
+- **Soluzione generica prima di tutto**: si cerca sempre la strategia valida per qualsiasi gioco. Uno script scritto per un
+  gioco solo è un segnale: si trasforma in un comando con i dati in un file. Solo i dati (disegni, testi, aggancio del
+  motore) restano nel repository privato del gioco.
 - Il lavoro su un gioco specifico vive in un **repository privato** del gioco, mai qui. Qui si
   portano solo tecniche e regole generalizzate (in `references/conoscenza/`, nelle skill, nel codice).
 - Il codice del Remaster Layer è codice ScummVM (GPL-3.0-or-later): rispetta `AI-GUIDELINES.md`

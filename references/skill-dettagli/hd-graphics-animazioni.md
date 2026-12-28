@@ -16,7 +16,10 @@ Prima servono i disegni approvati di profilo, fronte e spalle, con le stesse mis
    suola, mani tagliate (`cut_at_the_border`).
 5. **Ciclo**: `--frames 24`, poi la pagina di confronto con originale, HD con gli stessi fotogrammi e HD fluido, con rallentatore.
 6. **Correggi il movimento, non i fotogrammi**: rigido → aumenta `delay`, `bounce`, `turn`; molle → riduci. Una modifica a `passo.json` vale per tutte le direzioni.
-7. Dopo l'approvazione: scala finale, sagome e indice degli sprite come per gli altri fotogrammi; pose ben diverse tra loro nel registro di addestramento.
+7. Dopo l'approvazione, **nel gioco**: `rstool.py gfx pack-frames fotogrammi.json --out remaster/gfx/spr` (`references/fotogrammi.example.json`) mette ogni
+   disegno al posto del suo fotogramma originale, con sagoma propria e luce della scena. Servono tutte le pose, anche quelle ferme. Gli scarti `head_off` e
+   `feet_off` si correggono per gruppo (`dx`, `dy`), mai fotogramma per fotogramma: allineando ogni piede il personaggio salta a ogni passo. Poi si prova
+   in almeno due stanze: dietro un oggetto, davanti a un oggetto animato, in una stanza con luce diversa. Le pose ben diverse tra loro nel registro di addestramento.
 
 Vale anche per altre azioni che usano gli stessi disegni (salutare, indicare, correre): cambia il file del movimento. Per azioni con altri punti di vista
 serve prima un disegno chiave approvato.
