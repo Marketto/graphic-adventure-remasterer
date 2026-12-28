@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import importlib
 
-_MODULES = ("assets related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
+_MODULES = ("assets related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
             "loading manual plan platforms playthrough progress project qa rawframe recipe release review style regia text theme timing "
             "transcribe usage video voice voiceref voiceseg widescreen").split()
 
@@ -606,6 +606,10 @@ def main(argv=None):
     x.add_argument("--bpm", type=int, default=0); x.add_argument("--key", default="", help='tonalità, es. "A minor"')
     x.set_defaults(fn=lambda a: out(_friendly(audio_restyle.restyle, a.src, a.out, a.caption, a.engine, a.models, a.strength, a.chunk,
                                               a.overlap, a.seed, a.jobs, a.start, a.duration, a.work, mode=a.mode, bpm=a.bpm, key=a.key)))
+    x = sg.add_parser("band", help="le note di un MIDI suonate da strumenti veri registrati (SFZ): battiti, accenti, batteria, missaggio")
+    x.add_argument("mid"); x.add_argument("spec", help="JSON: strumenti per traccia, tempo, batteria (vedi audio_band.render)"); x.add_argument("--out", required=True)
+    x.add_argument("--sampler", required=True, help="programma sfizz_render"); x.add_argument("--only", nargs="*", help="solo queste parti, per controllarle")
+    x.set_defaults(fn=lambda a: out(_friendly(audio_band.render, a.mid, a.spec, a.out, a.sampler, a.only)))
     x = sg.add_parser("midi-diagnose", help="musica MIDI dinamica: note e programmi per canale, confronto tra "
                                             "versioni, distribuzione dell'energia per bande")
     x.add_argument("midi", nargs="*", help="uno o più .mid (versioni dello stesso brano per --compare)")
