@@ -82,7 +82,7 @@ def pack(spec_path, out_dir):
 
 def fill(raw_dir, hd_dir, out_dir, scale=3):
     """every frame still missing from the package, from a folder of enlarged ones <key>.png beside the originals <key>.raw.
-    What is already there (a redrawn or approved frame) is never touched. All of them follow the light of the scene:
+    The pictures already there (redrawn, approved) are never touched. All the frames of the package follow the light of the scene:
     the same drawing appears in rooms with slightly different palettes, and without it the original pixels would come back."""
     os.makedirs(out_dir, exist_ok=True)
     index = os.path.join(out_dir, "index.dat")
@@ -115,5 +115,5 @@ def fill(raw_dir, hd_dir, out_dir, scale=3):
             have = [ln.strip() for ln in f if ln.strip()]
     seen = {ln[:8] for ln in have}
     with open(path, "w", encoding="utf-8") as f:
-        f.write("".join(ln + "\n" for ln in have + [k for k in added if k not in seen]))
+        f.write("".join(ln + "\n" for ln in have + [k for k in sorted(entries) if k not in seen]))
     return {"added": len(added), "indexed": len(entries), "without_picture": missing, "wrong_size_or_key": wrong}
