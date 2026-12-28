@@ -52,10 +52,10 @@ def out(obj):
     print(json.dumps(obj, ensure_ascii=False, indent=2))
 
 
-def _friendly(fn, *args):
+def _friendly(fn, *args, **kw):
     """Expected problems (missing optional dependency, bad input) as a one-line message."""
     try:
-        return fn(*args)
+        return fn(*args, **kw)
     except (RuntimeError, ValueError) as e:
         sys.exit(f"errore: {e}")
 

@@ -353,3 +353,13 @@ def test_cover_mode_drops_the_timbre_reference(tmp_path, monkeypatch):
     (c1, r1), (c2, r2) = seen
     assert "--ref-audio" in c1 and r1["task_type"] == "cover-nofsq" and "bpm" not in r1
     assert "--ref-audio" not in c2 and r2["task_type"] == "cover-nofsq" and (r2["bpm"], r2["keyscale"]) == (120, "A minor")
+
+
+def test_restyle_command_line_reaches_the_engine(tmp_path):
+    """the command itself, with an engine that does not exist: it must fail there, not in the arguments"""
+    src = str(tmp_path / "a.wav")
+    ar._write(src, np.zeros((ar.RATE, 2), np.float32), np)
+    r = subprocess.run([sys.executable, RSTOOL, "audio", "restyle", src, "--out", str(tmp_path / "o.wav"), "--caption", "x", "--engine",
+                        str(tmp_path / "none"), "--models", str(tmp_path), "--mode", "cover", "--bpm", "120", "--key", "A minor"],
+                       capture_output=True, text=True)
+    assert r.returncode and "TypeError" not in r.stderr and "none" in r.stderr + r.stdout
