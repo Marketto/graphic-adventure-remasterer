@@ -31,6 +31,25 @@ def beats(onsets, period, start=0.0, end=None, window=0.18):
     return out
 
 
+def refine(grid, onsets, slots, reach=4, passes=4, near=.2):
+    """second pass: every beat moves by the median delay of the notes around it from their slot (tempo that drifts)"""
+    for _ in range(passes):
+        res = []
+        for o in onsets:
+            if grid[0] <= o <= grid[-1]:
+                x = to_beats(o, grid)
+                d = x - snap(x, slots, 1)
+                if abs(d) < near:
+                    res.append((x, d))
+        new = []
+        for i, t in enumerate(grid):
+            near_d = sorted(d for x, d in res if abs(x - i) <= reach)
+            step = grid[min(i + 1, len(grid) - 1)] - grid[min(i, len(grid) - 2)]
+            new.append(t + (near_d[len(near_d) // 2] * step if len(near_d) > 4 else 0))
+        grid = new
+    return grid
+
+
 def to_beats(t, grid):
     lo, hi = 0, len(grid) - 1
     while hi - lo > 1:
@@ -189,6 +208,7 @@ def render(mid, spec, out, program, only=None):
     guide = [n[1] for n in notes if n[0] in spec.get("beat_tracks", sorted({n[0] for n in notes}))]
     last = max(n[2] for n in notes)
     grid = beats(guide, spec["period"], min(guide), last + 2 * spec["period"])
+    grid = refine(grid, guide, spec["slots"])
     sec = 60 / spec["bpm"] if spec.get("bpm") else spec["period"]
     end = to_beats(last, grid)
     total = end * sec + 1.5

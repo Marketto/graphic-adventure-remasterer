@@ -37,7 +37,7 @@ dice cosa si riusa.
   - il giudizio finale è d'ascolto, a pari LUFS, con un file per versione: su telefono un video unico può non comparire.
 - **Se "suona ancora MIDI", il problema è prima del modello**: suoni generici, dinamica piatta, nessun ambiente. Una ripassata fedele li conserva; una libera cambia canzone (giudizi d'ascolto su sei versioni). Strada approvata su un brano (band più ripassata a forza 0,9: "sembra una band vera"): `rstool.py audio band <mid> <json> --sampler <sfizz_render> --out <wav>`:
   - servono entrambi i passi: la band da sola è stata giudicata ancora MIDI, la ripassata sopra un rendering MIDI anche; la ripassata sopra la band è stata approvata;
-  - i battiti si seguono con tutte le tracce, non solo col basso: nei tratti rarefatti il basso da solo fa slittare la griglia di mezzo battito;
+  - i battiti si seguono con tutte le tracce, non solo col basso: nei tratti rarefatti il basso da solo fa slittare la griglia di mezzo battito; chi suonava può accelerare (misurato un +12%): la seconda passata (`refine`) segue la deriva. Prova: gli accordi cadono sempre sullo stesso battito della misura fino in fondo;
   - note originali suonate da strumenti veri registrati (raccolte SFZ, molte CC0: controllare la licenza di ognuna);
   - il tempo si misura dalle note (tutte le tracce insieme), non dall'intestazione del file, che può essere falsa; poi si riconoscono griglia (dritta o shuffle) e giri;
   - ogni tasto dello strumento viene provato: le raccolte tacciono senza avvisi sui tasti mancanti; le frasi fuori estensione si spostano intere di ottava;

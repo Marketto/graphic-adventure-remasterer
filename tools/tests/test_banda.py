@@ -44,3 +44,15 @@ def test_damaged_samples_are_found(tmp_path):
     (tmp_path / "ok.wav").write_bytes(good)
     (tmp_path / "crlf.wav").write_bytes(good.replace(b"\n", b"\r\n"))
     assert [os.path.basename(f) for f in b.damaged(str(tmp_path))] == ["crlf.wav"]
+
+
+def test_second_pass_follows_a_player_who_speeds_up():
+    t, on, p = 0.0, [], .313
+    for k in range(200):
+        on += [t, t + p / 2]
+        t += p
+        p -= .035 / 200
+    g = b.refine(b.beats(on, .313, 0), on, (0, .5))
+    x = [b.to_beats(o, g) for o in on[:390]]
+    assert max(abs(q - b.snap(q, (0, .5), 1)) for q in x) < .1
+    assert round(x[380]) == 190
