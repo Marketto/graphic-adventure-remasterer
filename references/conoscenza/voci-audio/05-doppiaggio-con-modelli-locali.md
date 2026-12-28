@@ -1,6 +1,6 @@
 # Doppiaggio con modelli locali: stato al 28/12/2026
 
-Solo ricerca su schede e classifiche pubbliche: **nessuna prova d'ascolto in italiano ancora fatta**. Da rileggere prima di un doppiaggio: il settore cambia ogni mese.
+Ricerca su schede e classifiche, più **una prova d'ascolto in italiano** (sotto). Da rileggere prima di un doppiaggio: il settore cambia ogni mese.
 
 - **Riferimento**: Eleven v4 (tag tra parentesi quadre per emozione, volume, pause, reazioni). Artificial Analysis Speech Arena, dicembre 2026: ~1345 punti.
 - **Le classifiche non misurano l'italiano**: servono a scegliere chi provare, non a decidere.
@@ -14,6 +14,18 @@ Solo ricerca su schede e classifiche pubbliche: **nessuna prova d'ascolto in ita
 | ZONOS3-Small | Apache-2.0 | da confermare | tag per risate, pause, pronuncia | 40-73 GB | troppo grande; non ancora rifinito |
 | Chatterbox | MIT | sì | sola intensità | ~4 GB | abbandonato ad agosto 2026 |
 | XTTS v2, F5-TTS | non commerciale | — | — | — | esclusi |
+
+**Prova d'ascolto (28/12/2026, sei battute, due personaggi, giudizio dell'utente)**: nessuno dei due sostituisce il servizio a pagamento.
+
+| Modello | Giudizio | Testo riconosciuto | Costo sul solo processore (2 core) |
+|---|---|---|---|
+| Eleven v4 | riferimento | corretto | ~50 crediti a battuta |
+| VoxCPM2 | tra una voce robotica e un cronista sportivo | corretto | 25-90 s a battuta |
+| Qwen3-TTS VoiceDesign, descrizioni in inglese | più naturale, ma accento straniero ed enfasi esagerata | corretto | 25-60 s a battuta |
+
+- La trascrizione automatica approva anche voci bocciate all'ascolto: controlla le parole, non la recitazione né l'accento.
+- Descrivere voce e regia **nella lingua della battuta** e con intensità misurata: le descrizioni in inglese con toni forti sono il primo sospetto per accento ed enfasi (in verifica).
+- **Poca memoria** (VoxCPM2 in 6 GB): costruire i livelli senza pesi (`device='meta'`), agganciarli al file con `assign=True`, copiarne in memoria circa metà, cache del contesto a 2048. Con tutti i pesi letti dal file la cache del disco non basta e ogni passo è 7 volte più lento.
 
 **Metodo di prova** (prima di cambiare fornitore):
 1. sei battute diverse per emozione: neutra, sarcastica, arrabbiata, sussurrata, esitante, con risata; almeno due personaggi;

@@ -1,9 +1,11 @@
-"""Timbre pass of a local music model over music already rendered from its notes.
+"""Timbre pass or cover of music already rendered from its notes, by a local music model.
 
-The model never composes: the rendering is both source and timbre reference and `strength` says how
-far it may go. Long pieces are cut into overlapping chunks, each brought back to the time and level of
+mode "timbre": the rendering is both source and timbre reference, so the result keeps sounding like it.
+mode "cover": same source, no timbre reference: instruments and playing come from the caption. (The
+engine's own "cover" task is not used: it recomposes the piece.) `strength` says how much of the source is followed. Long pieces are cut into overlapping chunks, each brought back to the time and level of
 the source, joined with a crossfade, and the result is judged by `audio_midi.heard`.
 Engine: ACE-Step 1.5 (MIT weights) through the `ace-synth` program of acestep.cpp."""
+import hashlib
 import json
 import os
 import shutil
@@ -13,6 +15,7 @@ import wave
 from concurrent.futures import ThreadPoolExecutor
 
 RATE = 48000
+MODES = ("timbre", "cover")
 
 
 def plan(total, chunk=24.0, overlap=2.0):
@@ -83,14 +86,19 @@ def join(pieces, starts, total, np):
     return out
 
 
-def ace_step(program, models, src, dst, seconds, caption, strength, seed):
+def ace_step(program, models, src, dst, seconds, caption, strength, seed, mode="timbre", bpm=0, key=""):
     req = {"caption": caption, "lyrics": "[Instrumental]", "duration": seconds, "seed": seed, "inference_steps": 8,
            "task_type": "cover-nofsq", "audio_cover_strength": strength}
+    if bpm:
+        req["bpm"] = bpm
+    if key:
+        req["keyscale"] = key
+    ref = ["--ref-audio", src] if mode == "timbre" else []
     folder = os.path.dirname(dst)
     name = os.path.splitext(os.path.basename(dst))[0]
     with open(os.path.join(folder, name + ".json"), "w", encoding="utf-8") as f:
         json.dump(req, f)
-    res = subprocess.run([os.path.abspath(program), "--models", os.path.abspath(models), "--src-audio", src, "--ref-audio", src,
+    res = subprocess.run([os.path.abspath(program), "--models", os.path.abspath(models), "--src-audio", src, *ref,
                           "--request", name + ".json"], cwd=folder, capture_output=True, text=True)
     made = [os.path.join(folder, n) for n in os.listdir(folder)
             if n.startswith(name) and n != name + ".wav" and n.endswith((".mp3", ".wav")) and not n.endswith(".src.wav")]
@@ -100,8 +108,11 @@ def ace_step(program, models, src, dst, seconds, caption, strength, seed):
 
 
 def restyle(src, dst, caption, program, models, strength=0.75, chunk=24.0, overlap=2.0, seed=1234, jobs=1,
-            start=0.0, duration=None, run=ace_step):
+            start=0.0, duration=None, work=None, run=ace_step, mode="timbre", bpm=0, key=""):
+    """work: folder that keeps the finished chunks, so that hours of computing resume where they stopped"""
     import numpy as np
+    if mode not in MODES:
+        raise ValueError(f"modo sconosciuto: {mode} ({', '.join(MODES)})")
     x = _read(src, np)[int(start * RATE):]
     if duration:
         x = x[:int(duration * RATE)]
@@ -114,9 +125,20 @@ def restyle(src, dst, caption, program, models, strength=0.75, chunk=24.0, overl
             folder = os.path.join(tmp, str(k))
             os.makedirs(folder)
             ref = x[int(s * RATE):int(s * RATE) + int(n * RATE)]
+            kept = None
+            if work:
+                # the name holds everything the result depends on: other settings, another file
+                tag = hashlib.sha1(ref.tobytes() + repr((caption, strength, seed, mode, bpm, key)).encode()).hexdigest()[:16]
+                kept = os.path.join(work, tag + ".wav")
+                if os.path.exists(kept):
+                    return align(_read(kept, np), ref, np)
             piece = os.path.join(folder, "in.src.wav")
             _write(piece, ref, np)
-            made = run(program, models, piece, os.path.join(folder, "out.wav"), n, caption, strength, seed)
+            made = run(program, models, piece, os.path.join(folder, "out.wav"), n, caption, strength, seed, mode, bpm, key)
+            if kept:
+                os.makedirs(work, exist_ok=True)
+                _write(kept + ".part", _read(made, np), np)
+                os.replace(kept + ".part", kept)
             return align(_read(made, np), ref, np)
         with ThreadPoolExecutor(max(1, jobs)) as pool:
             done = list(pool.map(one, range(len(parts))))

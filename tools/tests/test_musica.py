@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from remaster_tools import audio, audio_midi, audio_sf2  # noqa: E402
+from remaster_tools import audio, audio_midi, audio_restyle as ar, audio_sf2  # noqa: E402
 import _cli  # noqa: E402
 
 RSTOOL = os.path.join(os.path.dirname(__file__), "..", "rstool.py")
@@ -313,7 +313,6 @@ def test_notes_heard_tells_a_faithful_version_from_an_invented_one(tmp_path):
 
 @need_ffmpeg
 def test_restyle_joins_chunks_in_time_and_level(tmp_path):
-    from remaster_tools import audio_restyle as ar
     assert ar.plan(20) == [(0.0, 20.0)]
     parts = ar.plan(60, 24, 2)
     assert parts[0][0] == 0 and parts[-1][0] + 24 == 60 and all(b[0] <= a[0] + 22 for a, b in zip(parts, parts[1:]))
@@ -323,14 +322,34 @@ def test_restyle_joins_chunks_in_time_and_level(tmp_path):
     src = render(tmp_path / "src.wav", notes)
     seen = []
 
-    def late_and_loud(program, models, piece, dst, seconds, caption, strength, seed):
+    def late_and_loud(program, models, piece, dst, seconds, caption, strength, seed, *rest):
         x = ar._read(piece, np)
         seen.append(strength)
         ar._write(dst, np.concatenate([np.zeros((int(.05 * ar.RATE), 2)), x * 1.7]), np)
         return dst
     r = ar.restyle(src, str(tmp_path / "out.wav"), "sax", "x", "y", chunk=4, overlap=.5, run=late_and_loud)
     assert r["chunks"] == 3 and seen == [.75] * 3 and all(abs(m - 50) <= 5 for m in r["moved_ms"])
+    keep = str(tmp_path / "pezzi")
+    for times in (3, 0):        # the second run finds everything done
+        seen.clear()
+        assert ar.restyle(src, str(tmp_path / "again.wav"), "sax", "x", "y", chunk=4, overlap=.5, work=keep, run=late_and_loud)["chunks"] == 3
+        assert len(seen) == times
     a, b = ar._read(src, np), ar._read(r["written"], np)
     assert len(a) == len(b)
     assert abs(20 * np.log10(np.sqrt((b ** 2).mean() / (a ** 2).mean()))) < .5
     assert audio_midi.heard(str(tmp_path / "a.mid"), [src, r["written"]], duration=8)["files"][1]["ok"]
+
+
+def test_cover_mode_drops_the_timbre_reference(tmp_path, monkeypatch):
+    seen = []
+
+    def fake(cmd, **kw):
+        seen.append((cmd, json.load(open(os.path.join(kw["cwd"], "out.json")))))
+        open(os.path.join(kw["cwd"], "out0.mp3"), "w").close()
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+    monkeypatch.setattr(ar.subprocess, "run", fake)
+    ar.ace_step("x", "y", "s.wav", str(tmp_path / "out.wav"), 4, "sax", .7, 1)
+    ar.ace_step("x", "y", "s.wav", str(tmp_path / "out.wav"), 4, "sax", .7, 1, "cover", 120, "A minor")
+    (c1, r1), (c2, r2) = seen
+    assert "--ref-audio" in c1 and r1["task_type"] == "cover-nofsq" and "bpm" not in r1
+    assert "--ref-audio" not in c2 and r2["task_type"] == "cover-nofsq" and (r2["bpm"], r2["keyscale"]) == (120, "A minor")

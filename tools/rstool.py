@@ -597,8 +597,11 @@ def main(argv=None):
     x.add_argument("--start", type=float, default=0.0); x.add_argument("--duration", type=float); x.add_argument("--chunk", type=float, default=24.0)
     x.add_argument("--overlap", type=float, default=2.0); x.add_argument("--seed", type=int, default=1234)
     x.add_argument("--jobs", type=int, default=1, help="pezzi in parallelo: ~4 GB di memoria l'uno")
+    x.add_argument("--work", help="cartella dei pezzi già fatti: un calcolo interrotto riprende da lì")
+    x.add_argument("--mode", choices=("timbre", "cover"), default="timbre", help="timbre = stesso suono ripulito; cover = tiene melodia e accordi, strumenti nuovi")
+    x.add_argument("--bpm", type=int, default=0); x.add_argument("--key", default="", help='tonalità, es. "A minor"')
     x.set_defaults(fn=lambda a: out(_friendly(audio_restyle.restyle, a.src, a.out, a.caption, a.engine, a.models, a.strength, a.chunk,
-                                              a.overlap, a.seed, a.jobs, a.start, a.duration)))
+                                              a.overlap, a.seed, a.jobs, a.start, a.duration, a.work, mode=a.mode, bpm=a.bpm, key=a.key)))
     x = sg.add_parser("midi-diagnose", help="musica MIDI dinamica: note e programmi per canale, confronto tra "
                                             "versioni, distribuzione dell'energia per bande")
     x.add_argument("midi", nargs="*", help="uno o più .mid (versioni dello stesso brano per --compare)")
