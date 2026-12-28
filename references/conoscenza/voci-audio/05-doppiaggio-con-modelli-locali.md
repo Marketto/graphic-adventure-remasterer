@@ -1,0 +1,26 @@
+# Doppiaggio con modelli locali: stato al 28/12/2026
+
+Solo ricerca su schede e classifiche pubbliche: **nessuna prova d'ascolto in italiano ancora fatta**. Da rileggere prima di un doppiaggio: il settore cambia ogni mese.
+
+- **Riferimento**: Eleven v4 (tag tra parentesi quadre per emozione, volume, pause, reazioni). Artificial Analysis Speech Arena, dicembre 2026: ~1345 punti.
+- **Le classifiche non misurano l'italiano**: servono a scegliere chi provare, non a decidere.
+
+| Modello | Licenza dei pesi | Italiano | Regia | Memoria | Giudizio |
+|---|---|---|---|---|---|
+| VoxCPM2 (2B) | Apache-2.0 | sì | descrizione della voce e stile tra parentesi, anche su voce clonata | ~8 GB video; GGUF 0,9-3 GB + 2 GB | **primo da provare**: voce per personaggio + stile per battuta |
+| Qwen3-TTS (1,7B) | Apache-2.0 | sì | istruzioni in linguaggio naturale: VoiceDesign e 9 voci preimpostate; la versione che clona è a parte | ~1 GB GGUF + 0,45 GB | **secondo da provare**; verificare la regia sulla voce clonata |
+| Fish Audio Drama 3 (35B, 3B attivi) | Fish Community: commerciale limitato; alcuni codec hanno una licenza di sola ricerca | 83 lingue, italiano da confermare | tag inline, fino a 16 personaggi | 22-40 GB | il più vicino a v4 (~1280), ma pesante |
+| Breeze TTS 2 | non commerciale, uscite comprese | non dichiarato | direzione della voce | ~8-14 GB, solo NVIDIA | escluso |
+| ZONOS3-Small | Apache-2.0 | da confermare | tag per risate, pause, pronuncia | 40-73 GB | troppo grande; non ancora rifinito |
+| Chatterbox | MIT | sì | sola intensità | ~4 GB | abbandonato ad agosto 2026 |
+| XTTS v2, F5-TTS | non commerciale | — | — | — | esclusi |
+
+**Metodo di prova** (prima di cambiare fornitore):
+1. sei battute diverse per emozione: neutra, sarcastica, arrabbiata, sussurrata, esitante, con risata; almeno due personaggi;
+2. stessa voce per tutte le battute dello stesso personaggio: si inventa la voce una volta, poi si clona quel campione con le indicazioni di stile;
+3. ascolto alla cieca, a pari LUFS, con file separati e senza nomi;
+4. misure: trascrizione automatica uguale al copione, durata entro il tempo a schermo, somiglianza della voce tra battute;
+5. criteri dell'utente: intonazione, enfasi, accento italiano senza cadenza straniera, stabilità del personaggio.
+
+**Soluzione mista** possibile: protagonisti e scene forti con il servizio a pagamento, comparse e descrizioni in locale. Mai due fornitori per lo stesso personaggio.
+Le voci si inventano da una descrizione: mai clonare una persona reale senza il suo consenso.
