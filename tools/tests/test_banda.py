@@ -1,7 +1,9 @@
 """Band rendering: beats, swing, ranges, drums. Invented data, no sampler needed."""
 import os
 import random
+import shutil
 import sys
+import wave
 
 import pytest
 
@@ -63,3 +65,26 @@ def test_one_high_note_does_not_drag_a_long_phrase():
     ns[15][2] = 88
     out = [n[2] for n in b.fit_range(ns, 40, 86)]
     assert out[15] == 76 and [k for i, k in enumerate(out) if i != 15] == [70 + i % 3 for i in range(30) if i != 15]
+
+
+def test_only_the_samples_in_use_are_checked(tmp_path):
+    (tmp_path / "bad.wav").write_bytes(b"RIFF" + bytes(40))
+    sfz = tmp_path / "a.sfz"
+    sfz.write_text("<region> sample=sub/Good One.wav key=60\n")
+    assert b._sample_names(str(sfz)) == {"good one.wav"} and b.damaged(str(tmp_path), {"good one.wav"}) == []
+    sfz.write_text('#include "x.sfz"\n<region> sample=a.wav\n')
+    assert b._sample_names(str(sfz)) is None
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg assente")
+def test_sfz_from_recordings_fixes_octave_and_tuning(tmp_path):
+    np = pytest.importorskip("numpy")
+    for name, f in (("A2", 220 * 2 ** (10 / 1200)), ("E3", 329.63)):       # one octave above what the names say
+        t = np.arange(b.RATE) / b.RATE
+        x = sum(np.sin(2 * np.pi * f * h * t) / h for h in (1, 2, 3)) * np.exp(-2 * t) * .3
+        with wave.open(str(tmp_path / f"{name}_mf_1.wav"), "wb") as w:
+            w.setnchannels(1), w.setsampwidth(2), w.setframerate(b.RATE), w.writeframes((x * 32767).astype("<i2").tobytes())
+    r = b.sfz_from_recordings(str(tmp_path), str(tmp_path / "o.sfz"))
+    assert r["octave_shift"] == 12 and r["keys"] == [57, 64] 
+    cents = int((tmp_path / "o.sfz").read_text().split("tune=")[1].split()[0])
+    assert abs(cents + 10) <= 2       # the spectrum bins are 1-2 cents wide

@@ -44,6 +44,8 @@ dice cosa si riusa.
   - i campioni scaricati da git possono arrivare rovinati (attributi che trattano l'audio come testo): le note diventano fruscio. Il comando lo controlla e si ferma; rimedio in `audio_band.damaged`;
   - prima di consegnare, ogni strumento da solo (`--only`): energia sopra 5 kHz e fondo; un "suono sporco" si trova così, non nel missaggio;
   - **prima di suonare il primo brano si scrive la tavolozza di tutti**: uno strumento protagonista diverso per personaggio o luogo. Scelti uno alla volta, finiscono per avere tutti lo stesso solista (bocciato all'ascolto);
+  - registrazioni sciolte senza programma SFZ: `audio_band.sfz_from_recordings` lo crea e misura ottava e intonazione, perché i nomi dei file possono essere sbagliati (trovato: tutti un'ottava sotto);
+  - strumento raro senza registrazioni libere: un parente stretto più la descrizione al modello, e lo si dice all'utente. Le raccolte con "licenza sconosciuta" non si usano;
   - la batteria aggiunta va dichiarata all'utente; ripassata del modello solo dopo, con la band come sorgente e riferimento (forza 0,9).
 - **Strumenti di stile solo come raddoppi**:
   - coro sulle note lunghe dei passaggi densi;

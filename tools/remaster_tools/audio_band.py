@@ -159,20 +159,29 @@ def _read(path, np):
     return np.frombuffer(r.stdout, "<f4").reshape(-1, 2).copy()
 
 
-def damaged(folder):
+def damaged(folder, only=None):
     """WAV files whose size is not the one they declare. Usual cause: a repository that marks every file as text and
     turns line ends into CR LF on download; the notes become noise. Cure: clone with --no-checkout, write
     `* -text` in .git/info/attributes, then check out."""
     out = []
     for base, _, names in os.walk(folder):
         for n in names:
-            if n.lower().endswith(".wav"):
+            if n.lower().endswith(".wav") and (only is None or n.lower() in only):
                 f = os.path.join(base, n)
                 with open(f, "rb") as h:
                     head = h.read(12)
                 if head[:4] != b"RIFF" or abs(os.path.getsize(f) - struct.unpack("<I", head[4:8])[0] - 8) > 1:
                     out.append(f)
     return sorted(out)
+
+
+def _sample_names(sfz):
+    """names of the recordings a program asks for (None if it builds them with variables or includes)"""
+    import re
+    with open(sfz, encoding="utf-8", errors="replace") as f:
+        t = f.read()
+    names = {re.split(r"[\\/]", x.strip())[-1].lower() for x in re.findall(r"sample=([^\n]+?\.wav)", t, re.I)}
+    return names if names and "#include" not in t and "$" not in t else None
 
 
 def _library(sfz):
@@ -237,7 +246,8 @@ def render(mid, spec, out, program, only=None):
         def play(name, p, events):
             nonlocal mix
             m, w = os.path.join(tmp, name + ".mid"), os.path.join(tmp, name + ".wav")
-            broken = damaged(_library(os.path.join(here, os.path.expandvars(p["sfz"]))))
+            path = os.path.join(here, os.path.expandvars(p["sfz"]))
+            broken = damaged(_library(path), _sample_names(path))
             if broken:
                 raise ValueError(f"{name}: {len(broken)} campioni rovinati, es. {broken[0]} (vedi audio_band.damaged)")
             ev = [(0, 0, (0xB0, int(k), v)) for k, v in p.get("cc", {}).items()] + events
@@ -308,3 +318,60 @@ def render(mid, spec, out, program, only=None):
         f.setnchannels(2), f.setsampwidth(2), f.setframerate(RATE)
         f.writeframes((np.clip(mix, -1, 1) * 32767).astype("<i2").tobytes())
     return {"written": out, "seconds": round(len(mix) / RATE, 2), "beats": round(end, 2), "parts": info}
+
+
+NOTE = {"C": 0, "C#": 1, "DB": 1, "D": 2, "D#": 3, "EB": 3, "E": 4, "F": 5, "F#": 6, "GB": 6, "G": 7, "G#": 8, "AB": 8, "A": 9,
+        "A#": 10, "BB": 10, "B": 11}
+
+
+def pitch_offset(x, key, np):
+    """(semitones by whole octaves, cents) between the note in a file name and the sound itself"""
+    on = int(np.argmax(np.abs(x) > .1 * np.abs(x).max()))
+    w = x[on + 4800:on + 4800 + 32768]
+    if len(w) < 9000:
+        w = x[on:on + 32768]
+    size = 1 << 18
+    s, q = np.abs(np.fft.rfft(w * np.hanning(len(w)), size)), RATE / size
+
+    def score(p):
+        f = 440 * 2 ** ((p - 69) / 12)
+        return sum(s[int(f * h * .99 / q):int(f * h * 1.01 / q) + 1].max() / h ** .3 for h in range(1, 7))
+    move = max((score(key + d), d) for d in (-24, -12, 0, 12, 24))[1]
+    f = 440 * 2 ** ((key + move - 69) / 12)
+    a, z = int(f * .97 / q), int(f * 1.03 / q)
+    return move, float(1200 * np.log2((a + int(s[a:z].argmax())) * q / f))
+
+
+def sfz_from_recordings(folder, out, reach=3, release=.4, pattern=r"([A-Ga-g][#b]?)(-?\d)[_-](vl\d|[a-z]+)"):
+    """SFZ from raw recordings named by note and dynamics (C#3_mf_1.wav). Names can be an octave off and
+    strings out of tune: both are measured and corrected. The common octave shift wins over single doubts."""
+    import re
+    import numpy as np
+    order = ["ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"] + [f"vl{i}" for i in range(1, 10)]
+    found = []
+    for n in sorted(os.listdir(folder)):
+        m = re.search(pattern, n)
+        if m and m.group(3) in order and m.group(1).upper() in NOTE:
+            key = NOTE[m.group(1).upper()] + 12 * (int(m.group(2)) + 1)
+            x = _read(os.path.join(folder, n), np).mean(1)
+            found.append([n, key, m.group(3), *pitch_offset(x, key, np)])
+    if not found:
+        raise ValueError(f"{folder}: nessun file con nota e dinamica nel nome")
+    moves = [f[3] for f in found]
+    shift = max(set(moves), key=moves.count)
+    good = [f for f in found if f[3] == shift and abs(f[4]) < 60]
+    keys = sorted({f[1] + shift for f in good})
+    rows = []
+    for i, k in enumerate(keys):
+        lo = keys[i - 1] + (k - keys[i - 1]) // 2 + 1 if i else k - reach
+        hi = k + (keys[i + 1] - k) // 2 if i + 1 < len(keys) else k + reach
+        layers = sorted({f[2] for f in good if f[1] + shift == k}, key=order.index)
+        for j, d in enumerate(layers):
+            same = [f for f in good if f[1] + shift == k and f[2] == d]
+            for r, f in enumerate(same):
+                rows.append(f"<region> sample={os.path.relpath(os.path.join(folder, f[0]), os.path.dirname(os.path.abspath(out)))} "
+                            f"lokey={lo} hikey={hi} pitch_keycenter={k} tune={-round(f[4])} lovel={1 + 127 * j // len(layers)} "
+                            f"hivel={127 * (j + 1) // len(layers)} seq_length={len(same)} seq_position={r + 1}")
+    with open(out, "w", encoding="utf-8") as f:
+        f.write(f"<global> ampeg_release={release} amp_veltrack=70\n" + "\n".join(rows) + "\n")
+    return {"written": out, "octave_shift": shift, "used": len(good), "left_out": [f[0] for f in found if f not in good], "keys": [keys[0], keys[-1]]}
