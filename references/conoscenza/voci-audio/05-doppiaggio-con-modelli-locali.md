@@ -41,3 +41,10 @@ Ricerca su schede e classifiche, più **una prova d'ascolto in italiano** (sotto
 Le voci si inventano da una descrizione: mai clonare una persona reale senza il suo consenso.
 
 **Addestrare un modello proprio**: le uscite di ElevenLabs non si possono usare. La Prohibited Use Policy (elevenlabs.io/use-policy, letta il 28/12/2026) vieta di addestrare o migliorare modelli di IA con il servizio o con le sue uscite, anche solo inserendole in una raccolta di dati. Fonti possibili: raccolte di parlato con licenza adatta (controllarla per ognuna), oppure registrazioni di una persona consenziente. Leggere sempre la stessa clausola prima di usare qualunque servizio come maestro.
+
+Traccia per un adattamento lecito (fonti lette il 28/12/2026, nessun addestramento ancora provato):
+- base: VoxCPM2, Apache-2.0, con adattamento leggero (LoRA) documentato: ~20 GB di memoria video, contro ~40 dell'addestramento completo; 5-50 brani audio per una voce, 50-500 per uno stile;
+- accento: Multilingual LibriSpeech italiano (CC BY 4.0, ~280 ore di audiolibri di lettori volontari): lettura, non recitazione;
+- emozione: Emozionalmente (CC BY 4.0, 6.902 brani di 431 attori dilettanti, 7 emozioni) ma 18 sole frasi, 16 kHz e microfoni di casa: può abbassare la qualità;
+- la recitazione da doppiaggio non è coperta: serve una persona consenziente;
+- si parte da una prova piccola, con le stesse sei battute e la stessa pagina d'ascolto; si continua solo se l'accento migliora.

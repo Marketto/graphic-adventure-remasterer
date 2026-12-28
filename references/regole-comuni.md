@@ -32,6 +32,8 @@ Valgono per tutte le skill e gli agenti. Le skill le richiamano con una riga e n
 13. **Niente numeri magici.** Nel motore ogni valore ha un nome e, accanto, la fonte (misura, script, documentazione). `rstool.py qa magic-numbers <patch>` trova quelli nuovi. Un valore scelto a occhio si dichiara così.
 14. **Chi crea, pulisce.** Build di prova, worktree, cloni e registrazioni si tolgono a fine lavoro da chi li ha creati, dopo aver controllato che non contengano modifiche. Restano solo le cartelle di lavoro durature, elencate nel `CLAUDE.md` del repository privato. Non si cancella mai ciò che ha creato qualcun altro senza chiedere.
 15. **Generico prima di tutto, e subito nella suite.** Davanti a un problema di un gioco si cerca la soluzione valida per qualsiasi gioco: meccanismo o comando con i dati in un file, non uno script su misura.
+16. **Che cos'è un oggetto lo dice il gioco.** Prima di ridisegnare un oggetto o un quadro poco leggibile si cercano nome,
+    zona e descrizione nei testi originali: se il gioco lo nomina, vale quello, anche contro una scelta fatta a occhio.
    - Il miglioramento si porta nella suite nello stesso lavoro, senza aspettare che l'utente lo chieda: codice, test, skill, nota.
    - Se una soluzione resta specifica, si scrive perché.
    - Un gioco di prova si affronta con la suite com'è; dove non basta si completa la suite, non si prende una scorciatoia da un altro progetto.
