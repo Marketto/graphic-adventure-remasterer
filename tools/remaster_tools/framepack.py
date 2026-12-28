@@ -6,6 +6,7 @@ Frames are placed by group (a direction, a pose), never one by one: aligning eac
 feet of the original makes the character jump at every step."""
 import json
 import os
+import shutil
 
 import numpy as np
 from PIL import Image
@@ -77,3 +78,42 @@ def pack(spec_path, out_dir):
             with open(path, "w", encoding="utf-8") as f:
                 f.write("".join(ln + "\n" for ln in new))
     return {"packed": len(keys), "indexed": len(entries), "groups": report}
+
+
+def fill(raw_dir, hd_dir, out_dir, scale=3):
+    """every frame still missing from the package, from a folder of enlarged ones <key>.png beside the originals <key>.raw.
+    What is already there (a redrawn or approved frame) is never touched. All of them follow the light of the scene:
+    the same drawing appears in rooms with slightly different palettes, and without it the original pixels would come back."""
+    os.makedirs(out_dir, exist_ok=True)
+    index = os.path.join(out_dir, "index.dat")
+    old = rawframe.read_index(index) if os.path.exists(index) else {"scale": scale, "palettes": [], "entries": []}
+    pals, entries = [bytes(p) for p in old["palettes"]], {e[0]: e for e in old["entries"]}
+    added, missing, wrong = [], [], []
+    for name in sorted(os.listdir(raw_dir)):
+        key, ext = os.path.splitext(name)
+        if ext != ".raw" or key in entries:
+            continue
+        src = os.path.join(hd_dir, key + ".png")
+        if not os.path.exists(src):
+            missing.append(key)
+            continue
+        raw = rawframe.read_raw(os.path.join(raw_dir, name))
+        with Image.open(src) as im:
+            if raw.key != key or im.size != (raw.w * old["scale"], raw.h * old["scale"]):
+                wrong.append(key)
+                continue
+        pal = bytes(raw.palette)
+        if pal not in pals:
+            pals.append(pal)
+        shutil.copyfile(src, os.path.join(out_dir, key + ".png"))
+        entries[key] = (key, pals.index(pal), raw.w, raw.h)
+        added.append(key)
+    rawframe.write_index(index, old["scale"], [entries[k] for k in sorted(entries)], pals)
+    path, have = os.path.join(out_dir, "roomlight.tsv"), []
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            have = [ln.strip() for ln in f if ln.strip()]
+    seen = {ln[:8] for ln in have}
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("".join(ln + "\n" for ln in have + [k for k in added if k not in seen]))
+    return {"added": len(added), "indexed": len(entries), "without_picture": missing, "wrong_size_or_key": wrong}

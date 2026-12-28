@@ -208,3 +208,23 @@ def test_examples_are_valid():
     assert {"destra", "sinistra", "fronte"} == set(s["views"]) and os.path.exists(os.path.join(REF, s["motion"]))
     json.load(open(os.path.join(REF, "addestramento.example.json"), encoding="utf-8"))
     assert json.load(open(os.path.join(REF, "fotogrammi.example.json"), encoding="utf-8"))["groups"][0]["frames"]
+
+
+def test_pack_fill_adds_only_what_is_missing(tmp_path):
+    from remaster_tools import framepack, rawframe
+    raw, hd, out = (tmp_path / n for n in ("raw", "hd", "out"))
+    raw.mkdir(), hd.mkdir()
+    keys = []
+    for k in range(3):
+        fr = rawframe.RawFrame(4, 5, 0, bytes([k] * 768), np.full((5, 4), k + 1, np.uint8))
+        rawframe.write_raw(str(raw / (fr.key + ".raw")), fr)
+        keys.append(fr.key)
+        if k < 2:
+            Image.new("RGBA", (12, 15), (k, 0, 0, 255)).save(hd / (fr.key + ".png"))
+    assert framepack.fill(str(raw), str(hd), str(out))["without_picture"] == [keys[2]]
+    (out / (keys[0] + ".png")).write_bytes(b"approved")
+    Image.new("RGBA", (12, 15)).save(hd / (keys[2] + ".png"))
+    r = framepack.fill(str(raw), str(hd), str(out))
+    assert r["added"] == 1 and r["indexed"] == 3
+    assert (out / (keys[0] + ".png")).read_bytes() == b"approved"
+    assert sorted((out / "roomlight.tsv").read_text().split()) == sorted(keys)

@@ -12,3 +12,5 @@
 - **Luci dalle maschere del gioco** (`gfx relight`): la zona calpestabile dice dov'è il pavimento, la maschera di profondità cosa sta davanti. Bastano per riflessi sul bagnato, ombre di contatto, lampade e aloni, in circa 1 secondo a scena e senza cambiare il disegno. È la parte più apprezzata nella revisione. Le luci si accendono dove il disegno ha una sorgente.
 - **Ordine**: ridisegno → toni → bande → luci → personaggi (con una leggera tinta della scena e l'ombra a terra).
 - **Tempi su CPU a 2 core, 8 GB**: scena 1120x528 ~4 min, posa 432x688 ~2,5 min, foglio 768x640 ~4 min con due riferimenti. Due modelli insieme esauriscono la memoria.
+- **Disegno nitido nel pacchetto ma sgranato in gioco**: la stanza ha una tavolozza un po' diversa da quella con cui il disegno è stato
+  registrato e il Layer torna all'originale. Va dichiarato in `roomlight.tsv`; `gfx pack-fill` lo fa per tutti i fotogrammi che aggiunge.
