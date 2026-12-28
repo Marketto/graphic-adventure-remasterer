@@ -120,6 +120,28 @@ def _read(path, np):
     return np.frombuffer(r.stdout, "<f4").reshape(-1, 2).copy()
 
 
+def damaged(folder):
+    """WAV files whose size is not the one they declare. Usual cause: a repository that marks every file as text and
+    turns line ends into CR LF on download; the notes become noise. Cure: clone with --no-checkout, write
+    `* -text` in .git/info/attributes, then check out."""
+    out = []
+    for base, _, names in os.walk(folder):
+        for n in names:
+            if n.lower().endswith(".wav"):
+                f = os.path.join(base, n)
+                with open(f, "rb") as h:
+                    head = h.read(12)
+                if head[:4] != b"RIFF" or abs(os.path.getsize(f) - struct.unpack("<I", head[4:8])[0] - 8) > 1:
+                    out.append(f)
+    return sorted(out)
+
+
+def _library(sfz):
+    """folder that holds the program and its samples"""
+    d = os.path.dirname(os.path.abspath(sfz))
+    return os.path.dirname(d) if os.path.basename(d).lower() == "programs" else d
+
+
 def playable(program, sfz, np, floor=.02):
     """set of keys that really sound: every key is played and measured (SFZ sets say nothing when a key is missing)"""
     with tempfile.TemporaryDirectory() as tmp:
@@ -175,6 +197,9 @@ def render(mid, spec, out, program, only=None):
         def play(name, p, events):
             nonlocal mix
             m, w = os.path.join(tmp, name + ".mid"), os.path.join(tmp, name + ".wav")
+            broken = damaged(_library(os.path.join(here, os.path.expandvars(p["sfz"]))))
+            if broken:
+                raise ValueError(f"{name}: {len(broken)} campioni rovinati, es. {broken[0]} (vedi audio_band.damaged)")
             ev = [(0, 0, (0xB0, int(k), v)) for k, v in p.get("cc", {}).items()] + events
             write_part(m, ev, total)
             sampler(program, os.path.join(here, os.path.expandvars(p["sfz"])), m, w, spec.get("seed", 7))

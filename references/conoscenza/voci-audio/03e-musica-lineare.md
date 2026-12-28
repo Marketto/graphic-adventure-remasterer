@@ -35,10 +35,12 @@ dice cosa si riusa.
   - controllo: `rstool.py audio notes-heard <mid> <rendering a campioni> <versioni...>`; cali fino al 15% per traccia accettati (all'ascolto: -10% approvato, -46% bocciato);
   - costo: ~4 min per 24 s su 2 core (il programma parte con un solo thread: va impostato);
   - il giudizio finale è d'ascolto, a pari LUFS, con un file per versione: su telefono un video unico può non comparire.
-- **Se "suona ancora MIDI", il problema è prima del modello**: suoni generici, dinamica piatta, nessun ambiente. Una ripassata fedele li conserva; una libera cambia canzone (giudizi d'ascolto su sei versioni). Strada in prova: `rstool.py audio band <mid> <json> --sampler <sfizz_render> --out <wav>`:
+- **Se "suona ancora MIDI", il problema è prima del modello**: suoni generici, dinamica piatta, nessun ambiente. Una ripassata fedele li conserva; una libera cambia canzone (giudizi d'ascolto su sei versioni). Strada approvata su un brano (band più ripassata a forza 0,9: "sembra una band vera"): `rstool.py audio band <mid> <json> --sampler <sfizz_render> --out <wav>`:
   - note originali suonate da strumenti veri registrati (raccolte SFZ, molte CC0: controllare la licenza di ognuna);
   - il tempo si misura dalle note (di solito dal basso), non dall'intestazione del file, che può essere falsa; poi si riconoscono griglia (dritta o shuffle) e giri;
   - ogni tasto dello strumento viene provato: le raccolte tacciono senza avvisi sui tasti mancanti; le frasi fuori estensione si spostano intere di ottava;
+  - i campioni scaricati da git possono arrivare rovinati (attributi che trattano l'audio come testo): le note diventano fruscio. Il comando lo controlla e si ferma; rimedio in `audio_band.damaged`;
+  - prima di consegnare, ogni strumento da solo (`--only`): energia sopra 5 kHz e fondo; un "suono sporco" si trova così, non nel missaggio;
   - la batteria aggiunta va dichiarata all'utente; ripassata del modello solo dopo, con la band come sorgente e riferimento (forza 0,9).
 - **Strumenti di stile solo come raddoppi**:
   - coro sulle note lunghe dei passaggi densi;

@@ -37,3 +37,10 @@ def test_drums_and_midi_file(tmp_path):
     b.write_part(f, [(1.0, 2, (0x90, 60, 90)), (1.5, 1, (0x80, 60, 0))], 2)
     (t, a, e, k), = m.note_list(f)
     assert (round(a, 3), round(e, 3), k) == (1.0, 1.5, 60)
+
+
+def test_damaged_samples_are_found(tmp_path):
+    good = b"RIFF" + (28).to_bytes(4, "little") + b"WAVE" + b"\n" * 24
+    (tmp_path / "ok.wav").write_bytes(good)
+    (tmp_path / "crlf.wav").write_bytes(good.replace(b"\n", b"\r\n"))
+    assert [os.path.basename(f) for f in b.damaged(str(tmp_path))] == ["crlf.wav"]

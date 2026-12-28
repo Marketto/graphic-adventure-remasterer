@@ -39,3 +39,5 @@ Ricerca su schede e classifiche, più **una prova d'ascolto in italiano** (sotto
 
 **Soluzione mista** possibile: protagonisti e scene forti con il servizio a pagamento, comparse e descrizioni in locale. Mai due fornitori per lo stesso personaggio.
 Le voci si inventano da una descrizione: mai clonare una persona reale senza il suo consenso.
+
+**Addestrare un modello proprio**: le uscite di ElevenLabs non si possono usare. La Prohibited Use Policy (elevenlabs.io/use-policy, letta il 28/12/2026) vieta di addestrare o migliorare modelli di IA con il servizio o con le sue uscite, anche solo inserendole in una raccolta di dati. Fonti possibili: raccolte di parlato con licenza adatta (controllarla per ognuna), oppure registrazioni di una persona consenziente. Leggere sempre la stessa clausola prima di usare qualunque servizio come maestro.
