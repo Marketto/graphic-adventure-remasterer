@@ -228,6 +228,24 @@ void AssetPack::loadSpriteIndex() {
 			_sprites[key] = e;
 	}
 	delete f;
+	loadSpriteFlags("gfx/spr/freeform.tsv", &SpriteEntry::freeform);
+	loadSpriteFlags("gfx/spr/roomlight.tsv", &SpriteEntry::roomLight);
+}
+
+void AssetPack::loadSpriteFlags(const Common::String &file, bool SpriteEntry::*flag) {
+	Common::SeekableReadStream *f = openFile(file);
+	if (!f)
+		return;
+	while (!f->eos() && !f->err()) {
+		Common::String line = f->readLine();
+		line.trim();
+		if (line.size() < 8 || line[0] == '#')
+			continue;
+		uint32 key = (uint32)strtoul(line.substr(0, 8).c_str(), nullptr, 16);
+		if (_sprites.contains(key))
+			_sprites[key].*flag = true;
+	}
+	delete f;
 }
 
 const SpriteEntry *AssetPack::sprite(uint32 key) const {

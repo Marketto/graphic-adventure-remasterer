@@ -23,6 +23,10 @@
      "motivo": "come sopra", "fonte": "https://huggingface.co/latent-consistency/lcm-lora-sdv1-5"},
     {"nome": "ControlNet 1.1 tile", "match": ["control_v11f1e_sd15_tile"], "ruolo": "mantiene la struttura nel ridisegno", "licenza": "OpenRAIL", "uso": "condizioni",
      "motivo": "come sopra", "fonte": "https://huggingface.co/lllyasviel/control_v11f1e_sd15_tile"},
+    {"nome": "ACE-Step 1.5", "match": ["acestep-v15", "ace-step-v1.5"], "ruolo": "ripassata del timbro sulla musica gia' resa dalle note (`cover-nofsq`), mai composizione", "licenza": "MIT", "uso": "ok",
+     "fonte": "https://huggingface.co/ACE-Step/Ace-Step1.5"},
+    {"nome": "MusicGen", "match": ["musicgen"], "ruolo": "generatore di musica", "licenza": "CC-BY-NC-4.0", "uso": "escluso",
+     "motivo": "pesi solo per uso non commerciale", "fonte": "https://huggingface.co/facebook/musicgen-melody"},
     {"nome": "APISR", "match": ["apisr"], "ruolo": "upscaler usato in passato", "licenza": "pesi: solo uso accademico (README); codice: MITNC-1.0", "uso": "escluso",
      "motivo": "gli autori destinano i pesi al solo uso accademico", "fonte": "https://github.com/Kiteretsu77/APISR"}
   ]

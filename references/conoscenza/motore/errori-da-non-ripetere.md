@@ -21,3 +21,6 @@
 - Mettere un token, o qualunque dato derivato dal gioco, in pagine, rami o Release pubblici.
 - Dichiarare un test superato senza averlo eseguito, o una versione rilasciata prima della CI verde e degli asset verificati.
 - Spostare o riutilizzare un tag già pubblicato.
+- Provare un gioco nuovo con il motore di un remaster precedente invece del Remaster Layer: dimostra che gli asset funzionano, non che la suite basta.
+- Collaudare il Layer solo con i test sintetici: un gioco vero ha fatto emergere sagome, palette per stanza, puntatori minuscoli e un costo per fotogramma vicino al tick.
+- Lasciare in un motore modificato pezzi di prova: il driver di test del gioco resta nel repository privato.

@@ -43,6 +43,8 @@ struct WideInfo {
 struct SpriteEntry {
 	uint16 palette;
 	uint16 w, h;
+	bool freeform = false;		///< gfx/spr/freeform.tsv: the picture has its own outline
+	bool roomLight = false;		///< gfx/spr/roomlight.tsv: lit by the palette of the scene
 };
 
 /**
@@ -112,6 +114,7 @@ private:
 	bool hasImage(const Common::String &relPathNoExt) const;
 	void loadManifest();
 	void loadSpriteIndex();
+	void loadSpriteFlags(const Common::String &file, bool SpriteEntry::*flag);
 };
 
 } // End of namespace Remaster

@@ -387,3 +387,116 @@ def diagnose(midis=(), table=None, fixes=None, audio=(), compare=False, start=0.
     out["warnings"] = [f"{r['file']} canale {c}: {w}" for r in out["midi"] for c, row in r["channels"].items()
                        for w in row["warnings"]]
     return out
+
+
+# ------------------------------------------------------------------ linear music from the notes
+def note_list(path):
+    """[(track, start_s, end_s, pitch)] of a standard MIDI file, in order of start"""
+    midi = read_midi(path)
+    sec, out = _seconds_of(midi), []
+    for k, evs in enumerate(midi["tracks"]):
+        on = {}
+        for t, ev in evs:
+            kind = ev[0] & 0xF0
+            if kind not in (0x80, 0x90):
+                continue
+            key = (ev[0] & 15, ev[1])
+            if key in on:
+                out.append((k, sec(on.pop(key)), sec(t), ev[1]))
+            if kind == 0x90 and ev[2]:
+                on[key] = t
+    return sorted(out, key=lambda n: n[1])
+
+
+def arrange(src, dst, parts):
+    """Instruments for a MIDI whose tracks have none (or the wrong ones): parts is
+    {track: [{"program": gm, "volume": 0-127, "pan": 0-127, "octave": 0, "reverb": 0-127}, ...]}.
+    Every layer plays the notes of its track, at most octaves apart: nothing is invented. Tracks
+    not listed are kept as they are. Returns the count that proves it."""
+    midi = read_midi(src)
+    parts = {int(k): v for k, v in parts.items()}
+    sounding = {k for k, evs in enumerate(midi["tracks"]) if any(e[0] & 0xF0 == 0x90 for _, e in evs)}
+    unknown = sorted(set(parts) - sounding)
+    if unknown:
+        raise ValueError(f"tracce senza note: {unknown}; con note: {sorted(sounding)}")
+    taken = {e[0] & 15 for k in sounding - set(parts) for _, e in midi["tracks"][k] if e[0] < 0xF0}
+    free = [c for c in range(16) if c != DRUM_CHANNEL and c not in taken]
+    if sum(len(v) for v in parts.values()) > len(free):
+        raise ValueError(f"troppi strati: canali liberi {len(free)}")
+    tracks = []
+    for k, evs in enumerate(midi["tracks"]):
+        if k not in parts:
+            tracks.append(evs)
+            continue
+        tracks.append([(t, e) for t, e in evs if e[0] >= 0xF0 and e[:2] != b"\xff\x2f"])  # tempo, names
+        for lay in parts[k]:
+            c, up = free.pop(0), 12 * lay.get("octave", 0)
+            new = [(0, bytes([0xC0 | c, lay["program"]]))]
+            for cc, name, default in ((7, "volume", 100), (10, "pan", 64), (91, "reverb", 40)):
+                new.append((0, bytes([0xB0 | c, cc, lay.get(name, default)])))
+            for t, e in evs:
+                kind = e[0] & 0xF0
+                if kind in (0x80, 0x90):
+                    if not 0 <= e[1] + up <= 127:
+                        raise ValueError(f"traccia {k}: nota {e[1]} fuori estensione con ottava {up // 12:+d}")
+                    new.append((t, bytes([kind | c, e[1] + up, e[2]])))
+                elif e[0] < 0xF0 and kind != 0xC0 and not (kind == 0xB0 and e[1] in (7, 10, 91)):
+                    new.append((t, bytes([kind | c]) + e[1:]))
+            tracks.append(new)
+    write_midi(dst, {"format": 1, "division": midi["division"], "tracks": tracks})
+    # proof, on the file just written: same instants and pitch classes as the source
+    def instants(p):
+        return {(round(n[1], 3), n[3] % 12) for n in note_list(p)}
+    a, b = instants(src), instants(dst)
+    return {"written": dst, "notes": len(note_list(src)), "missing": len(a - b), "extra": len(b - a)}
+
+
+def heard(midi_path, audio_files, start=0.0, duration=30.0, limit=0.15):
+    """How many notes of the MIDI can still be recognised in a recording of the same passage (an AI
+    cover, a new arrangement...), per track: a note counts when its pitch class is among the three
+    strongest while it sounds. The first file is the reference (a rendering of the MIDI): the method
+    misses some notes even there, so the others are judged against it. ok: no track loses more
+    than `limit` (the default comes from listening tests: -10% was accepted, -46% refused). The control shows the score of the same music at the wrong pitch."""
+    np = _numpy()
+    step = 512 / 22050      # seconds between two spectra
+    notes = [(k, a - start, b - start, p) for k, a, b, p in note_list(midi_path)
+             if a >= start and a < start + duration - 0.5]
+    if not notes:
+        raise ValueError("nessuna nota nel tratto scelto")
+
+    def chroma(path):
+        x, rate = _samples(path, 22050, 0.0, duration)
+        size, hop = int(rate * .37), rate * step
+        x = np.pad(x, size // 2)
+        win, freq = np.hanning(size), np.fft.rfftfreq(size, 1 / rate)
+        at = [int(i * hop) for i in range(int((len(x) - size) / hop) + 1)]
+        mag = np.stack([np.abs(np.fft.rfft(x[i:i + size] * win)) for i in at], axis=1).astype(np.float32)
+        c = np.zeros((12, mag.shape[1]))
+        for m in range(33, 96):
+            f = 440 * 2 ** ((m - 69) / 12)
+            a, b = np.searchsorted(freq, [f * 2 ** (-.4 / 12), f * 2 ** (.4 / 12)])
+            c[m % 12] += mag[a:max(b, a + 1)].max(0)
+        return c / (c.max(0) + 1e-6)
+
+    def score(c, shift=0):
+        t = np.arange(c.shape[1]) * step
+        want = np.zeros_like(c)
+        for _, a, b, p in notes:
+            want[(p + shift) % 12, (t >= a) & (t < max(b, a + .12))] = 1
+        lag = max(range(-22, 23), key=lambda n: (np.roll(want, n, 1) * c).sum()) * step
+        hit = {}
+        for k, a, b, p in notes:
+            j = (t >= a + .02 + lag) & (t < max(b, a + .15) + lag)
+            if j.any():
+                v = c[:, j].mean(1)
+                hit.setdefault(k, []).append((v > v[(p + shift) % 12]).sum() < 3)
+        return {k: round(float(np.mean(v)), 3) for k, v in sorted(hit.items())}, round(lag * 1000)
+
+    out, ref = {"notes": len(notes), "files": []}, None
+    for path in audio_files:
+        c = chroma(path)
+        kept, lag = score(c)
+        ref = ref or kept
+        out["files"].append({"file": path, "heard": kept, "delay_ms": lag, "wrong_pitch": score(c, 6)[0],
+                             "ok": all(kept.get(k, 0) >= v - limit for k, v in ref.items())})
+    return out

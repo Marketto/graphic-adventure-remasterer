@@ -96,10 +96,13 @@ piattaforme video, DeepFilterNet per il restauro del parlato originale.
 ## Stato delle verifiche
 - `tools/`: test automatici su dati sintetici (`python -m pytest tools/tests`), tutti verdi; un
   test controlla anche che skill, agenti e documenti citino solo comandi, opzioni e file esistenti.
-- Remaster Layer: si applica su ScummVM `5d13ee16`, compila, collega, 416/416 test di `make test`
-  verdi (10 nuovi: chiavi, composizione, 16:9/mouse, scorrimento sub-pixel, fondali localizzati,
+- Remaster Layer: si applica su ScummVM `5d13ee16`, compila, collega, 418/418 test di `make test`
+  verdi (12 nuovi: chiavi, composizione, 16:9/mouse, scorrimento sub-pixel, fondali localizzati,
   allungamento per pixel non quadrati: dimensioni e 16:9, righe filtrate, mouse, pixel quadrati
-  invariati).
+  invariati; sagoma, luce e bordi degli sprite; ricomposizione parziale uguale a quella intera).
+- Prova del Layer su un secondo gioco vero (320x200, 32 colori, motore senza back buffer): due stanze
+  con fondali e personaggio HD, 16:9, toggle; senza pacchetto 105 fotogrammi su 105 identici
+  all'originale; ricomposizione parziale identica a quella intera su 589 fotogrammi.
 - Build Linux in modalità release verificata; Windows, macOS, Web e Android da provare al primo
   giro di CI.
 - Prova reale della Fase 1 su un secondo gioco senza Layer: estrazione con adattatore, inventario,

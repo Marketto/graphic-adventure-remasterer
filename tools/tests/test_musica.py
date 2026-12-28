@@ -256,3 +256,56 @@ def test_backends_library_counts(monkeypatch):
     assert b["fluidsynth_sf3"] is None          # no ldd: unknown, not False
     monkeypatch.setattr(audio, "_libfluidsynth", lambda: None)
     assert audio.backends()["fluidsynth"] is False
+
+
+# ------------------------------------------------------------------ linear music from the notes
+def two_tracks(path):
+    """melody and bass on two tracks, no instrument assigned"""
+    mel = [72, 74, 76, 79, 77, 76, 74, 71] * 2
+    bass = [48, 48, 53, 53, 55, 55, 48, 48] * 2
+    tracks = [[(0, b"\xff\x51\x03\x07\xa1\x20")]]
+    for ch, line in enumerate((mel, bass)):
+        tracks.append([(k * 96 + d, bytes([0x90 | ch, p, v])) for k, p in enumerate(line) for d, v in ((0, 100), (90, 0))])
+    return audio_midi.write_midi(str(path), {"format": 1, "division": 96, "tracks": tracks})
+
+
+def render(path, notes, shift=0):
+    """sine waves for a list of notes"""
+    n = int(22050 * 9)
+    x = np.zeros(n)
+    for _k, a, b, p in notes:
+        i, j = int(a * 22050), int(b * 22050)
+        x[i:j] += np.sin(2 * np.pi * 440 * 2 ** ((p + shift - 69) / 12) * np.arange(j - i) / 22050) * .2
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1), w.setsampwidth(2), w.setframerate(22050)
+        w.writeframes((x * 32767).astype("<i2").tobytes())
+    return str(path)
+
+
+def test_arrange_only_doubles_the_notes(tmp_path):
+    src, dst = two_tracks(tmp_path / "a.mid"), str(tmp_path / "b.mid")
+    parts = {"1": [{"program": 66}, {"program": 59, "octave": 1}], "2": [{"program": 32, "volume": 110}]}
+    r = audio_midi.arrange(src, dst, parts)
+    assert (r["notes"], r["missing"], r["extra"]) == (32, 0, 0)
+    new = audio_midi.note_list(dst)
+    assert len(new) == 48 and {n[3] for n in new} >= {84, 72, 48}
+    programs = {e[1] for t in audio_midi.read_midi(dst)["tracks"] for _, e in t if e[0] & 0xF0 == 0xC0}
+    assert programs == {66, 59, 32}
+    with pytest.raises(ValueError, match="senza note"):
+        audio_midi.arrange(src, dst, {"0": [{"program": 1}]})
+    with pytest.raises(ValueError, match="fuori estensione"):
+        audio_midi.arrange(src, dst, {"1": [{"program": 1, "octave": 5}]})
+
+
+@need_ffmpeg
+def test_notes_heard_tells_a_faithful_version_from_an_invented_one(tmp_path):
+    mid = two_tracks(tmp_path / "a.mid")
+    notes = audio_midi.note_list(mid)
+    ref, same = render(tmp_path / "ref.wav", notes), render(tmp_path / "same.wav", notes)
+    # another bass, a tritone away: the melody is kept
+    other = render(tmp_path / "other.wav", [(k, a, b, p + 6 if k == 2 else p) for k, a, b, p in notes])
+    r = json.loads(_cli.run(["audio", "notes-heard", mid, ref, same, other, "--duration", "8"], check=True).stdout)
+    a, b, c = r["files"]
+    assert a["ok"] and b["ok"] and not c["ok"]
+    assert a["heard"]["1"] > .9 and a["heard"]["2"] > .9
+    assert c["heard"]["2"] < .4 < c["heard"]["1"]

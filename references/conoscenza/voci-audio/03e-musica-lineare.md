@@ -24,6 +24,14 @@ dice cosa si riusa.
 - **Non inventare note**:
   - ogni nota aggiunta è una nota del brano nello stesso istante, al massimo spostata di ottava, e lo spostamento vale per tutta la frase;
   - una riserva raccoglie le note che nessuno strato usa.
+- **MIDI senza strumenti assegnati** (nessun program change): le note sono esatte, i timbri li sceglie il remaster. `rstool.py audio midi-arrange <mid> --parts <json> --out <mid>` dà a ogni traccia uno o più strumenti, solo raddoppi e ottave, e conta note mancanti ed estranee (devono essere 0).
+- **Ripassata con un modello locale** (ACE-Step 1.5, pesi MIT, `acestep.cpp` su CPU), sopra il rendering a campioni, mai al suo posto:
+  - la modalità cover normale ricompone il brano (note riconosciute vicine al caso): scartata;
+  - si usa la cover sui latenti dell'audio di partenza (`cover-nofsq`), con lo stesso audio come sorgente e come riferimento;
+  - forza 1,0 = quasi solo timbro più brillante; **0,75 = scelta dall'utente all'ascolto**; 0,5 = si allontana troppo e non piace;
+  - controllo: `rstool.py audio notes-heard <mid> <rendering a campioni> <versioni...>`; cali fino al 15% per traccia accettati (all'ascolto: -10% approvato, -46% bocciato);
+  - costo: ~4 min per 24 s su 2 core (il programma parte con un solo thread: va impostato);
+  - il giudizio finale è d'ascolto, a pari LUFS, con un file per versione: su telefono un video unico può non comparire.
 - **Strumenti di stile solo come raddoppi**:
   - coro sulle note lunghe dei passaggi densi;
   - tremolo di uno strumento popolare a pizzico sulla melodia;

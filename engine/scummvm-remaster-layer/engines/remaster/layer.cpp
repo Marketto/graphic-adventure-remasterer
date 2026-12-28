@@ -173,6 +173,7 @@ void Layer::setBackground(const Common::String &scene, const Graphics::Surface &
 void Layer::beginScene(int bbW, int bbH) {
 	_comp->beginScene(bbW, bbH);
 	_ids = _comp->ids();
+	_under = _comp->under();
 	_idW = _comp->idPitch();
 	_idH = bbH;
 	_slot = 0;
@@ -210,8 +211,12 @@ bool Layer::addText(int f, int x, int y, const Common::String &s, byte color, by
 void Layer::show(int scrollX256) {
 	if (!_bb)
 		return;
+	const uint32 start = g_system->getMillis();
 	const Graphics::Surface &out = _comp->compose(*_bb, scrollX256, _scrollY);
-	g_system->copyRectToScreen(out.getPixels(), out.pitch, 0, 0, out.w, out.h);
+	debug(3, "Remaster: frame composed in %u ms", g_system->getMillis() - start);
+	const Common::Pair<int, int> rows = _comp->changedRows();
+	if (rows.first < rows.second)
+		g_system->copyRectToScreen(out.getBasePtr(0, rows.first), out.pitch, 0, rows.first, out.w, rows.second - rows.first);
 	g_system->updateScreen();
 }
 
@@ -280,6 +285,19 @@ bool Layer::handleEvent(Common::Event &ev) {
 void Layer::warpMouse(int x, int y) {
 	Common::Point p = _comp->toScreen(Common::Point(x, y));
 	g_system->warpMouse(p.x, p.y);
+}
+
+void Layer::setCursor(const byte *pixels, int w, int h, int hotX, int hotY, byte keyColor) {
+	const int S = scale(), ow = w * S;
+	const int oh = MAX<int>(1, (h * _comp->outputHeight() + _desc.screenH / 2) / _desc.screenH);
+	Common::Array<byte> big(ow * oh);
+	for (int y = 0; y < oh; y++) {
+		const byte *row = pixels + y * h / oh * w;
+		for (int x = 0; x < ow; x++)
+			big[y * ow + x] = row[x / S];
+	}
+	const Graphics::PixelFormat clut8 = Graphics::PixelFormat::createFormatCLUT8();
+	CursorMan.replaceCursor(&big[0], ow, oh, hotX * S + S / 2, (hotY * 2 + 1) * oh / (h * 2), keyColor, &clut8);
 }
 
 // ---------------------------------------------------------------------------
