@@ -117,3 +117,45 @@ def fill(raw_dir, hd_dir, out_dir, scale=3):
     with open(path, "w", encoding="utf-8") as f:
         f.write("".join(ln + "\n" for ln in have + [k for k in sorted(entries) if k not in seen]))
     return {"added": len(added), "indexed": len(entries), "without_picture": missing, "wrong_size_or_key": wrong}
+
+
+def small(spec_path, folder, out_dir, k=3):
+    """the far-away version of a character, taken frame for frame from the big approved drawings: enlarging a figure thirty
+    pixels high only gives blots. spec: {groups: [{name, frames: [{raw, big}]}]}, the same pose in both.
+    One size and one position per group, so the figure does not jump. Writes the pictures in `folder`, then packs them."""
+    base = os.path.dirname(os.path.abspath(spec_path))
+    with open(spec_path, encoding="utf-8") as f:
+        spec = json.load(f)
+    at = lambda p: p if os.path.isabs(p) else os.path.join(base, p)  # noqa: E731
+    os.makedirs(folder, exist_ok=True)
+    done = []
+    for g in spec["groups"]:
+        raws = [rawframe.read_raw(at(fr["raw"])) for fr in g["frames"]]
+        bigs = [Image.open(at(fr["big"])).convert("RGBA") for fr in g["frames"]]
+        a = np.array([_marks(r.pixels != r.transparent, 1) for r in raws])
+        b = np.array([_marks(np.asarray(i.getchannel("A")) > 127, 1) for i in bigs])
+        s = float(np.median(a[:, 1] - a[:, 0]) / np.median(b[:, 1] - b[:, 0])) * k * g.get("scale", 1)
+        tx = float(np.median(a[:, 2] * k - b[:, 2] * s))
+        ty = float(np.median(a[:, 1] * k - b[:, 1] * s))
+        frames = []
+        for fr, r, im in zip(g["frames"], raws, bigs):
+            z = 4                                   # drawn four times larger, then averaged: thin lines stay even
+            p = np.asarray(im).astype(np.float32)
+            p[..., :3] *= p[..., 3:] / 255
+            pre = Image.fromarray(p.round().astype(np.uint8), "RGBA")
+            pre = pre.resize((max(1, round(im.width * s * z)), max(1, round(im.height * s * z))), Image.LANCZOS if s * z > 1 else Image.BOX)
+            page = Image.new("RGBA", (r.w * k * z, r.h * k * z))
+            page.paste(pre, (round(tx * z), round(ty * z)))
+            q = np.asarray(page.resize((r.w * k, r.h * k), Image.BOX)).astype(np.float32)
+            q = np.dstack([(q[..., :3] / np.maximum(q[..., 3:], 1) * 255).clip(0, 255), q[..., 3:]])
+            path = os.path.abspath(os.path.join(folder, r.key + ".png"))
+            Image.fromarray(q.round().astype(np.uint8), "RGBA").save(path)
+            frames.append({"raw": os.path.abspath(at(fr["raw"])), "image": path})
+        done.append({"name": g.get("name", ""), "frames": frames})
+    tmp = os.path.join(folder, "pack.json")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"freeform": True, "roomlight": True, "groups": done}, f)
+    try:
+        return pack(tmp, out_dir)
+    finally:
+        os.remove(tmp)

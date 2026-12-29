@@ -228,3 +228,22 @@ def test_pack_fill_adds_only_what_is_missing(tmp_path):
     assert r["added"] == 1 and r["indexed"] == 3
     assert (out / (keys[0] + ".png")).read_bytes() == b"approved"
     assert sorted((out / "roomlight.tsv").read_text().split()) == sorted(keys)
+
+
+def test_small_version_comes_from_the_big_drawings(tmp_path):
+    from remaster_tools import framepack, rawframe
+    frames = []
+    for k in range(3):
+        px = np.zeros((32, 16), np.uint8)
+        px[2:32, 5 + k % 2:10 + k % 2] = k + 1
+        r = rawframe.RawFrame(16, 32, 0, bytes(range(256)) * 3, px)
+        rawframe.write_raw(str(tmp_path / f"{k}.raw"), r)
+        big = Image.new("RGBA", (480, 640))
+        big.paste((200, 40, 30, 255), (200, 20, 280, 620))
+        big.save(tmp_path / f"{k}.png")
+        frames.append({"raw": f"{k}.raw", "big": f"{k}.png"})
+    (tmp_path / "s.json").write_text(json.dumps({"groups": [{"name": "right", "frames": frames}]}))
+    g = framepack.small(str(tmp_path / "s.json"), str(tmp_path / "d"), str(tmp_path / "o"))["groups"][0]
+    assert g["cut_at_the_border"] == [] and abs(g["feet_off"]) < .5
+    im = Image.open(next((tmp_path / "o").glob("*.png")))
+    assert im.size == (48, 96) and im.getbbox()[1] in (5, 6, 7) and im.getpixel(((im.getbbox()[0] + im.getbbox()[2]) // 2, 50)) == (200, 40, 30, 255)
