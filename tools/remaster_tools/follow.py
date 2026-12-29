@@ -249,7 +249,7 @@ def flex(rows, h, t):
 
 def still(spec_path, out):
     """for drawings that no skeleton moves (two poses for a front walk, a figure that stands and breathes):
-    {"path": {"x": [pixels, phase, times], "y": [...]}, "follow": [regions], "flex": [...], "frames": [{"image", "t", "out"}, ...]}
+    {"path": {"x": [pixels, phase, times], "y": [...]}, "follow": [regions], "flex": [...], "tilt": [...], "frames": [{"image", "t", "out"}, ...]}
     `path` is how the body goes in one cycle: [pixels, instant of the peak, times per cycle]. End `flex` with [height of the feet, 0, 0]. A frame may have its own `follow`"""
     import json
 
@@ -262,7 +262,7 @@ def still(spec_path, out):
     os.makedirs(out, exist_ok=True)
     k = np.arange(N) / N
     wave = lambda v: v[0] * np.cos(TAU * v[2] * (k - v[1])) if v else np.zeros(N)  # noqa: E731
-    p, rows, done, cut = s.get("path", {}), s.get("flex"), [], []
+    p, rows, lean, done, cut = s.get("path", {}), s.get("flex"), s.get("tilt"), [], []
     if any(v and int(v[2]) != v[2] for v in p.values()):
         raise ValueError("path: quante volte per ciclo dev'essere un numero intero, o il ciclo non si chiude")
     names = [q.get("out") or os.path.basename(q["image"]) for q in s["frames"]]
@@ -275,9 +275,11 @@ def still(spec_path, out):
     for q, name in zip(s["frames"], names):
         img = _open(os.path.join(base, q["image"]))
         o = Follow(img, q.get("follow", s.get("follow", [])), base).drive(path).at(q["t"])
-        if rows:
+        if rows or lean:
             y, x = np.mgrid[0:o.shape[0], 0:o.shape[1]].astype(float)
-            o = _sample(o, x - flex(rows, o.shape[0], q["t"])[:, None], y)
+            x -= flex(rows, o.shape[0], q["t"])[:, None]
+            c = np.average(np.arange(o.shape[1]), weights=o[..., 3].sum(0) + 1e-9)          # shoulders and hips lean around the axis of the figure
+            o = _sample(o, x, y - np.radians(flex(lean, o.shape[0], q["t"]))[:, None] * (x - c))
         a = o[..., 3:].clip(0, 1)
         im = np.dstack([o[..., :3] / np.maximum(a, 1e-4) * (a > 0), a * 255]).clip(0, 255).round().astype(np.uint8)
         if im[:, [0, -1], 3].max() > 128 or im[[0, -1], :, 3].max() > 128:

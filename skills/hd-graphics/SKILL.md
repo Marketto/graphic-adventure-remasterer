@@ -100,8 +100,8 @@ motore che l'HD sia stato caricato: un'edizione con dimensioni diverse lo fa sca
 - **Camminate e altre animazioni ridisegnate**: non si genera ogni fotogramma. `gfx walk` piega lungo le ossa i disegni approvati, con
   **un solo movimento 3D per tutte le direzioni**, a quanti fotogrammi servono. Procedura:
   `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/hd-graphics-animazioni.md`; misure e lezioni: `conoscenza/grafica/16-animazioni-con-lo-scheletro.md`.
-- **Mai una figura rigida**: movimento fluido, corpo che si flette, capelli e vestiti che seguono in ritardo (`follow` e `flex` in `gfx walk`, `gfx follow` per le pose senza scheletro).
-  Per ogni personaggio si elenca ciò che deve muoversi: passo 3b di `hd-graphics-animazioni.md`.
+- **Mai una figura rigida, busto compreso**: movimento fluido, petto che si apre, spalle e bacino che si contrastano (`life`), capelli e vestiti che seguono in
+  ritardo (`follow`). Tutte le tecniche di movimento sono nella tabella in testa a `hd-graphics-animazioni.md`: per ogni personaggio si passano una per una.
 - Prima l'uso: solo i fotogrammi che il gioco carica (`usage scan` o `dumpall` del driver); spesso
   la maggior parte di quelli senza HD sta in file mai caricati.
 - Pipeline (`gfx.remaster_sprite`), quella che ha funzionato meglio in pratica:

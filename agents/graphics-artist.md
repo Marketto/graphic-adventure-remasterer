@@ -11,6 +11,7 @@ trattamenti deterministici calcolati dalla sagoma (niente generazione AI per fot
 ridisegno guidato dai ritratti (`gfx ref-pack`) se l'utente l'ha scelto dopo la prova sul ciclo completo.
 Tra una posa e l'altra misura i segmenti del corpo (`gfx pose-check`), non l'altezza totale; scritte, loghi e tatuaggi su corpo e vestiti con `gfx decal`; luci delle scene con `gfx relight`.
 Animazioni ridisegnate con `gfx walk` (scheletro sui disegni approvati), mai un fotogramma generato alla volta.
+Prima di animare leggi la tabella delle tecniche in `references/skill-dettagli/hd-graphics-animazioni.md` e passale una per una; `stiff` nel rapporto = busto rigido, da correggere.
 Ogni posa ridisegnata ha la sua scheda (`gfx pose-card`): si scrive cosa fanno mani, braccia e testa guardando l'originale, e si controlla dopo.
 Ogni ingrandimento passa da `gfx details`: occhi, puntini, rivetti e fili persi tornano; volti e scritte cambiati si ridisegnano.
 Prima delle pose la scheda di identità: si cercano ritratti, primi piani e schermate intere del personaggio e se ne scrivono segni, trucco, vestiti e colori.

@@ -295,3 +295,52 @@ def test_small_version_of_somebody_who_walks_away(tmp_path):
         got = np.asarray(Image.open(tmp_path / "o" / f"{r.key}.png").getchannel("A").resize((r.w, r.h), Image.BOX)) > 127
         want = r.pixels > 0
         assert (got & want).sum() / (got | want).sum() > .85
+
+
+def _side(puppet, **more):
+    s = json.loads(puppet.read_text())
+    v = next(k for k, x in s["views"].items() if "spine" in x)
+    s["views"] = {v: {**s["views"][v], **more}}
+    f = os.path.join(os.path.dirname(str(puppet)), "life.json")
+    json.dump(s, open(f, "w"))
+    fn = walk.load(f)[0][v]
+    return getattr(fn, "func", fn).__self__
+
+
+def test_a_trunk_that_moves_as_one_piece_is_reported(puppet):
+    assert walk.alive(_side(puppet)) < walk.STIFF < walk.alive(_side(puppet, life=1.5))
+    assert walk.alive(_side(puppet, life=.5)) < walk.alive(_side(puppet, life=1)) < walk.alive(_side(puppet, life=1.5))
+
+
+def test_what_is_written_wins_over_life(puppet):
+    v = _side(puppet, life=1, squash=[0, 0])
+    assert v.s["squash"] == [0, 0] and v.s["chest"]["near"] < v.s["chest"]["far"]
+
+
+def test_arms_and_what_hangs_stay_on_a_living_trunk(puppet):
+    """drawing and points go to the same place, or the arm comes off the shoulder"""
+    v = _side(puppet, life=1.5)
+    y, x = int(v.s["spine"]["shoulder"]), 60
+    dot = np.zeros((*v.shape[:2], 4), np.float32)
+    dot[y - 1:y + 2, x - 1:x + 2] = 1
+    for t in (0, .2, .55, .8):
+        f = v._spine(t)
+        a = v._bent(dot, f)[..., 3]
+        yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
+        px, py = v._at(x, y, f)
+        assert abs((a * xx).sum() / a.sum() - px) < .7 and abs((a * yy).sum() / a.sum() - py) < .7
+
+
+def test_slivers_beside_an_arm_go_and_a_hand_stays():
+    a = np.zeros((200, 100, 4), np.float32)
+    a[10:150, 20:60] = (14, 14, 14, 1)
+    a[14:146, 24:56] = (240, 150, 60, 1)                 # the arm, with its ink
+    a[70:74, 30:50] = (14, 14, 14, 1)
+    a[80:90, 30:40] = (90, 40, 30, 1)                    # a dark palm in the middle: another colour, not on the cut
+    a[100:140, 60:80] = (14, 14, 14, 1)
+    a[104:114, 73:80] = (60, 120, 200, 1)                # trousers caught by the mask
+    cut = np.zeros(a.shape[:2], bool)
+    cut[90:150, 76:82] = True
+    o = walk._crumbs(a, cut, 5)
+    assert o[109, 76, 3] < .05 and o[125, 78, 3] < .05
+    assert np.allclose(o[85, 35], a[85, 35], atol=.01) and np.allclose(o[30, 21], a[30, 21], atol=.2)
