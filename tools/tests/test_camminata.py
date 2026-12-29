@@ -113,6 +113,28 @@ def test_a_limb_can_be_its_own_picture_and_long_shoes_are_not_cut(puppet, tmp_pa
     assert x.max() - x.min() >= 45
 
 
+def test_three_quarters_have_two_different_sides(puppet):
+    s = json.loads(puppet.read_text())
+    v = s["views"]["right"]
+    im = Image.new("RGBA", (120, 176))
+    ImageDraw.Draw(im).rectangle([36, 40, 44, 100], fill=(20, 230, 230, 255))                 # the other sleeve has its own colour
+    im.save(puppet.parent / "arm_far.png")
+    v["far_arm"] = {"image": "arm_far.png", "joints": v["arm"]["joints"]}
+    v["far_hip"] = [v["leg"]["joints"][0][0] + 14, v["leg"]["joints"][0][1]]
+    own = json.loads(json.dumps(v))
+    own["faces"] = "left"
+    s["views"]["left"] = own
+    p = puppet.parent / "w3.json"
+    p.write_text(json.dumps(s))
+    views, plain = walk.load(str(p))[0], walk.load(str(puppet))[0]["right"](.25)
+    f = views["right"](.25)
+    cyan = lambda a: ((a[..., 3] > .5) & (a[..., 1] > 1.5 * a[..., 0].clip(1)) & (a[..., 2] > 120) & (abs(a[..., 1] - a[..., 2]) < 12)).sum()  # noqa: E731
+    assert cyan(f) > 40 and cyan(plain) == 0
+    feet = lambda a: np.ptp(np.where(a[-30:, :, 3].max(0) > .5)[0])  # noqa: E731
+    assert feet(f) != feet(plain)
+    assert np.allclose(views["left"](.25), f[:, ::-1], atol=1e-3)                              # prepared facing right, shown facing left
+
+
 def test_the_face_looks_around(puppet):
     s = json.loads(puppet.read_text())
     s["motion"] = {**STEP, "look": {"phase": 0, "head": 20, "lid": 0, "blink": 1}, "weight": {"shoulders": 0, "pelvis": 0, "sway": 0}, "spine": {"bounce": 0}}
