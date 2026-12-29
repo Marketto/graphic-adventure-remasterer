@@ -129,6 +129,9 @@ def faithful(new, ref, out, low=.09, high=.15, sigma=.0075, restore=()):
     k = max(3, round(w / 107) | 1)
     m = ((_blur(ndi.maximum_filter(e, k), w / 240) - low) / (high - low)).clip(0, 1)
     m = m * m * (3 - 2 * m)
+    # flat black around a vignette stays black: the model hatches over it
+    black = ndi.binary_opening(r.max(2) < .035, iterations=max(2, w // 160))
+    m = np.maximum(m, _blur(black.astype(np.float32), w / 960))
     if restore:
         z = np.zeros((h, w), np.float32)
         for x0, y0, x1, y1 in restore:

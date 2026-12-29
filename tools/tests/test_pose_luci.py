@@ -176,6 +176,7 @@ def test_faithful_keeps_strokes_and_undoes_inventions(tmp_path):
     new = np.clip(ref.astype(int) + (40, 60, 20), 0, 255).astype(np.uint8)      # other colours
     new[40:260:20, 20:200] = (30, 20, 20)                                       # thin strokes: welcome
     new[100:200, 330:390] = (240, 240, 60)                                      # something that was not there
+    ref[:, :12], new[100:200:8, 2:12] = 0, 60                                   # black border, hatched by the model
     new[250:256, 420:426] = (90, 20, 20)                                        # a small one, found by eye
     Image.fromarray(ref).save(tmp_path / "ref.png")
     Image.fromarray(new).save(tmp_path / "new.png")
@@ -183,5 +184,6 @@ def test_faithful_keeps_strokes_and_undoes_inventions(tmp_path):
     o = np.asarray(Image.open(tmp_path / "o.png")).astype(int)
     assert 0 < r["from_original"] < .5
     assert abs(o[150, 360] - ref[150, 360]).max() < 6 and abs(o[252, 423] - ref[252, 423]).max() < 6
+    assert o[:, 2:9].max() < 8
     assert o[60, 100].sum() < ref[60, 100].sum() - 60          # the stroke is there
     assert abs(o[50, 100] - ref[50, 100]).max() < 25           # on the colour of the original
