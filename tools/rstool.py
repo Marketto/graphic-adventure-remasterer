@@ -66,6 +66,12 @@ def _klein(path):
     return path
 
 
+def cmd_aspect_verify(a):
+    res = _friendly(lambda: platforms.aspect_verify(project.load("."), a.w, a.h, a.shots, a.engine))
+    out(res)
+    return 0 if res["ok"] else 1
+
+
 def cmd_aspect_auto(a):
     res = platforms.aspect_auto(a.platform, a.w, a.h, a.year, a.art, a.evidence, a.measure, a.sheet)
     if a.record:
@@ -406,7 +412,8 @@ def main(argv=None):
     x.add_argument("--out", help="read e audit: foglio da guardare; identity: riferimento per il modello; recolour: disegno corretto")
     x.add_argument("--by", help="confirm: chi ha guardato")
     x.add_argument("--mark", nargs="*", default=[], help="recolour: segni troppo piccoli per il modello, x,y,diametro,#colore (un neo, un orecchino)")
-    x.set_defaults(fn=lambda a: out(_friendly(posecard.command, a.action, a.card, a.ids, a.out, a.by, a.mark)))
+    x.set_defaults(fn=lambda a: out(_friendly(lambda: (a.action == "prompt" and os.path.exists(project.FILE) and platforms.stretch_of(project.load(".")),
+                                                    posecard.command(a.action, a.card, a.ids, a.out, a.by, a.mark))[1])))
     x = sg.add_parser("relight", help="luci, riflessi e ombre calcolati dalle maschere del gioco")
     x.add_argument("src"); x.add_argument("spec"); x.add_argument("--out", required=True)
     x.set_defaults(fn=lambda a: out(_friendly(lighting.apply, a.src, a.spec, a.out)))
@@ -467,6 +474,16 @@ def main(argv=None):
     x.add_argument("--sheet", default="review/aspect.png", help="foglio di confronto (prodotto solo se si deve chiedere)")
     x.add_argument("--record", action="store_true", help="scrive graphics.pixel_aspect in remaster.json (e la decisione, se automatica)")
     x.set_defaults(fn=cmd_aspect_auto)
+    x = sg.add_parser("aspect-verify", help="la proporzione decisa vale davvero nel motore e sullo schermo? (obbligatorio prima di disegnare e prima di un rilascio)")
+    x.add_argument("--w", type=int, required=True, help="colonne mostrate, bande comprese"); x.add_argument("--h", type=int, required=True)
+    x.add_argument("--engine", nargs="+", default=[], help="patch o sorgenti dove si imposta pixelAspect"); x.add_argument("--shots", nargs="+", default=[], help="schermate del remaster in gioco")
+    x.set_defaults(fn=cmd_aspect_verify)
+    for name, back, text in (("to-display", False, "riferimenti e guide come li vedrà il giocatore: si disegna solo qui"), ("to-pack", True, "disegno finito → pixel del pacchetto: la correzione del motore lo rimette com'era")):
+        x = sg.add_parser(name, help=text)
+        x.add_argument("image"); x.add_argument("--out", required=True); x.add_argument("--stretch", type=float, help="predefinito: quello deciso in remaster.json")
+        x.add_argument("--size", help="LxA esatti dell'immagine nel pacchetto")
+        x.set_defaults(fn=lambda a, back=back: out(_friendly(lambda: platforms.to_display(a.image, a.out, a.stretch or platforms.stretch_of(project.load(".")), back,
+                                                                                         [int(v) for v in a.size.lower().split("x")] if a.size else None))))
     x = sg.add_parser("aspect-sheet", help="stesse scene a pixel quadrati e allungati, affiancate")
     x.add_argument("images", nargs="+"); x.add_argument("--out", default="review/aspect.png")
     x.add_argument("--stretch", type=float, nargs="+", default=[1.0, 1.2])
@@ -828,6 +845,13 @@ def main(argv=None):
     x.add_argument("section"); x.add_argument("ids", nargs="+"); x.set_defaults(fn=cmd_report_remove)
     x = sg.add_parser("notes", help="segnalazioni dell'utente lette dal database della pagina"); rep(x)
     x.add_argument("notes", help="JSON [{id, data}]"); x.set_defaults(fn=cmd_report_notes)
+    x = sg.add_parser("add-section", help="aggiunge una sezione standard a un report già creato"); rep(x)
+    x.add_argument("section"); x.set_defaults(fn=lambda a: cmd_report_change(a, lambda d: report.add_section(d, a.section)))
+    x = sg.add_parser("aspect", help="proporzione dei pixel con cui la pagina mostra le immagini: la stessa del motore"); rep(x)
+    x.add_argument("stretch", type=float); x.set_defaults(fn=lambda a: cmd_report_change(a, lambda d: report.set_aspect(d, a.stretch)))
+    x = sg.add_parser("move", help="sposta un gruppo di voci in un'altra sezione, con i giudizi dell'utente"); rep(x)
+    x.add_argument("source"); x.add_argument("target"); x.add_argument("--group"); x.add_argument("--ids", nargs="+", default=[])
+    x.set_defaults(fn=lambda a: cmd_report_change(a, lambda d: report.move(d, a.source, a.target, a.group, a.ids)))
     x = sg.add_parser("table", help="avanzamento per la chat"); rep(x); x.set_defaults(fn=lambda a: print(report.table(report.load(a.data))))
     x = sg.add_parser("build", help="cartella da pubblicare; dice quali file sono cambiati"); rep(x)
     x.add_argument("--out", default="report/pagina"); x.set_defaults(fn=lambda a: out(_friendly(report.build, a.data, a.out)))
@@ -1088,6 +1112,13 @@ def cmd_report_items(a):
     changed = _friendly(report.merge, data, a.section, items, root)
     report.save(data, a.data)
     out({"changed": len(changed), "ids": changed[:20], "counts": report.totals(report.section(data, a.section))})
+
+
+def cmd_report_change(a, change):
+    data = report.load(a.data)
+    done = _friendly(change, data)
+    report.save(data, a.data)
+    out({"done": done})
 
 
 def cmd_report_remove(a):

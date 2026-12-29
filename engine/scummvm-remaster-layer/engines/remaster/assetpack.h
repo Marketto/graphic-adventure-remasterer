@@ -45,6 +45,21 @@ struct SpriteEntry {
 	uint16 w, h;
 	bool freeform = false;		///< gfx/spr/freeform.tsv: the picture has its own outline
 	bool roomLight = false;		///< gfx/spr/roomlight.tsv: lit by the palette of the scene
+	/**
+	 * gfx/spr/fluid.tsv: this frame is one pose of a movement that repeats, and the pack has the poses
+	 * in between: gfx/spr/fluid/<name>-<nn>.png, count of them for the whole turn, as big as the frame
+	 */
+	int16 fluid = -1;			///< which movement (AssetPack::fluid), -1: none
+	float phase = 0;			///< where in the turn this frame is, 0..1
+};
+
+/** a movement with more poses than the original frames */
+struct FluidMove {
+	Common::String name;
+	int count = 0;				///< pictures for the whole turn
+	Common::Array<float> phases;	///< of the original frames, in increasing order
+	/** how far the turn goes from a pose of the original to the next one */
+	float step(float phase) const;
 };
 
 /**
@@ -90,6 +105,7 @@ public:
 	bool hasSprite(uint32 key) const { return _sprites.contains(key); }
 	const SpriteEntry *sprite(uint32 key) const;
 	const byte *spritePalette(uint16 index) const;
+	const FluidMove &fluid(int index) const { return _fluid[index]; }
 	int spriteScale() const { return _spriteScale; }
 
 	/** Corrected / translated text for a language ("it", "en"...), UTF-8 */
@@ -113,6 +129,7 @@ private:
 	Common::FSNode _root;
 	Common::HashMap<uint32, SpriteEntry> _sprites;
 	Common::Array<byte> _spritePalettes;
+	Common::Array<FluidMove> _fluid;
 	Common::HashMap<uint32, Common::String> _texts;
 
 	Common::FSNode node(const Common::String &relPath) const;
@@ -120,6 +137,7 @@ private:
 	Common::String audioPath(const Common::String &base) const;
 	void loadManifest();
 	void loadSpriteIndex();
+	void loadFluid();
 	void loadSpriteFlags(const Common::String &file, bool SpriteEntry::*flag);
 };
 

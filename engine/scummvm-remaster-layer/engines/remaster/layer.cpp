@@ -88,6 +88,7 @@ Layer::Layer(const Desc &desc, AssetPack *pack, int scale, const Graphics::Pixel
 	_comp = new Compositor(*pack, scale, desc.screenW, desc.screenH, fmt);
 	_widescreen = confBool("remaster_widescreen", true);
 	_smooth = confBool("remaster_smooth", true);
+	_comp->setFluid(_smooth);
 	_voices = confBool("remaster_voices", true);
 	_musicOn = confBool("remaster_music", true);
 	_toggleKey = ConfMan.hasKey("remaster_toggle_key") ? CLIP(ConfMan.getInt("remaster_toggle_key"), 1, 12) : 8;
@@ -162,6 +163,7 @@ void Layer::setBackground(const Common::String &scene, const Graphics::Surface &
 	const uint32 start = g_system->getMillis();
 	const uint decoded = _comp->decodedPictures();
 	_comp->setBackground(scene, bg8, rgb, bgX, bgY, _widescreen);
+	_cut = true;
 	// read by `rstool.py engine loading`
 	debug(1, "Remaster: background %s in %u ms, %u decoded", scene.c_str(), g_system->getMillis() - start, _comp->decodedPictures() - decoded);
 	if (!_dumpDir.empty() && bg8.getPixels() && !scene.empty()) {
@@ -221,6 +223,8 @@ void Layer::show(int scrollX256) {
 	if (rows.first < rows.second)
 		g_system->copyRectToScreen(out.getBasePtr(0, rows.first), out.pitch, 0, rows.first, out.w, rows.second - rows.first);
 	g_system->updateScreen();
+	_showMs = g_system->getMillis() - start;
+	debug(4, "Remaster: shown at %u of the tick, %u ms", start - _tickStart, _showMs);
 }
 
 void Layer::present(const Graphics::Surface &bb8, int scrollX, int scrollY) {
@@ -232,26 +236,42 @@ void Layer::present(const Graphics::Surface &bb8, int scrollX, int scrollY) {
 	// cuts (location change, big jumps) are never interpolated
 	if (!_smooth || !_paced || classic() || ABS(_scrollTo - _scrollFrom) > _desc.screenW / 4)
 		_scrollFrom = _scrollTo;
+	if (!classic()) {
+		_comp->tickActors(_running, _cut || !_paced);
+		_comp->tickFluid(_cut || !_paced);
+	}
+	_cut = false;
 	show(_scrollFrom << 8);
 }
 
 void Layer::pace(uint32 tickMs) {
 	_paced = true;
 	const uint32 frameMs = 16;
+	const bool scrolling = _scrollFrom != _scrollTo && _bb;
+	const bool fluid = _bb && !classic() && _comp->fluidRunning();
+	// pictures at even distances: what the one at the beginning of the tick cost does not move the next
+	const uint32 pictures = MAX<uint32>(1, (tickMs + frameMs / 2) / frameMs);
+	uint32 k = 1;
 	while (true) {
-		uint32 now = g_system->getMillis();
-		uint32 elapsed = now - _tickStart;
+		uint32 elapsed = g_system->getMillis() - _tickStart;
 		if (elapsed + 2 >= tickMs)
 			break;
-		g_system->delayMillis(MIN<uint32>(frameMs, tickMs - elapsed - 1));
-		if (_scrollFrom != _scrollTo && _bb) {
-			uint32 e = MIN<uint32>(g_system->getMillis() - _tickStart, tickMs);
-			int x256 = (_scrollFrom << 8) + (int)(((int64)(_scrollTo - _scrollFrom) * 256 * e) / tickMs);
-			show(x256);
+		while (k < pictures && k * tickMs / pictures <= elapsed)
+			k++;
+		const bool last = k >= pictures;
+		g_system->delayMillis(last ? tickMs - elapsed - 1 : k * tickMs / pictures - elapsed);
+		const uint32 e = MIN<uint32>(g_system->getMillis() - _tickStart, tickMs);
+		// a movement never slows the game down: no picture that would end after the tick
+		if (!last && (scrolling || (fluid && e + _showMs <= tickMs))) {
+			if (fluid)
+				_comp->setFluidTime(e * 256 / tickMs);
+			show((_scrollFrom << 8) + (int)(((int64)(_scrollTo - _scrollFrom) * 256 * e) / tickMs));
 		}
 	}
-	if (_scrollFrom != _scrollTo && _bb) {
+	if (scrolling) {
 		_scrollFrom = _scrollTo;
+		if (fluid)
+			_comp->setFluidTime(256);
 		show(_scrollTo << 8);
 	}
 }

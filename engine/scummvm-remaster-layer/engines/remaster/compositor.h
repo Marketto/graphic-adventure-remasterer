@@ -110,6 +110,34 @@ public:
 	 */
 	const byte *slotShape(uint32 slot) const;
 	int idPitch() const { return _idW; }
+	/**
+	 * A sprite pixel has been written: remembers where the frames of a movement with poses in between
+	 * (fluid.tsv) are, (x, y) being the place of the first pixel of the frame
+	 */
+	void placeSlot(uint32 slot, int x, int y) {
+		if (slot && _slots[slot].fluid >= 0 && !_slots[slot].placed) {
+			_slots[slot].placed = true;
+			_slots[slot].x = x;
+			_slots[slot].y = y;
+		}
+	}
+	/**
+	 * A thing of the scene (person, vehicle...) drawn at this tick, also when it is outside the original picture: the side areas
+	 * show it there. actor: anything that stays the same from a tick to the next, e.g. the address of the engine's object
+	 */
+	void placeActor(const void *actor, uint32 slot, int x, int y);
+	/**
+	 * The scene of a tick is complete. Things that leave go on to the edge of the wide picture when the game takes them away; things that
+	 * come in start from there. running: false while the game stands still (dialogues, menus)
+	 */
+	void tickActors(bool running, bool cut);
+	/** the scene of a tick is complete: from which pose and place to which one every movement goes until the next */
+	void tickFluid(bool cut);
+	void setFluid(bool on) { _fluidOn = on; }
+	/** something moves between a tick and the next */
+	bool fluidRunning() const { return _fluidRunning || _actorsRunning; }
+	/** the instant to show, 0 (the tick before) .. 256 (this one) */
+	void setFluidTime(int t256);
 	void clearIds(const Common::Rect &r);
 
 	// text drawn with HD fonts on top of the frame (cleared by beginScene)
@@ -142,8 +170,30 @@ private:
 		Common::Array<uint32> painted;		// px before the light, empty until needed
 		Common::Array<byte> shape;			// see slotShape(), empty for the original outline
 	};
+	/** the pictures of a movement; the light of the scene is that of its first frame seen */
+	struct Turn {
+		Common::Array<Sprite *> pics;	// empty: not loaded yet, or one is missing
+		bool tried = false;
+	};
+	/** a movement on the screen, followed from a tick to the next */
+	struct Track {
+		int fluid;
+		float phase, prevPhase;		// shown at this tick and at the one before; they grow for ever
+		float pose;					// phase of the original frame
+		int x, y, prevX, prevY;
+		int held, hold;				// ticks this frame has been shown, and the one before was
+		bool seen;
+	};
 	struct Slot {
 		Sprite *spr;
+		// frames of a movement: the picture to show instead, and how far from the place of the frame (HD pixels)
+		int fluid = -1, track = -1;
+		float phase = 0;
+		bool placed = false;
+		int x = 0, y = 0;
+		const Sprite *pic = nullptr;
+		int dx = 0, dy = 0;
+		bool hidden = false;		// its actor is being shown somewhere else
 		byte mode[256];
 		uint16 factor[256];
 	};
@@ -197,8 +247,14 @@ private:
 	int _prevKey[6] = { 0, 0, 0, 0, 0, 0 };
 	Common::Array<byte> _prevBb;
 	Common::Array<uint32> _prevIds;
-	Common::Array<const Sprite *> _prevSlots;
+	struct Shown {
+		const Sprite *spr, *pic;
+		int dx, dy;
+		bool operator!=(const Shown &o) const { return spr != o.spr || pic != o.pic || dx != o.dx || dy != o.dy; }
+	};
+	Common::Array<Shown> _prevSlots;
 	Common::Array<Span> _redo;
+	Common::Array<Span> _drawn;		// the same rows, in columns of _frame
 	Common::Pair<int, int> _changed;
 
 	Common::Array<byte> _scaled;	// scaled indices of the composed area
@@ -209,13 +265,64 @@ private:
 	Common::Array<Slot> _slots;
 	Common::HashMap<uint32, uint32> _slotOfKey;
 	Common::HashMap<uint32, Sprite *> _sprCache;
+	Common::Array<Turn> _turns;
+	Common::Array<Track> _tracks;
+	bool _fluidRunning = false;
+	bool _fluidOn = true;
+	// what is outside the original picture
+	struct Pose {
+		Sprite *spr;
+		int x, y;
+	};
+	struct Actor {
+		const void *id;
+		Common::Array<Pose> past;	// the last ticks, oldest first
+		uint32 slot;
+		int still;					// ticks since it last moved
+		float off, prevOff;			// how far from its place it is shown while it comes in
+		bool waiting;				// at the edge, has not moved yet
+		bool shown;
+		bool seen;
+	};
+	struct Leaver {					// taken away by the game before it was out of the wide picture
+		Common::Array<Pose> loop;
+		uint tick;
+		float x, y, vx, vy, prevX, prevY;
+	};
+	struct Extra {					// to draw in the side areas, or everywhere if whole
+		const Sprite *spr;
+		Slot look;
+		int x, y;					// HD pixels, from the first column of the back buffer
+		bool whole;
+	};
+	struct Placed {
+		const void *id;
+		uint32 slot;
+		int x, y;
+	};
+	Common::Array<Placed> _placed;
+	Common::Array<Actor> _actors;
+	Common::Array<Leaver> _leavers;
+	Common::Array<Extra> _extras;
+	Common::Array<Common::Rect> _extraRects;	// where they were in the last picture
+	bool _actorsRunning = false;
+	int _time256 = 256;
+	int _bbW = 0;
+	bool bandsShow() const { return _wideBg.getPixels() && !_classic && _maxExtL + _maxExtR > 0; }
+	void leave(const Actor &a);
+	void listExtras();
+	void drawExtras(int y, int jy, int by, int viewLeft, int sub, int from, int to);
+
+	static const int kFluidReach = 3;	// original pixels a movement may go in a tick and still be followed
 
 	Common::Array<FontAtlas> _fonts;
 	Common::Array<Text> _texts;
 
 	void loadPictures(const Common::String &scene, int w, int h, CachedBg &bg);
 	void computeModes(const byte *ref, byte *mode, uint16 *factor) const;
-	Sprite *loadSprite(uint32 key, const SpriteEntry &e);
+	Sprite *loadSprite(const Common::String &name, const SpriteEntry &e);
+	bool loadTurn(const SpriteEntry &e, const Sprite &first);
+	void fluidShape(Sprite *spr, const Turn &turn, float phase, float step, byte transparent) const;
 	void fillShape(Sprite *spr, const byte *pixels, int pitch, byte transparent) const;
 	void lightSprite(Sprite *spr) const;
 	void spriteModes(Slot &sl) const;

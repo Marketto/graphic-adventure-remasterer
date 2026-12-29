@@ -388,6 +388,197 @@ public:
 #endif
 	}
 
+	// a movement with poses in between (fluid.tsv): two frames of the game, four pictures, two ticks each frame
+	void test_fluid_movement() {
+#if NULL_OSYSTEM_IS_AVAILABLE && defined(USE_PNG)
+		Common::install_null_g_system();
+		Common::FSNode game(Common::Path("test/remaster_fluid.tmp"));
+		Common::FSNode dir = game, spr = game;
+		const char *const sub[] = { "remaster", "gfx", "spr", "fluid" };
+		for (uint i = 0; i <= ARRAYSIZE(sub); i++) {
+			if (!dir.exists())
+				dir.createDirectory();
+			if (i == 3)
+				spr = dir;
+			if (i < ARRAYSIZE(sub))
+				dir = dir.getChild(sub[i]);
+		}
+		const byte frames[2][6] = { { 0, 0, 50, 0, 0, 0 }, { 0, 0, 51, 0, 0, 0 } };
+		byte pal[768];
+		makePalette(pal);
+		Common::SeekableWriteStream *idx = spr.getChild("index.dat").createWriteStream(false);
+		idx->writeUint32BE(MKTAG('R', 'S', 'P', 'R'));
+		idx->writeUint16LE(1);
+		idx->writeUint16LE(2);
+		idx->writeUint16LE(1);
+		idx->write(pal, 768);
+		idx->writeUint32LE(2);
+		Common::String lines, flags;
+		for (int i = 0; i < 2; i++) {
+			const uint32 key = Remaster::frameKey(frames[i], 6, 1);
+			idx->writeUint32LE(key);
+			idx->writeUint16LE(0);
+			idx->writeUint16LE(6);
+			idx->writeUint16LE(1);
+			writePicture(spr, (Remaster::keyToString(key) + ".png").c_str(), 12, 2, 0xff000000, 0xff000000, 0);
+			lines += Remaster::keyToString(key) + Common::String::format("\twalk\t4\t%d\n", i * 2);
+			flags += Remaster::keyToString(key) + "\n";
+		}
+		idx->finalize();
+		delete idx;
+		// picture n is one colour, 0x10 * (n + 1), all over
+		for (int n = 0; n < 4; n++) {
+			const uint32 c = 0xff000000 | (0x10 * (n + 1));
+			writePicture(dir, Common::String::format("walk-%02d.png", n).c_str(), 12, 2, c, c, 0);
+		}
+		const char *const names[] = { "fluid.tsv", "freeform.tsv" };
+		for (int i = 0; i < 2; i++) {
+			Common::SeekableWriteStream *f = spr.getChild(names[i]).createWriteStream(false);
+			f->writeString(i ? flags : lines);
+			f->finalize();
+			delete f;
+		}
+		ConfMan.setPath("path", game.getPath(), Common::ConfigManager::kTransientDomain);
+		{
+			Remaster::AssetPack pack;
+			TS_ASSERT(pack.open());
+			Remaster::Compositor comp(pack, 2, 20, 1, argb());
+			comp.setPalette(pal, 0, 256);
+			Graphics::Surface bb;
+			bb.create(20, 1, Graphics::PixelFormat::createFormatCLUT8());
+			comp.setBackground("", bb, pal, 0, 0, false);
+			// what the engine does in a tick: the frame, a pixel to the right each time
+			int seen[8][2], left[8][2];
+			for (int tick = 0; tick < 8; tick++) {
+				memset(bb.getPixels(), 9, 20);
+				comp.beginScene(20, 1);
+				const int x0 = 2 + tick;
+				const uint32 slot = comp.spriteSlot(frames[(tick / 2) & 1], 6, 1, 6, 0);
+				TS_ASSERT(slot);
+				const byte *shape = comp.slotShape(slot);
+				TS_ASSERT(shape);
+				for (int x = 0; x < 6; x++) {
+					TS_ASSERT_DIFFERS(shape[x], 0);		// room for every picture
+					comp.ids()[x0 + x] = (slot << 20) | (x << 10);
+					comp.under()[x0 + x] = Remaster::Compositor::kUnder | 9;
+					((byte *)bb.getPixels())[x0 + x] = shape[x];
+					comp.placeSlot(slot, x0, 0);
+				}
+				comp.tickFluid(false);
+				TS_ASSERT_EQUALS(comp.fluidRunning(), tick > 0);
+				for (int half = 0; half < 2; half++) {
+					comp.setFluidTime(half ? 256 : 0);
+					const Graphics::Surface &out = comp.compose(bb, 0, 0);
+					const uint32 ground = argb().RGBToColor(9, 246, 4);
+					int l = 0;
+					while (l < out.w && px(out, l, 0) == ground)
+						l++;
+					left[tick][half] = l;
+					seen[tick][half] = l < out.w ? (px(out, MIN(l + 4, out.w - 1), 0) & 0xff) / 0x10 - 1 : -1;
+				}
+			}
+			for (int tick = 5; tick < 8; tick++) {
+				TS_ASSERT_EQUALS(seen[tick][1], tick % 4);				// a pose of its own at every tick
+				TS_ASSERT_EQUALS(seen[tick][0], seen[tick - 1][1]);		// and it goes on from the one before
+				TS_ASSERT_EQUALS(left[tick][1], (2 + tick) * 2);			// where the game has it at the end of the tick
+			}
+			// another scene: nothing to go on from
+			comp.tickFluid(true);
+			TS_ASSERT(!comp.fluidRunning());
+			bb.free();
+		}
+		ConfMan.removeKey("path", Common::ConfigManager::kTransientDomain);
+		Common::uninstall_null_g_system();
+#endif
+	}
+
+	// 4:3 games take people away just outside their border and put the next ones there: the side areas show that place
+	void test_coming_in_and_going_out() {
+#if NULL_OSYSTEM_IS_AVAILABLE && defined(USE_PNG)
+		Common::install_null_g_system();
+		const char *const dirs[] = { "", "/remaster", "/remaster/gfx", "/remaster/gfx/spr", "/remaster/gfx/bg" };
+		for (uint i = 0; i < ARRAYSIZE(dirs); i++) {
+			Common::FSNode d(Common::Path(Common::String("test/remaster_sides.tmp") + dirs[i], '/'));
+			if (!d.exists())
+				d.createDirectory();
+		}
+		Common::FSNode game(Common::Path("test/remaster_sides.tmp"));
+		Common::FSNode spr = game.getChild("remaster").getChild("gfx").getChild("spr"), bg = game.getChild("remaster").getChild("gfx").getChild("bg");
+		const byte frame[4] = { 50, 50, 50, 50 };
+		byte pal[768];
+		makePalette(pal);
+		const uint32 key = Remaster::frameKey(frame, 4, 1), kInk = 0xff102030;
+		Common::SeekableWriteStream *f = spr.getChild("index.dat").createWriteStream(false);
+		f->writeUint32BE(MKTAG('R', 'S', 'P', 'R'));
+		f->writeUint16LE(1);
+		f->writeUint16LE(2);
+		f->writeUint16LE(1);
+		f->write(pal, 768);
+		f->writeUint32LE(1);
+		f->writeUint32LE(key);
+		f->writeUint16LE(0);
+		f->writeUint16LE(4);
+		f->writeUint16LE(1);
+		f->finalize();
+		delete f;
+		writePicture(spr, (Remaster::keyToString(key) + ".png").c_str(), 8, 2, kInk, kInk, 0);
+		const uint32 kGround = 0xff808080;
+		writePicture(bg, "room.wide.png", (4 + 20 + 4) * 2, 2, kGround, kGround, 0);
+		f = bg.getChild("room.wide.json").createWriteStream(false);
+		f->writeString("{\"left\": 4, \"right\": 4}");
+		f->finalize();
+		delete f;
+		ConfMan.setPath("path", game.getPath(), Common::ConfigManager::kTransientDomain);
+		{
+			Remaster::AssetPack pack;
+			TS_ASSERT(pack.open());
+			Remaster::Compositor comp(pack, 2, 20, 1, argb());
+			comp.setMaxExtension(4, 4);
+			comp.setPalette(pal, 0, 256);
+			Graphics::Surface bb;
+			bb.create(20, 1, Graphics::PixelFormat::createFormatCLUT8());
+			memset(bb.getPixels(), 9, 20);
+			comp.setBackground("room", bb, pal, 0, 0, true);
+			int who = 0, left[64], n = 0;
+			// it waits outside at 20 for three ticks, goes to -3 a pixel at a time, then the game takes it away
+			for (int tick = 0; tick < 44; tick++, n++) {
+				const int x = 20 - MAX(0, tick - 3);
+				memset(bb.getPixels(), 9, 20);
+				comp.beginScene(20, 1);
+				if (x >= -3) {
+					const uint32 slot = comp.spriteSlot(frame, 4, 1, 4, 0);
+					TS_ASSERT(slot);
+					comp.placeActor(&who, slot, x, 0);
+					for (int i = 0; i < 4; i++) {
+						if (x + i < 0 || x + i >= 20)
+							continue;
+						comp.ids()[x + i] = (slot << 20) | (i << 10);
+						comp.under()[x + i] = Remaster::Compositor::kUnder | 9;
+						((byte *)bb.getPixels())[x + i] = 50;
+					}
+				}
+				comp.tickActors(true, tick == 0 && false);
+				comp.setFluidTime(256);
+				const Graphics::Surface &out = comp.compose(bb, 0, 0);
+				int l = 0;
+				while (l < out.w && px(out, l, 0) != kInk)
+					l++;
+				left[n] = l == out.w ? 999 : l;
+			}
+			TS_ASSERT_EQUALS(left[2], 999);				// waiting for its turn: nobody has to see it
+			TS_ASSERT(left[5] >= 50 && left[5] < 56);	// it comes in from the edge of the wide picture...
+			for (int i = 5; i < 40 && left[i + 1] != 999; i++)
+				TS_ASSERT(left[i] - left[i + 1] >= 0 && left[i] - left[i + 1] <= 4);	// ...with no jumps
+			TS_ASSERT_EQUALS(left[20], (4 + 20 - 17) * 2);	// and is soon where the game has it
+			TS_ASSERT(left[27] < 8);						// gone for the game, it goes on
+			TS_ASSERT_EQUALS(left[43], 999);				// until it is out of sight
+			bb.free();
+		}
+		ConfMan.removeKey("path", Common::ConfigManager::kTransientDomain);
+		Common::uninstall_null_g_system();
+#endif
+	}
+
 	// composing only what changed must give the same picture as composing everything
 	void test_partial_frames() {
 		Remaster::AssetPack pack;

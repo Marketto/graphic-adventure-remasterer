@@ -25,6 +25,42 @@ def _marks(alpha, k):
     return top / k, bottom / k, (head.min() + head.max() + 1) / 2 / k
 
 
+def _reduce(im, size):
+    """area average that does not let the colour of the transparent pixels in"""
+    p = np.asarray(im).astype(np.float32)
+    p[..., :3] *= p[..., 3:] / 255
+    q = np.asarray(Image.fromarray(p.round().astype(np.uint8), "RGBA").resize(size, Image.BOX)).astype(np.float32)
+    q[..., :3] = (q[..., :3] / np.maximum(q[..., 3:], 1) * 255).clip(0, 255)
+    return Image.fromarray(q.round().astype(np.uint8), "RGBA")
+
+
+def _fluid(g, at, raws, move, scale, out_dir):
+    """the poses in between of a group: {"name", "images": [the whole turn, in order], "at": [which of them each frame of the group is, null for one
+    that does not belong to the movement (standing still)]}. Same size and position as the frames; returns the lines for fluid.tsv"""
+    f, folder = g["fluid"], os.path.join(out_dir, "fluid")
+    n, name = len(f["images"]), f["name"]
+    if len(f["at"]) != len(raws) or n < 2 or not name.replace("-", "").replace("_", "").isalnum():
+        raise ValueError(f"fluid {name}: 'at' vuole un valore per fotogramma, 'images' almeno due disegni, il nome solo lettere, cifre, - e _")
+    moving = [(r, a) for r, a in zip(raws, f["at"]) if a is not None]
+    sizes = {(r.w, r.h) for r, _ in moving}
+    if len(sizes) != 1 or any(not 0 <= a < n for _, a in moving):
+        raise ValueError(f"fluid {name}: fotogrammi di misure diverse, o 'at' fuori da 0..{n - 1}")
+    w, h = sizes.pop()
+    os.makedirs(folder, exist_ok=True)
+    cut = []
+    for i, src in enumerate(f["images"]):
+        im = Image.open(at(src)).convert("RGBA")
+        k = im.width // w
+        if k < scale or im.size != (w * k, h * k):
+            raise ValueError(f"{src}: {im.width}x{im.height}, serve un multiplo intero di {w}x{h}, almeno {scale}x")
+        before = (np.asarray(im.getchannel("A")) > 127).sum()
+        im = move(im, k)
+        if (np.asarray(im.getchannel("A")) > 127).sum() < before * .998:
+            cut.append(i)
+        _reduce(im, (w * scale, h * scale)).save(os.path.join(folder, f"{name}-{i:02d}.png"), optimize=True)
+    return {r.key: f"{r.key}\t{name}\t{n}\t{a:g}" for r, a in moving}, cut
+
+
 def pack(spec_path, out_dir):
     base = os.path.dirname(os.path.abspath(spec_path))
     with open(spec_path, encoding="utf-8") as f:
@@ -35,18 +71,20 @@ def pack(spec_path, out_dir):
     old = rawframe.read_index(index) if os.path.exists(index) else {"scale": spec.get("scale", 3), "palettes": [], "entries": []}
     pals, entries = list(old["palettes"]), {e[0]: e for e in old["entries"]}
     flags = {"freeform": spec.get("freeform", True), "roomlight": spec.get("roomlight", False)}
-    report, keys = [], []
+    report, keys, fluid = [], [], {}
     for g in spec["groups"]:
         dx, dy = g.get("dx", 0), g.get("dy", 0)
-        feet, heads, cut = [], [], []
+        feet, heads, cut, raws = [], [], [], []
+        move = lambda im, k: im.transform(im.size, Image.AFFINE, (1, 0, -round(dx * k), 0, 1, -round(dy * k)))  # noqa: E731, B023
         for fr in g["frames"]:
             raw = rawframe.read_raw(at(fr["raw"]))
+            raws.append(raw)
             im = Image.open(at(fr["image"])).convert("RGBA")
             k = im.width // raw.w
             if k < old["scale"] or im.size != (raw.w * k, raw.h * k):
                 raise ValueError(f"{fr['image']}: {im.width}x{im.height}, serve un multiplo intero di {raw.w}x{raw.h}, almeno {old['scale']}x")
             before = np.asarray(im.getchannel("A")) > 127
-            im = im.transform(im.size, Image.AFFINE, (1, 0, -round(dx * k), 0, 1, -round(dy * k)))
+            im = move(im, k)
             a = np.asarray(im.getchannel("A")) > 127
             if a.sum() < before.sum() * .998:
                 cut.append(raw.key)
@@ -65,6 +103,10 @@ def pack(spec_path, out_dir):
         report.append({"group": g.get("name", ""), "frames": len(g["frames"]), "cut_at_the_border": cut,
                        # what to add to dx / dy to match the original, on the whole group
                        "head_off": round(float(np.median(heads)), 1), "feet_off": round(float(np.median(feet)), 1)})
+        if g.get("fluid"):
+            lines, off = _fluid(g, at, raws, move, old["scale"], out_dir)
+            fluid.update(lines)
+            report[-1]["in_between"] = {"pictures": len(g["fluid"]["images"]), "cut_at_the_border": off}
     if len(set(keys)) != len(keys):
         raise ValueError("lo stesso fotogramma originale compare due volte")
     rawframe.write_index(index, old["scale"], [entries[k] for k in sorted(entries)], pals)
@@ -78,6 +120,14 @@ def pack(spec_path, out_dir):
         if new or have:
             with open(path, "w", encoding="utf-8") as f:
                 f.write("".join(ln + "\n" for ln in new))
+    path, have = os.path.join(out_dir, "fluid.tsv"), {}
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            have = {ln[:8]: ln.rstrip("\n") for ln in f if ln.strip()}
+    have = {**{k: v for k, v in have.items() if k not in keys}, **fluid}
+    if have or os.path.exists(path):
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("".join(have[k] + "\n" for k in sorted(have, key=lambda q: have[q].split("\t")[1:2] + [q])))
     return {"packed": len(keys), "indexed": len(entries), "groups": report}
 
 

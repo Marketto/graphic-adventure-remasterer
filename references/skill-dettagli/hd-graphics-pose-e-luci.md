@@ -11,6 +11,8 @@ Tutto gira in locale e gratis. Le immagini del gioco restano nel repository priv
 
 ## Personaggio
 La procedura, uguale per ogni personaggio, comparse comprese:
+0. **Proporzione dei pixel decisa e verificata** (`widescreen aspect-auto`, `aspect-verify`). Se è diversa da 1, riferimenti e guide passano prima da `widescreen to-display` e il disegno finito da `to-pack`
+   (`widescreen-geometria-e-proporzione.md`): il motore corregge anche l'HD.
 1. **Raccogli i primi piani**: ritratti, menu, schermate intere, scene animate, manuale. Lì il gioco mostra ciò che lo sprite non può.
 2. **Scheda di identità**: volto, trucco, capelli, segni distintivi, vestiti, accessori e i colori misurati sull'originale.
 3. **Scheda di posa**: per ogni posa cosa fanno braccia, mani, testa, bocca, gambe; cosa tiene; cosa non si vede.

@@ -160,8 +160,17 @@ Guida con codice d'esempio: `${CLAUDE_PLUGIN_ROOT}/engine/scummvm-remaster-layer
   nell'analisi (skill `widescreen`, "Geometria"). Con `Desc::pixelAspect` != 1 il Layer scala
   in verticale con righe filtrate (es. 320x200 a 3x → 960x720), allarga la viewport 16:9 e
   converte il mouse (anche `warpMouse()`); `remaster_aspect=false` torna ai pixel quadrati.
+  La correzione vale anche per i disegni HD. Il valore è quello registrato in `remaster.json`, mai scritto a memoria; dopo averlo impostato si esegue
+  `rstool.py widescreen aspect-verify --w W --h H --engine <patch> --shots <schermata del gioco>`.
+
+## 4b. Oltre il bordo originale
+Un gioco 4:3 fa sparire persone e veicoli appena fuori dal suo bordo e mette lì i prossimi: posti che il 16:9 mostra. Dopo `beginSprite()`, per gli oggetti della scena (non per l'interfaccia):
+`placeSprite(<oggetto>, x, y)`, e a ogni passo `setSceneRunning(<non in dialogo o menu>)`. Il Layer li disegna nelle bande, fa partire chi entra dal bordo vero e fa finire l'uscita a chi il gioco toglie prima.
+Poi si guarda **dove passano**: una banda con un muro sul percorso va ridisegnata.
 
 ## 5. Framerate
+- **Pose intermedie** (`gfx/spr/fluid.tsv`, scritto da `gfx pack-frames` con la voce `fluid` di un gruppo): il gioco continua a cambiare i suoi fotogrammi al suo ritmo, lo schermo ne mostra altri in mezzo, a 60
+  al secondo, e interpola anche la posizione. Logica, velocità e percorsi non cambiano. Basta l'aggancio normale degli sprite più `pace()`.
 - La logica resta al ritmo originale (spesso 7-30 Hz). `pace(tickMs)` mostra
   frame intermedi fino al tick successivo: oggi interpola lo **scorrimento** (sub-pixel, a 2-3x
   è fluido); il cursore hardware è già a piena frequenza.

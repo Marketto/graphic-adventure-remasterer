@@ -74,7 +74,7 @@ si schiaccia o ondeggia. Il secondo è peggiore. Mai correggere un busto rigido 
    **Ascelle e pugni ingranditi**: con le spalle che girano si aprono fessure che prima non c'erano. Lo strumento le riempie con il colore del braccio e toglie i ritagli
    di pantaloni o di sfondo presi dalla maschera; una riga staccata che resta è nel disegno di partenza, e si toglie lì.
 6. **Correggi il movimento, non i fotogrammi**: busto rigido → più `turn`; busto di gomma → meno `soft`, niente `flex` di lato; tutto rigido → aumenta `delay`, `bounce`; molle → riduci; capelli e stoffa di gomma → più `damping`, meno `most`. Una modifica a `passo.json` vale per tutte le direzioni; `flex` e `follow` si cambiano vista per vista.
-7. Dopo l'approvazione, **nel gioco**: `rstool.py gfx pack-frames fotogrammi.json --out remaster/gfx/spr` (`references/fotogrammi.example.json`) mette ogni
+7. Dopo l'approvazione, **nel gioco** (con le pose intermedie: voce `fluid` `{name, images: [le 24 pose], at: [quale posa è ogni fotogramma, null se fermo]}` nel gruppo): `rstool.py gfx pack-frames fotogrammi.json --out remaster/gfx/spr` (`references/fotogrammi.example.json`) mette ogni
    disegno al posto del suo fotogramma originale, con sagoma propria e luce della scena. Servono tutte le pose, anche quelle ferme. Gli scarti `head_off` e
    `feet_off` si correggono per gruppo (`dx`, `dy`), mai fotogramma per fotogramma: allineando ogni piede il personaggio salta a ogni passo. Poi si prova
    in almeno due stanze: dietro un oggetto, davanti a un oggetto animato, in una stanza con luce diversa. Le pose ben diverse tra loro nel registro di addestramento.

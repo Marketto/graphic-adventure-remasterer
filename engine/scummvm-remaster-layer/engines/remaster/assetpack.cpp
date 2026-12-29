@@ -19,11 +19,13 @@
  *
  */
 
+#include "common/algorithm.h"
 #include "common/archive.h"
 #include "common/config-manager.h"
 #include "common/debug.h"
 #include "common/endian.h"
 #include "common/formats/json.h"
+#include "common/ptr.h"
 #include "common/textconsole.h"
 #include "common/tokenizer.h"
 #include "image/jpeg.h"
@@ -231,6 +233,46 @@ void AssetPack::loadSpriteIndex() {
 	delete f;
 	loadSpriteFlags("gfx/spr/freeform.tsv", &SpriteEntry::freeform);
 	loadSpriteFlags("gfx/spr/roomlight.tsv", &SpriteEntry::roomLight);
+	loadFluid();
+}
+
+float FluidMove::step(float phase) const {
+	for (uint i = 0; i < phases.size(); i++)
+		if (phases[i] > phase + 0.001f)
+			return phases[i] - phase;
+	return phases.empty() ? 0 : phases[0] + 1 - phase;
+}
+
+// one line per original frame: key, name of the movement, pictures in the turn, which of them this frame is (from 0, may have a fraction)
+void AssetPack::loadFluid() {
+	Common::ScopedPtr<Common::SeekableReadStream> f(openFile("gfx/spr/fluid.tsv"));
+	while (f && !f->eos() && !f->err()) {
+		Common::String line = f->readLine();
+		if (line.size() < 8 || line[0] == '#')
+			continue;
+		Common::StringTokenizer t(line, "\t\r");
+		const uint32 key = (uint32)strtoul(t.nextToken().c_str(), nullptr, 16);
+		const Common::String name = t.nextToken();
+		const int count = atoi(t.nextToken().c_str());
+		const float at = (float)atof(t.nextToken().c_str());
+		if (!_sprites.contains(key) || name.empty() || count < 2 || count > 999 || at < 0 || at >= count) {
+			warning("Remaster: fluid.tsv, bad line: %s", line.c_str());
+			continue;
+		}
+		uint m = 0;
+		while (m < _fluid.size() && _fluid[m].name != name)
+			m++;
+		if (m == _fluid.size()) {
+			_fluid.push_back(FluidMove());
+			_fluid[m].name = name;
+			_fluid[m].count = count;
+		}
+		SpriteEntry &e = _sprites[key];
+		e.fluid = m;
+		e.phase = at / _fluid[m].count;
+		_fluid[m].phases.push_back(e.phase);
+		Common::sort(_fluid[m].phases.begin(), _fluid[m].phases.end());
+	}
 }
 
 void AssetPack::loadSpriteFlags(const Common::String &file, bool SpriteEntry::*flag) {

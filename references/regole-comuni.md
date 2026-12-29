@@ -43,3 +43,5 @@ Valgono per tutte le skill e gli agenti. Le skill le richiamano con una riga e n
     tavolozza di quella normale, non di una schermata speciale citata per prima, e si guarda un foglio di tutti i disegni.
 19. **Prima si guarda l'originale, poi si disegna, poi si riconfronta.** Mani, occhi, bocca, oggetti tenuti, scritte: si annotano prima e si
     controllano dopo, con l'originale accanto. Un difetto segnalato dall'utente diventa un controllo automatico e si ripassa **tutto** il già fatto.
+20. **La proporzione dei pixel si decide prima di disegnare** (`widescreen aspect-auto --record`), vale uguale nel motore, nei disegni HD e in ogni immagine mostrata all'utente, e si verifica su una
+    schermata vera del gioco (`widescreen aspect-verify`). Il motore corregge anche l'HD: si disegna nello spazio corretto (`to-display`, `to-pack`).

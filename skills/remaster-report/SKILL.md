@@ -40,6 +40,13 @@ rstool.py report set ambientazioni --goal "<che cosa si farà, in una frase>" --
 3. `rstool.py report build` prepara la cartella e dice in `publish` e `remove` quali file sono cambiati: si pubblicano **solo
    quelli**, sullo stesso artifact privato, con la funzione database attiva. Poi `rstool.py report published`.
 
+## Menu
+La prima schermata è il **riepilogo**: per ogni voce avanzamento, quanti finiti e totale. Il menu apre Scenari, Personaggi, Oggetti, Interfaccia (menu, inventario, fumetti, sottotitoli, etichette, puntatore), Musiche,
+Effetti sonori, Avvio e caricamento, Doppiaggio, Motore. Una sezione aggiunta diventa una voce da sola. Un report già creato si adegua con `report add-section <id>` e `report move <da> <a> --group <gruppo>` (o `--ids`): i giudizi restano.
+Una sezione vuota si legge "Da decidere": spiega nel `--note` che cosa serve per partire.
+
+`rstool.py report aspect <valore>`: le immagini si mostrano con la proporzione dei pixel del motore. Le schermate, già corrette, hanno `"square": true`.
+
 ## Stati
 | Stato | Quando |
 |---|---|

@@ -28,7 +28,7 @@ def data(tmp_path):
 def test_sections_follow_the_choices(tmp_path):
     p = str(tmp_path / "a.json")
     got = r.init(p, "X", {"graphics": {"enabled": True, "parts": ["backgrounds"]}, "audio": {"enabled": True}, "voice": {"enabled": False}})
-    assert got["sections"] == ["ambientazioni", "musiche", "motore"]
+    assert got["sections"] == ["ambientazioni", "musiche", "sfx", "motore"]
     with pytest.raises(ValueError):
         r.init(p, "X")
 
@@ -166,3 +166,35 @@ def test_steps_follow_the_picture(data, tmp_path):
 
 def test_one_hundred_means_everything():
     assert r.percent({"approved": 299, "ready": 1}) == 99 and r.percent({"approved": 300}) == 100
+
+
+def test_menu_and_summary(tmp_path):
+    p = str(tmp_path / "report.json")
+    r.init(p, "X")
+    d = r.load(p)
+    d["sections"].append({"id": "extra", "title": "Extra", "glyph": "", "goal": "", "unit": "cose", "counts": {}, "items": []})
+    r.section(d, "protagonisti")["counts"] = {"ready": 3, "todo": 1}
+    r.section(d, "secondari")["counts"] = {"approved": 2, "doing": 4}
+    pages = r.pages([{**s, "counts": r.totals(s)} for s in d["sections"]])
+    assert [q["id"] for q in pages][:4] == ["scenari", "personaggi", "oggetti", "ui"] and pages[-1]["id"] == "extra"
+    who = pages[1]
+    assert who["sections"] == ["protagonisti", "secondari"] and (who["finished"], who["total"]) == (5, 10)
+
+
+def test_items_move_with_their_judgement(tmp_path):
+    p = str(tmp_path / "report.json")
+    r.init(p, "X")
+    d = r.load(p)
+    d["sections"] = [s for s in d["sections"] if s["id"] != "ui"]
+    r.add_section(d, "ui")
+    ids = [s["id"] for s in d["sections"]]
+    assert ids.index("ui") == ids.index("oggetti") + 1
+    r.merge(d, "oggetti", [{"id": "a", "name": "A", "group": "Borsa"}, {"id": "b", "name": "B", "group": "Porte"}, {"id": "c", "name": "C"}])
+    r.section(d, "oggetti")["items"][0]["state"] = "approved"
+    assert r.move(d, "oggetti", "ui", "Borsa") == 1 and r.move(d, "oggetti", "ui", ids=["c"]) == 1
+    assert [i["id"] for i in r.section(d, "oggetti")["items"]] == ["b"]
+    assert r.section(d, "ui")["items"][0]["state"] == "approved"
+    with pytest.raises(ValueError):
+        r.move(d, "oggetti", "ui", ids=["zz"])
+    with pytest.raises(ValueError):
+        r.add_section(d, "ui")

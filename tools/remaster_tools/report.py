@@ -28,13 +28,19 @@ WEIGHT = {"todo": 0, "doing": .3, "enlarged": .3, "ready": .9, "approved": 1, "f
 SECTIONS = [
     ("protagonisti", "Personaggi principali", "主", "sprites", "fotogrammi"),
     ("secondari", "Personaggi secondari", "脇", "sprites", "fotogrammi"),
-    ("ambientazioni", "Ambientazioni", "景", "backgrounds", "schermate"),
+    ("ambientazioni", "Scenari", "景", "backgrounds", "schermate"),
     ("oggetti", "Oggetti", "物", "sprites", "oggetti"),
+    ("ui", "Interfaccia", "窓", "ui", "elementi"),
     ("musiche", "Musiche", "音", "audio", "brani"),
+    ("sfx", "Effetti sonori", "響", "audio", "effetti"),
     ("doppiaggio", "Doppiaggio", "声", "voice", "battute"),
-    ("loader", "Avvio e menu", "始", "ui", "schermate"),
+    ("loader", "Avvio e caricamento", "始", "ui", "schermate"),
     ("motore", "Adeguamento motore", "機", "engine", "funzioni"),
 ]
+# the menu of the page: every entry opens its sections; the first screen is the summary of all of them. A section not named here is an entry of its own
+PAGES = [("scenari", "Scenari", ["ambientazioni"]), ("personaggi", "Personaggi", ["protagonisti", "secondari"]), ("oggetti", "Oggetti", ["oggetti"]),
+         ("ui", "Interfaccia", ["ui"]), ("musiche", "Musiche", ["musiche"]), ("sfx", "Effetti sonori", ["sfx"]), ("loader", "Avvio e caricamento", ["loader"]),
+         ("doppiaggio", "Doppiaggio", ["doppiaggio"]), ("motore", "Motore", ["motore"])]
 THEME = {"ground": "#20303a", "board": "#30424d", "paper": "#f3ead8", "ink": "#1d1a18", "accent": "#c8402c", "second": "#d9a441",
          "display": "Barlow Condensed", "body": "Barlow", "frame": "line", "glyphs": False}
 TAGS = ["Forma sbagliata", "Colori sbagliati", "Poco definito", "Manca qualcosa", "Cosa in più", "Scritta sbagliata", "Non coerente"]
@@ -90,6 +96,61 @@ def init(path, title, project=None, screens=(), theme=None, force=False):
     check_theme(data["theme"])
     save(data, path)
     return {"written": path, "sections": [s["id"] for s in data["sections"]], "theme": data["theme"]}
+
+
+def add_section(data, sid):
+    """a standard section that the report does not have yet, everything still to do"""
+    if any(s["id"] == sid for s in data["sections"]):
+        raise ValueError(f"la sezione {sid} c'è già")
+    std = next((x for x in SECTIONS if x[0] == sid), None)
+    if std is None:
+        raise ValueError(f"sezione sconosciuta: {sid} ({', '.join(x[0] for x in SECTIONS)})")
+    order = [x[0] for x in SECTIONS]
+    at = next((k for k, s in enumerate(data["sections"]) if s["id"] in order and order.index(s["id"]) > order.index(sid)), len(data["sections"]))
+    data["sections"].insert(at, {"id": sid, "title": std[1], "glyph": std[2], "goal": "", "unit": std[4], "counts": {}, "items": []})
+    return sid
+
+
+def set_aspect(data, stretch):
+    """height of a pixel of the game against its width, as the engine shows it"""
+    if not .5 <= stretch <= 2:
+        raise ValueError(f"proporzione non valida: {stretch}")
+    data["pixel_aspect"] = stretch
+    return stretch
+
+
+def move(data, src, dst, group=None, ids=()):
+    """items that belong to another section, with their revision and the judgement of the user"""
+    a, b = section(data, src), section(data, dst)
+    if a is b:
+        raise ValueError("le due sezioni sono la stessa")
+    go = [i for i in a["items"] if i["id"] in ids or group is not None and i.get("group", "") == group]
+    if not go or set(ids) - {i["id"] for i in go}:
+        raise ValueError(f"voci non trovate in {src}: {', '.join(set(ids) - {i['id'] for i in go}) or group}")
+    double = {i["id"] for i in b["items"]} & {i["id"] for i in go}
+    if double:
+        raise ValueError(f"già in {dst}: {', '.join(sorted(double))}")
+    a["items"] = [i for i in a["items"] if i not in go]
+    b["items"] += go
+    return len(go)
+
+
+def pages(sections):
+    """menu and summary, from the sections already counted ({id, title, glyph, unit, counts})"""
+    have, res, used = {s["id"]: s for s in sections}, [], set()
+    for pid, title, ids in [*PAGES, *((s["id"], s["title"], [s["id"]]) for s in sections if s["id"] not in {i for _, _, q in PAGES for i in q})]:
+        mine = [have[i] for i in ids if i in have]
+        if not mine:
+            continue
+        c = {}
+        for s in mine:
+            for k, v in s["counts"].items():
+                c[k] = c.get(k, 0) + v
+        c = {k: c[k] for k in STATES if c.get(k)}
+        used.update(ids)
+        res.append({"id": pid, "title": title, "glyph": mine[0]["glyph"], "unit": mine[0]["unit"], "sections": [s["id"] for s in mine], "counts": c,
+                    "percent": percent(c), "total": sum(c.values()), "finished": c.get("ready", 0) + c.get("approved", 0)})
+    return res
 
 
 def colors(screens):
@@ -339,13 +400,14 @@ def build(path, folder, base=None):
     media = os.path.join(folder, "media")
     os.makedirs(media, exist_ok=True)
     out = {k: data.get(k) for k in ("title", "intro", "updated", "round")}
+    out["pixel_aspect"] = data.get("pixel_aspect", 1)       # pictures are shown as the player sees them; `square` items (screenshots) already are
     out.update(states=STATES, counted=COUNTED, tags=data.get("tags", TAGS), audio_tags=data.get("audio_tags", AUDIO_TAGS), sections=[])
     used = set()
     for s in data["sections"]:
         news, olds = _Sheets(media, s["id"]), _Sheets(media, s["id"] + "-orig")
         rows, where, tally = [], [], {}
         for it in s["items"]:
-            r = {k: it[k] for k in ("id", "name", "group", "state", "note", "asked", "rev", "n") if it.get(k) not in (None, "")}
+            r = {k: it[k] for k in ("id", "name", "group", "state", "note", "asked", "rev", "n", "square") if it.get(k) not in (None, "")}
             slot = {}
             for k, sheet in (("after", news), ("before", olds)):
                 if it.get(k):
@@ -374,6 +436,9 @@ def build(path, folder, base=None):
                 used.add(os.path.basename(cells[k][i][0]))
         c = totals(s)
         out["sections"].append({**{k: s.get(k, "") for k in ("id", "title", "glyph", "goal", "note", "unit")}, "counts": c, "percent": percent(c), "made": tally, "items": rows})
+    out["pages"] = pages(out["sections"])
+    parts = [p["percent"] for p in out["pages"] if p["total"]]
+    out["percent"] = round(sum(parts) / len(parts)) if parts else 0
     with open(os.path.join(folder, "data.json"), "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False)
     with open(os.path.join(os.path.dirname(__file__), "templates", "report.html"), encoding="utf-8") as f:

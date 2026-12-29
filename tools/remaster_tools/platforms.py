@@ -674,3 +674,53 @@ def machine_speed(measures, target, tolerance=0.05):
     else:
         advice = "la velocità non dipende dalla macchina: " + ("un passo fisso basta" if same else "passo per scena, legato all'attesa dello schermo")
     return {"target": target, "scenes": rows, "advice": advice}
+
+
+# ------------------------------------------------------------------ the decision has to hold everywhere
+def stretch_of(data):
+    """the decided stretch, or an error: no picture is drawn before it"""
+    pa = ((data or {}).get("graphics") or {}).get("pixel_aspect") or {}
+    if not pa.get("stretch"):
+        raise ValueError("proporzione dei pixel non decisa: «rstool.py widescreen aspect-auto … --record», poi la scelta dell'utente se resta un dubbio. "
+                         "Prima di questo non si disegna niente: ogni disegno andrebbe rifatto")
+    return float(pa["stretch"])
+
+
+def aspect_verify(data, w, h, shots=(), engine=(), tolerance=.01):
+    """One stretch, the decided one, in the engine and on the screen. shots: screenshots of the running remaster in a scene without side
+    areas, or with them (w: columns shown, bands included). engine: source files or patches where pixelAspect is set."""
+    import re
+    want, rows, bad = stretch_of(data), [], []
+    for p in engine:
+        with open(p, encoding="utf-8", errors="ignore") as f:
+            text = f.read()
+        found = [float(v) for v in re.findall(r"^\+?\s*\w+\.pixelAspect\s*=\s*([0-9.]+)f?;", text, re.M)]
+        rows += [{"where": p, "stretch": v} for v in found]
+    for p in shots:
+        with Image.open(p) as im:
+            rows.append({"where": p, "stretch": round((im.height / h) / (im.width / w), 3), "size": [im.width, im.height]})
+    for r in rows:
+        r["ok"] = abs(r["stretch"] - want) <= tolerance * want
+        if not r["ok"]:
+            bad.append(f"{r['where']}: {r['stretch']:g} invece di {want:g}")
+    if not rows:
+        bad.append("niente da controllare: servono --engine o --shots")
+    return {"decided": want, "checked": rows, "ok": not bad, "wrong": bad}
+
+
+def to_display(src, out, stretch, back=False, size=None):
+    """The space where one draws. References and guides go through here BEFORE anybody looks at them or redraws them: rows stretched as the
+    player will see them. back: the finished drawing returns to the pixels of the pack, so that the correction of the engine gives exactly
+    the drawing. size (w, h): the exact size of the pack picture."""
+    im = Image.open(src)
+    im = im.convert("RGBA" if im.mode in ("RGBA", "LA", "P") and "transparency" in im.info or im.mode in ("RGBA", "LA") else "RGB")
+    if size:
+        to = tuple(size)
+    else:
+        to = (im.width, max(1, round(im.height * (1 / stretch if back else stretch))))
+    if im.mode == "RGBA":                                                       # the colour of what is transparent stays out
+        im = im.convert("RGBa").resize(to, Image.LANCZOS).convert("RGBA")
+    else:
+        im = im.resize(to, Image.LANCZOS)
+    im.save(out)
+    return {"out": out, "size": list(to), "space": "pack" if back else "display"}

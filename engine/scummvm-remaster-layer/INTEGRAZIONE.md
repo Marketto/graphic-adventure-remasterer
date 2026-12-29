@@ -2,7 +2,7 @@
 
 `0001-ENGINES-Add-remaster-layer.patch` aggiunge `engines/remaster/` (codice comune, namespace
 `Remaster`) e i test `test/graphics/remaster.h`. Verificata su ScummVM `5d13ee16` (14 ottobre 2026):
-si applica pulita, compila, i 419 test di `make test` passano e l'eseguibile si collega.
+si applica pulita, compila, i 421 test di `make test` passano e l'eseguibile si collega.
 
 ```
 git clone https://github.com/scummvm/scummvm && cd scummvm
@@ -117,6 +117,21 @@ Un personaggio ridisegnato non ricalca i pixel originali. Tre meccanismi, accesi
   della stanza. Dissolvenze e viste in grigio valgono come sempre;
 - **bordi**: con il quinto argomento di `mark()` i pixel semitrasparenti si fondono con ciò che c'era
   davvero sotto (un oggetto, un altro sprite), non con il fondale. Senza, si usa il fondale HD.
+
+## Movimenti con più pose dell'originale
+`gfx/spr/fluid.tsv` dice a quale movimento appartiene un fotogramma e in che punto del giro sta. Il Layer segue lo stesso personaggio da un passo all'altro, divide la strada tra una posa e la successiva per i passi
+che una posa dura di solito e, dentro `pace()`, mostra le immagini intermedie a distanza regolare (~16 ms), interpolando anche la posizione. Il motore non cambia: maschere, ordine e velocità restano i suoi, perché
+la sagoma data al blitter copre tutte le pose di quel passo. Un'immagine che finirebbe dopo il passo si salta: il gioco non rallenta mai. `remaster_smooth=false` lo spegne.
+
+## Persone e veicoli oltre il bordo originale
+```cpp
+_remaster->beginSprite(data, w, h, w, key);
+_remaster->placeSprite(object, x, y);      // solo per la scena, non per l'interfaccia; anche se il blitter lo taglierà tutto
+...
+_remaster->setSceneRunning(mode == kGame); // a ogni passo, prima di pace()
+```
+Dove la stanza ha un'immagine larga: ciò che esce si vede nella banda e finisce la strada anche se il gioco lo toglie prima; ciò che entra parte dal bordo vero e recupera; ciò che aspetta fermo fuori scena non si vede.
+Limite: nelle bande non ci sono maschere, quindi passa davanti a tutto.
 
 ## Costo per fotogramma
 `compose()` ricompone solo ciò che è cambiato (pixel, sprite, palette, scorrimento) e `present()` copia

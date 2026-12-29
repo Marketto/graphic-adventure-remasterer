@@ -101,9 +101,17 @@ public:
 			return;
 		uint32 &top = _ids[y * _idW + x];
 		_under[y * _idW + x] = top ? top : (under >= 0 ? Compositor::kUnder | under : 0);
+		_comp->placeSlot(_slot, x - sx, y - sy);
 		top = (_slot && sx < 1024 && sy < 1024) ? ((_slot << 20) | (sx << 10) | sy) : 0;
 	}
 	void endSprite() { _slot = 0; }
+	/**
+	 * after beginSprite(), for the people and things of the scene (not for the interface): where the first pixel of the frame goes in the
+	 * back buffer, also when the blitter will clip all of it. actor stays the same from a frame to the next: the address of the object will do
+	 */
+	void placeSprite(const void *actor, int x, int y) { _comp->placeActor(actor, _slot, x, y); }
+	/** false while the scene stands still for a dialogue, the inventory, a menu */
+	void setSceneRunning(bool on) { _running = on; }
 	/** the engine copied plain pixels over an area (no sprite): forget the sprite ids there */
 	void clearArea(int x, int y, int w, int h);
 
@@ -112,7 +120,7 @@ public:
 	bool addText(int font, int x, int y, const Common::String &s, byte color, byte outline = 0, int boxW = 0);
 
 	void present(const Graphics::Surface &bb8, int scrollX, int scrollY);
-	/** wait for the next logic tick, presenting interpolated frames meanwhile */
+	/** wait for the next logic tick, presenting meanwhile what lies in between: scrolling and movements with more poses (fluid.tsv) */
 	void pace(uint32 tickMs);
 
 	// --- input ----------------------------------------------------------
@@ -166,6 +174,9 @@ private:
 	int _scrollFrom = 0, _scrollTo = 0, _scrollY = 0;
 	uint32 _tickStart = 0;
 	bool _paced = false;
+	bool _running = true;
+	bool _cut = true;			// another scene: nothing goes on from the one before
+	uint32 _showMs = 0;			// what the last picture cost
 	void show(int scrollX256);
 
 	Audio::SoundHandle _voice;

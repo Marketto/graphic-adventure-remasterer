@@ -23,7 +23,7 @@ Provato su due personaggi molto diversi (uno magro, uno massiccio e ingobbito), 
 - **Prova onesta**: originale, HD con gli stessi fotogrammi e HD fluido affiancati, anche rallentati, con tacche a terra che scorrono alla velocità del passo.
 - **Dove si perde tempo**: nel completare ciò che gli arti coprivano (schiena, fianco, tasca, cintura) e nelle maschere. Un arto largo lascia vedere il bordo sotto appena si sposta: si ridisegna il contorno del corpo dietro pugni e braccia prima di animare.
 - **Limiti**: serve un disegno approvato per ogni vista; rotazioni oltre 20-25° dalla vista disegnata mostrano parti che il disegno non ha. Per girarsi, sedersi o prendere oggetti servono altri disegni chiave.
-- **Nel motore**: più fotogrammi dell'originale richiedono un aggancio che scelga il fotogramma HD in base al tempo o alla distanza percorsa. Senza, si usa la versione con gli stessi fotogrammi.
+- **Nel motore**: le 24 pose entrano con `gfx pack-frames`, voce `fluid` del gruppo (`gfx/spr/fluid.tsv`). Misurato: un ciclo di 6-8 fotogrammi durava 360-480 ms, quindi a 60 immagini al secondo si vedono quasi tutte le 24 pose; con due pose per ciclo (240 ms) il salto è ancora più evidente. Peso: ~20 KB a posa.
 - **Tempi**: ~2,5 s a fotogramma alti 1300 px su 2 core, quattro direzioni a 24 fotogrammi in circa 4 minuti.
 - **Versione lontana del personaggio** (la figura rimpicciolita, circa 30 pixel): non si ingrandisce, si impasta. Si ricava dai disegni grandi
   approvati, fotogramma per fotogramma, con `gfx pack-small`: una sola misura e posizione per direzione. Prima si controlla che le due serie
