@@ -1,0 +1,136 @@
+"""Local redraw with FLUX.2 klein 4B (Apache-2.0) on a plain CPU with 8 GB of RAM: weights kept at 8 bits, computed in bf16.
+
+Several reference pictures at once: the first is the rough layout to clean up, the others say who the character is.
+Never run it together with another model. torch, diffusers, transformers and safetensors are optional dependencies."""
+import gc
+import glob
+import json
+import os
+import time
+
+DEPS = "servono torch, diffusers (con Flux2KleinPipeline), transformers, accelerate e safetensors: pip install torch diffusers transformers accelerate safetensors"
+TILE = 16
+
+
+def plan(job):
+    """checks a job before loading 8 GB of weights; returns its pictures"""
+    with open(job, encoding="utf-8") as f:
+        j = json.load(f)
+    base, items = os.path.dirname(os.path.abspath(job)), []
+    for i, x in enumerate(j["images"]):
+        w, h = x["size"]
+        if w % TILE or h % TILE:
+            raise ValueError(f"immagine {i + 1}: {w}x{h}, i lati devono essere multipli di {TILE}")
+        if not x.get("refs"):
+            raise ValueError(f"immagine {i + 1}: serve almeno una guida in refs")
+        refs = [os.path.join(base, r) for r in x["refs"]]
+        miss = [r for r in refs if not os.path.exists(r)]
+        if miss:
+            raise ValueError(f"immagine {i + 1}: manca {miss[0]}")
+        items.append({"prompt": x["prompt"], "refs": refs, "size": (w, h), "seed": x.get("seed", 1),
+                      "steps": x.get("steps", 4), "out": os.path.join(base, x["out"])})
+    return items
+
+
+def _torch():
+    try:
+        import torch
+        import diffusers  # noqa: F401
+        import safetensors  # noqa: F401
+        import transformers  # noqa: F401
+        return torch
+    except ImportError as e:
+        raise RuntimeError(f"{DEPS} ({e})")
+
+
+def _quantize(src, dst, torch):
+    from safetensors import safe_open
+    from safetensors.torch import save_file
+    if os.path.exists(dst):
+        return
+    out = {}
+    for f in sorted(glob.glob(os.path.join(src, "*.safetensors"))):
+        with safe_open(f, "pt") as h:
+            for k in h.keys():
+                w = h.get_tensor(k)
+                if w.ndim == 2 and min(w.shape) >= 256 and "embed_tokens" not in k:
+                    w = w.float()
+                    s = w.abs().amax(1, keepdim=True).clamp_min(1e-9) / 127
+                    out[k + ".q"], out[k + ".s"] = (w / s).round().to(torch.int8), s.to(torch.bfloat16)
+                else:
+                    out[k] = w.to(torch.bfloat16).clone()
+    if not out:
+        raise RuntimeError(f"nessun peso .safetensors in {src}")
+    save_file(out, dst + ".tmp")
+    os.replace(dst + ".tmp", dst)
+    del out
+    gc.collect()
+
+
+def _fill(model, path, torch):
+    from safetensors import safe_open
+    nn = torch.nn
+
+    class Linear8(nn.Module):
+        def __init__(self, q, s, b):
+            super().__init__()
+            self.q, self.s, self.b = q, s, b
+
+        @property
+        def weight(self):                                                  # libraries read dtype and device from it
+            return self.s
+
+        def forward(self, x):
+            return nn.functional.linear(x.to(torch.bfloat16), self.q.to(torch.bfloat16).mul_(self.s), self.b)
+
+    h = safe_open(path, "pt")
+    st = {k: h.get_tensor(k) for k in h.keys()}
+    for n, m in list(model.named_modules()):
+        if isinstance(m, nn.Linear) and n + ".weight.q" in st:
+            up, _, leaf = n.rpartition(".")
+            setattr(model.get_submodule(up) if up else model, leaf,
+                    Linear8(st.pop(n + ".weight.q"), st.pop(n + ".weight.s"), st.pop(n + ".bias", None)))
+    model.load_state_dict({k: v for k, v in st.items() if not k.endswith((".q", ".s"))}, strict=False, assign=True)
+    return model.eval()
+
+
+def redraw(job, model, threads=None):
+    """model: local folder of the diffusers repository; the 8-bit copies are written next to it the first time"""
+    items = plan(job)
+    torch = _torch()
+    from PIL import Image
+    from diffusers import AutoencoderKLFlux2, FlowMatchEulerDiscreteScheduler, Flux2KleinPipeline, Flux2Transformer2DModel
+    from transformers import AutoConfig, AutoTokenizer, Qwen3ForCausalLM
+    from transformers.models.qwen3.modeling_qwen3 import Qwen3RotaryEmbedding
+    torch.set_grad_enabled(False)
+    if threads:
+        torch.set_num_threads(threads)
+    model = model.rstrip("/")
+    sub, dt, t0 = (lambda n: os.path.join(model, n)), torch.bfloat16, time.time()
+    q = {n: f"{model}-{n}-int8.safetensors" for n in ("transformer", "text_encoder")}
+    for n, p in q.items():
+        _quantize(sub(n), p, torch)
+    cfg = AutoConfig.from_pretrained(sub("text_encoder"))                    # the text first, then freed: both do not fit
+    with torch.device("meta"):
+        te = Qwen3ForCausalLM(cfg).to(dt)
+    te = _fill(te, q["text_encoder"], torch)
+    te.model.rotary_emb, te.lm_head = Qwen3RotaryEmbedding(cfg), torch.nn.Identity()
+    p = Flux2KleinPipeline(scheduler=None, vae=None, text_encoder=te, transformer=None, is_distilled=True,
+                           tokenizer=AutoTokenizer.from_pretrained(sub("tokenizer")))
+    emb = [p.encode_prompt(prompt=x["prompt"], device="cpu")[0].clone() for x in items]
+    del p, te
+    gc.collect()
+    with torch.device("meta"):
+        tr = Flux2Transformer2DModel.from_config(sub("transformer")).to(dt)
+    pipe = Flux2KleinPipeline(scheduler=FlowMatchEulerDiscreteScheduler.from_pretrained(sub("scheduler")),
+                              vae=AutoencoderKLFlux2.from_pretrained(sub("vae"), torch_dtype=dt), text_encoder=None, tokenizer=None,
+                              transformer=_fill(tr, q["transformer"], torch), is_distilled=True)
+    rows = []
+    for x, e in zip(items, emb):
+        t = time.time()
+        im = pipe(prompt_embeds=e, image=[Image.open(r).convert("RGB") for r in x["refs"]], width=x["size"][0], height=x["size"][1],
+                  num_inference_steps=x["steps"], guidance_scale=1.0, generator=torch.Generator().manual_seed(x["seed"])).images[0]
+        os.makedirs(os.path.dirname(x["out"]) or ".", exist_ok=True)
+        im.save(x["out"])
+        rows.append({"out": x["out"], "seconds": round(time.time() - t)})
+    return {"images": rows, "seconds": round(time.time() - t0)}

@@ -1,0 +1,110 @@
+"""Cinematic light for a background, computed from the masks the game already has, and colours put back in place.
+
+The game knows where the floor is (walkable area) and what stands in front (depth mask): with those, wet-floor
+reflections, contact shadows, lamps and glow need no image model, change no drawing and can be repeated exactly.
+`tone` puts the slow colours of the original back on a redrawn picture; `regions` does it per colour on a figure."""
+import json
+import os
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage as ndi
+
+
+def _blur(a, s):
+    return ndi.gaussian_filter(a, (s, s, 0) if a.ndim == 3 else s, mode="nearest")
+
+
+def _rgb(path, size=None):
+    im = Image.open(path).convert("RGB")
+    return np.asarray(im.resize(size, Image.LANCZOS) if size and im.size != size else im).astype(np.float32)
+
+
+def relight(img, spec, floor=None, near=None, mid=None):
+    """img: HxWx3 0..255; masks HxW 0..1; lamps in fractions of the picture height, so a spec fits any scale"""
+    h, w = img.shape[:2]
+    zero = np.zeros((h, w), np.float32)
+    floor, near, mid = (zero if m is None else m.astype(np.float32) for m in (floor, near, mid))
+    f = img.astype(np.float32) / 255
+    k = h / 600                                                           # the constants were tuned at 600 lines
+    wet = spec.get("wet", 0)
+    if wet and floor.any():
+        top = int(np.where(floor.max(1) > .5)[0].min())
+        r = np.zeros_like(f)
+        for y in range(top, h):
+            r[y] = f[max(0, top - int((y - top) * 1.15) - 1)]
+        r = _blur(ndi.uniform_filter1d(r, max(1, int(41 * k)), axis=0), 2.5 * k)
+        a = np.clip(_blur(floor, 5 * k) - near, 0, 1) * wet * np.clip(1 - (np.arange(h) - top) / (.7 * h), .25, 1)[:, None]
+        f = f * (1 - a[..., None] * .35) + r * a[..., None] * 1.5
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32) / h
+    light = np.ones((h, w, 3), np.float32) * np.array(spec.get("ambient", [1, 1, 1]), np.float32)
+    for q in spec.get("lamps", []):
+        d = np.hypot(xx - q["x"], (yy - q["y"]) * 1.1) / q["radius"]
+        light += np.array(q["color"], np.float32) / 255 * (q["strength"] * 1.35 * np.exp(-d * d * 1.4))[..., None]
+    for m, off, amount in ((near, 16, .42), (mid, 12, .30)):                # contact shadows of what stands in front
+        if m.any():
+            sh = _blur(ndi.shift(m, (off * k, off * k / 2), order=1), 13 * k)
+            light *= 1 - (np.clip(sh - m, 0, 1) * amount)[..., None]
+    f = f * light * (1 - .22 * near)[..., None]
+    glow = np.clip(f.max(2) - .72, 0, 1)[..., None] * f * 2.2
+    f = f + (_blur(glow, 9 * k) * .35 + _blur(glow, 34 * k) * .55) * spec.get("glow", 1)
+    d = np.hypot((xx * h - w / 2) / (w / 2), (yy - .5) * 2)
+    f = np.clip(f * (1 - spec.get("vignette", .2) * np.clip(d - .55, 0, 1))[..., None], 0, None)
+    return (f * (1 + f * .12) / (1 + f * .28) * 1.08).clip(0, 1) * 255
+
+
+def apply(src, spec, out):
+    with open(spec, encoding="utf-8") as f:
+        s = json.load(f)
+    base = os.path.dirname(os.path.abspath(spec))
+    img = _rgb(src)
+    size = (img.shape[1], img.shape[0])
+    masks = {}
+    for k in ("floor", "near", "mid"):
+        if s.get("masks", {}).get(k):
+            m = Image.open(os.path.join(base, s["masks"][k])).convert("L").resize(size, Image.BILINEAR)
+            masks[k] = np.asarray(m).astype(np.float32) / 255
+    r = relight(img, s, **masks)
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+    Image.fromarray(r.round().astype(np.uint8)).save(out)
+    return {"out": out, "masks": sorted(masks), "lamps": len(s.get("lamps", []))}
+
+
+def tone(new, ref, out, strength=.7, sigma=.023):
+    """slow colours of `ref` (the upscaled original) on the redrawn `new`; lines and details stay those of `new`"""
+    a = _rgb(new)
+    b = _rgb(ref, (a.shape[1], a.shape[0]))
+    s = sigma * a.shape[0]
+    r = a + (_blur(b, s) - _blur(a, s)) * strength
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+    Image.fromarray(r.clip(0, 255).round().astype(np.uint8)).save(out)
+    return {"out": out, "shift": round(float(np.abs(r - a).mean()), 2)}
+
+
+def regions(new, ref, colors, out, reach=60):
+    """bring the materials of a pose (skin, jeans, hair...) to the colour they have in the approved pose.
+    colors: approximate colours, one per material. Added, not multiplied: a gain on a channel near 0 turns lines purple."""
+    im = Image.open(new)
+    alpha = im.convert("RGBA").getchannel("A")
+    a, b = _rgb(new), _rgb(ref)
+    seeds = np.array([[int(c.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)] for c in colors], np.float32)
+    lum = np.array([.3, .59, .11], np.float32)
+    def label(x):
+        d = np.linalg.norm(x[:, :, None] - seeds, axis=3)
+        return np.where(d.min(2) < reach, d.argmin(2), -1)
+    la, lb = label(a), label(b)
+    add, weight, moved = np.zeros_like(a), np.zeros(a.shape[:2], np.float32), {}
+    for i, c in enumerate(colors):
+        if (la == i).sum() < 20 or (lb == i).sum() < 20:
+            continue
+        p, q = np.median(a[la == i], 0), np.median(b[lb == i], 0)
+        g = _blur((la == i).astype(np.float32), 1.2)
+        add += (g * np.clip(a @ lum / max(float(p @ lum), 1), 0, 1.2))[..., None] * (q - p)
+        weight += g
+        moved[c] = [round(float(v), 1) for v in q - p]
+    r = Image.fromarray((a + add / np.maximum(1, weight)[..., None]).clip(0, 255).round().astype(np.uint8))
+    if im.mode == "RGBA":
+        r.putalpha(alpha)
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+    r.save(out)
+    return {"out": out, "moved": moved}

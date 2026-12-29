@@ -1,0 +1,9 @@
+{
+  "_nota": "Esempio inventato per `rstool.py gfx decal` su un arto: un'ancora tatuata sull'avambraccio. bone = asse della parte, da articolazione ad articolazione (qui gomito e polso), in ciascun disegno; rows = [posizione lungo l'asse 0..1, mezza larghezza, mezza profondità] in pixel del disegno di fronte; yaw = di quanto la parte gira attorno al suo asse, in gradi, con segno. Vale anche per coscia, collo, testa, cappello, stivale.",
+  "front": {
+    "image": "fronte.png", "bone": [[97, 250], [107, 345]],
+    "mark": [[94, 280], [110, 280], [112, 312], [96, 312]],
+    "rows": [[0, 24, 22], [1, 16, 15]]
+  },
+  "pose": {"image": "passo.png", "bone": [[100, 257], [140, 335]], "yaw": 40}
+}
