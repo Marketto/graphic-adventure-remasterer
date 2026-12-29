@@ -86,7 +86,8 @@ def test_pose_card(tmp_path):
     _hand(tmp_path / "fist.png", False, 4)
     _hand(tmp_path / "point.png", True, 4)
     words = {k: "x" for k in posecard.NEEDED}
-    card = {"figure": "a man", "poses": [{"id": "fist", "original": "o.png", "drawing": "fist.png", "look_at": {"hand": [27, 22]}, **words, "hands": "closed fist"},
+    who = {"close_ups": [{"file": "o.png", "box": [10, 5, 30, 30], "shows": "hand"}], "marks": ["a ring"], "materials": {"skin": ["#c87850"], "suit": ["#283ca0"]}}
+    card = {"figure": "a man", "identity": who, "poses": [{"id": "fist", "original": "o.png", "drawing": "fist.png", "look_at": {"hand": [27, 22]}, **words, "hands": "closed fist"},
                                          {"id": "point", "original": "o.png", "drawing": "point.png", "look_at": {"hand": [27, 22]}, **words},
                                          {"id": "empty", "original": "o.png", "drawing": "fist.png"}]}
     c = tmp_path / "c.json"
@@ -150,3 +151,29 @@ def test_walk_match_finds_the_phase(tmp_path):
     assert sum(r["agree"]) > sum(r["at_regular_steps"])
     with pytest.raises(ValueError):
         walkmatch.match(raws, [tmp_path / "f" / "00.png"])
+
+
+def test_identity_comes_first_and_colours_are_checked(tmp_path):
+    _hand(tmp_path / "o.png", False)
+    im = Image.new("RGBA", (160, 240))
+    d = ImageDraw.Draw(im)
+    d.rectangle([32, 20, 71, 219], fill=(40, 60, 160, 255))
+    d.rectangle([72, 80, 111, 99], fill=(250, 215, 190, 255))                 # the model made the skin pale
+    d.line([32, 20, 32, 219], fill=(0, 0, 0, 255), width=3)
+    im.save(tmp_path / "pale.png")
+    card = {"figure": "a man", "poses": [{"id": "a", "original": "o.png", "drawing": "pale.png", **{k: "x" for k in posecard.NEEDED}}]}
+    c = tmp_path / "c.json"
+    c.write_text(json.dumps(card))
+    with pytest.raises(ValueError, match="identit"):
+        posecard.command("prompt", c, ["a"])
+    assert not posecard.command("audit", c)["poses"]["a"]["ok"]
+    card["identity"] = {"close_ups": [{"file": "o.png", "box": [10, 5, 30, 30], "shows": "hand"}], "marks": ["a gold ring"],
+                        "materials": {"skin": ["#c87850", "#f0c8a8"], "suit": ["#283ca0"]}}
+    c.write_text(json.dumps(card))
+    assert "a gold ring" in posecard.command("prompt", c, ["a"])["a"]
+    posecard.command("identity", c, out=tmp_path / "id.png")
+    assert Image.open(tmp_path / "id.png").size[0] % 16 == 0
+    assert list(posecard.command("audit", c)["poses"]["a"]["colours_off"]) == ["skin"]
+    r = posecard.command("recolour", c, [str(tmp_path / "pale.png")], out=tmp_path / "fixed.png")
+    assert r["distance_after"]["skin"] < 4 and r["distance_after"]["suit"] < 4
+    assert max(Image.open(tmp_path / "fixed.png").getpixel((32, 150))[:3]) < 60                      # ink stays ink

@@ -29,3 +29,6 @@
 - **Non fidarsi di un ingrandimento perché "nel complesso è bello":** pupille, puntini e rivetti spariscono in silenzio. `gfx details` prima di guardare.
 - **Non fidarsi solo dei numeri dopo la riparazione:** una scritta illeggibile può avere i colori medi giusti. Volti e scritte si guardano.
 - **Non descrivere una scena senza luogo ed epoca:** nelle bande compaiono palazzi di un'altra parte del mondo.
+- **Non dare i primi piani al modello solo per il primo foglio:** dalla posa dopo spariscono neo, trucco, unghie, anello. Vanno insieme a ogni posa in cui si vedono.
+- **Non lasciare che sia il modello a scegliere i colori:** schiarisce la pelle e cambia i vestiti. Misurato: 35 punti di distanza (Lab) su pelle e vestito, scesi sotto 3 con `recolour`.
+- **Non scambiare un tre quarti per un profilo:** se nell'originale si vedono due occhi o la mano lontana, il profilo netto è un'altra posa.
