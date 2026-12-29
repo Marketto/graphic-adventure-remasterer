@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import importlib
 
-_MODULES = ("assets related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
+_MODULES = ("assets outpaint related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
             "loading manual plan platforms playthrough progress project qa rawframe recipe release report review style regia text theme timing "
             "transcribe usage video voice voiceref voiceseg widescreen").split()
 
@@ -464,6 +464,15 @@ def main(argv=None):
     x.add_argument("--screen-h", type=int, required=True); x.add_argument("--playfield-h", type=int, required=True)
     x.add_argument("--par", type=float, default=1.0)
     x.set_defaults(fn=lambda a: out(widescreen.bar_check(a.captures, a.screen_w, a.screen_h, a.playfield_h, a.par)))
+    x = sg.add_parser("canvas", help="pagina larga da dare al modello locale: la scena al suo posto, in grigio ciò che manca")
+    x.add_argument("src"); x.add_argument("--out", required=True); x.add_argument("--side", type=int, required=True, help="pixel per lato, alla scala dell'immagine")
+    x.add_argument("--size", help="LxA a cui lavora il modello, multipli di 16"); x.add_argument("--vignette", action="store_true", help="stanza a riquadro su nero: si dipinge anche il nero")
+    x.set_defaults(fn=lambda a: out(_friendly(outpaint.canvas, a.src, a.out, a.side, [int(v) for v in a.size.split("x")] if a.size else None, a.vignette)))
+    x = sg.add_parser("merge", help="scena larga: al centro il disegno approvato, attorno solo la parte nuova con i colori accordati")
+    x.add_argument("src"); x.add_argument("painted", help="risposta del modello"); x.add_argument("--out", required=True)
+    x.add_argument("--side", type=int, required=True); x.add_argument("--vignette", action="store_true")
+    x.add_argument("--erase", nargs="*", default=[], metavar="X0,Y0,X1,Y1", help="piccole cose inventate da togliere, in frazioni della scena larga")
+    x.set_defaults(fn=lambda a: out(_friendly(outpaint.merge, a.src, a.painted, a.out, a.side, a.vignette, erase=[[float(v) for v in z.split(",")] for z in a.erase])))
     x = sg.add_parser("extend", help="varianti delle bande: LaMa 1x, LaMa+quilting, ricette, (fal.ai solo se approvato), bordi")
     x.add_argument("plan"); x.add_argument("--hd", required=True); x.add_argument("--out", default="review/widescreen")
     x.add_argument("--scale", type=int, default=None, help="default: graphics.scale del progetto, altrimenti 3"); x.add_argument("--recipe")

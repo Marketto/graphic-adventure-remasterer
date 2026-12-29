@@ -44,7 +44,12 @@ Se un'altra scena mostra la stessa zona da più lontano o in un'altra porzione, 
 `.manca.png` dice cosa resta da fare con le tecniche locali: solo quelle scene, o quei lati, entrano nel
 preventivo a pagamento. Dettagli: `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/hd-graphics-riferimenti-incrociati.md`.
 
-## Estensione di `open-static`: prima le tecniche locali collaudate
+## Estensione: prima il modello locale che continua la scena
+`rstool.py widescreen canvas`, il modello scelto per i ridisegni, `rstool.py widescreen merge` (`04a-bande-16-9-generazione.md`). Vale per
+stanze aperte, chiuse e a riquadro. Si provano 3 o 4 stanze diverse, si guardano nel gioco e si mostrano all'utente prima di farle tutte.
+Un servizio a pagamento non si propone: si usa solo se lo chiede l'utente.
+
+## Estensione di `open-static`: le altre tecniche locali
 Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/widescreen-estensione-open-static.md` quando generi le bande delle stanze aperte.
 Gli interni chiusi in modo `extend` usano le stesse tecniche locali (LaMa a 1x, quilting, ricette)
 senza fal.ai: le rette di pareti e pavimento vanno continuate dritte, il soffitto e il pavimento non

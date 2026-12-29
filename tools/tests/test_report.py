@@ -56,7 +56,8 @@ def test_revisions_answer_the_marks(data, tmp_path):
     assert got["to_fix"][0]["asked"] == "Colori sbagliati · blu" and got["review_closed"]
     assert (lamp["state"], door["state"], d["round"]) == ("fix", "approved", 2)
     assert r.merge(d, "oggetti", [{"id": "door", "name": "Porta", "after": a, "state": "ready"}]) == []
-    assert r.section(d, "oggetti")["items"][1]["state"] == "approved"
+    assert [i["id"] for i in r.section(d, "oggetti")["items"]] == ["door", "lamp"]
+    assert r.section(d, "oggetti")["items"][0]["state"] == "approved"
     pic(tmp_path / "a.png", "blue")
     assert r.merge(d, "oggetti", [{"id": "lamp", "name": "Lampada", "after": a}]) == ["lamp"]
     assert r.section(d, "oggetti")["items"][0]["state"] == "ready"

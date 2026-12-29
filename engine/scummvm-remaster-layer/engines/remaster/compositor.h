@@ -177,6 +177,7 @@ private:
 	uint _decoded = 0;
 
 	byte _bgPal[768];
+	uint32 _bgArea[256];	///< pixels of the background in each colour: what the side areas follow
 	byte _curPal[768];
 	uint32 _palPixel[256];
 	byte _mode[256];

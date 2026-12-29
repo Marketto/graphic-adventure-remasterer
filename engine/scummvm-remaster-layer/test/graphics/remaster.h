@@ -229,6 +229,15 @@ public:
 			TS_ASSERT_EQUALS(px(out, 2, 0), kCentre);
 			TS_ASSERT_EQUALS(px(out, 9, 3), kCentre);
 			TS_ASSERT_EQUALS(px(out, 11, 3), kSide);
+			// a grayscale view: the scene uses one colour of 256, the side areas must not listen to the others
+			const byte grey[3] = { 100, 100, 100 };
+			TS_ASSERT(!(pal[27] == pal[28] && pal[28] == pal[29]));
+			comp.setPalette(grey, 9, 1);
+			const Graphics::Surface &g = comp.compose(bg, 0, 0);
+			const uint32 side = px(g, 0, 0);
+			TS_ASSERT_EQUALS((side >> 16) & 0xff, side & 0xff);
+			TS_ASSERT_DIFFERS(side, kSide);
+			comp.setPalette(pal, 0, 256);
 			comp.setBackground("b", bg, pal, 0, 0, true);
 			comp.setBackground("a", bg, pal, 0, 0, true);
 			comp.setBackground("c", bg, pal, 0, 0, true);

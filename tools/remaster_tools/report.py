@@ -171,7 +171,8 @@ def merge(data, sid, items, base="."):
         it["digest"] = dig
         it.setdefault("state", "ready")
         have[it["id"]] = it
-    s["items"] = list(have.values())
+    first = [i["id"] for i in items]                # the order of the list given: what needs the eye of the user goes first
+    s["items"] = [have[k] for k in dict.fromkeys(first)] + [v for k, v in have.items() if k not in set(first)]
     return changed
 
 

@@ -36,17 +36,17 @@ Assisted-by: Claude:claude-opus-5-5
 Assisted-by: Claude:claude-opus-5-6
 ---
  engines/module.mk               |   4 +
- engines/remaster/assetpack.cpp  | 317 +++++++++++
+ engines/remaster/assetpack.cpp  | 317 ++++++++++
  engines/remaster/assetpack.h    | 128 +++++
- engines/remaster/compositor.cpp | 978 ++++++++++++++++++++++++++++++++
- engines/remaster/compositor.h   | 234 ++++++++
+ engines/remaster/compositor.cpp | 990 ++++++++++++++++++++++++++++++++
+ engines/remaster/compositor.h   | 235 ++++++++
  engines/remaster/keys.cpp       |  77 +++
  engines/remaster/keys.h         |  45 ++
  engines/remaster/layer.cpp      | 422 ++++++++++++++
  engines/remaster/layer.h        | 188 ++++++
- test/graphics/remaster.h        | 573 +++++++++++++++++++
+ test/graphics/remaster.h        | 582 +++++++++++++++++++
  test/module.mk                  |   6 +-
- 11 files changed, 2970 insertions(+), 2 deletions(-)
+ 11 files changed, 2992 insertions(+), 2 deletions(-)
  create mode 100644 engines/remaster/assetpack.cpp
  create mode 100644 engines/remaster/assetpack.h
  create mode 100644 engines/remaster/compositor.cpp
@@ -527,10 +527,10 @@ index 00000000..b2cd1911
 +#endif
 diff --git a/engines/remaster/compositor.cpp b/engines/remaster/compositor.cpp
 new file mode 100644
-index 00000000..21ccccfa
+index 00000000..1f052120
 --- /dev/null
 +++ b/engines/remaster/compositor.cpp
-@@ -0,0 +1,978 @@
+@@ -0,0 +1,990 @@
 +/* ScummVM - Graphic Adventure Engine
 + *
 + * ScummVM is the legal property of its developers, whose names
@@ -628,6 +628,7 @@ index 00000000..21ccccfa
 +Compositor::Compositor(const AssetPack &pack, int scale, int screenW, int screenH, const Graphics::PixelFormat &fmt) :
 +	_pack(pack), _scale(scale), _screenW(screenW), _screenH(screenH), _fmt(fmt) {
 +	memset(_bgPal, 0, sizeof(_bgPal));
++	memset(_bgArea, 0, sizeof(_bgArea));
 +	memset(_curPal, 0, sizeof(_curPal));
 +	memset(_palPixel, 0, sizeof(_palPixel));
 +	memset(_mode, kLowRes, sizeof(_mode));
@@ -774,6 +775,12 @@ index 00000000..21ccccfa
 +	_bgX = bgX;
 +	_bgY = bgY;
 +	memcpy(_bgPal, rgb, 768);
++	memset(_bgArea, 0, sizeof(_bgArea));
++	for (int y = 0; bg8.getPixels() && y < bg8.h; y++) {
++		const byte *p = (const byte *)bg8.getBasePtr(0, y);
++		for (int x = 0; x < bg8.w; x++)
++			_bgArea[p[x]]++;
++	}
 +	_modesDirty = true;
 +	if (scene.empty() || !bg8.getPixels())
 +		return;
@@ -1263,12 +1270,17 @@ index 00000000..21ccccfa
 +		_redoAll = true;
 +		computeModes(_bgPal, _mode, _factor);
 +		_modesDirty = false;
-+		// the side areas have no palette: follow what most background colours do
-+		int n[4] = { 0, 0, 0, 0 };
-+		uint32 sum[4] = { 0, 0, 0, 0 };
-+		for (int i = 0; i < 256; i++) {
-+			n[_mode[i]]++;
-+			sum[_mode[i]] += _factor[i];
++		// the side areas have no palette: follow what most of the background does. Only its coloured parts are asked, when
++		// there are any: a grey stays the same in a grayscale view, and the colours the picture does not use never change
++		uint64 n[4] = { 0, 0, 0, 0 }, sum[4] = { 0, 0, 0, 0 };
++		for (int pass = 0; pass < 2 && !(n[kSame] + n[kFade] + n[kGray]); pass++) {
++			for (int i = 0; i < 256; i++) {
++				const byte *c = _bgPal + i * 3;
++				if (pass == 0 && c[0] == c[1] && c[1] == c[2])
++					continue;
++				n[_mode[i]] += _bgArea[i];
++				sum[_mode[i]] += (uint64)_factor[i] * _bgArea[i];
++			}
 +		}
 +		_wideMode = kSame;
 +		_wideFactor = 256;
@@ -1511,10 +1523,10 @@ index 00000000..21ccccfa
 +} // End of namespace Remaster
 diff --git a/engines/remaster/compositor.h b/engines/remaster/compositor.h
 new file mode 100644
-index 00000000..365aeb4b
+index 00000000..9a0527d5
 --- /dev/null
 +++ b/engines/remaster/compositor.h
-@@ -0,0 +1,234 @@
+@@ -0,0 +1,235 @@
 +/* ScummVM - Graphic Adventure Engine
 + *
 + * ScummVM is the legal property of its developers, whose names
@@ -1694,6 +1706,7 @@ index 00000000..365aeb4b
 +	uint _decoded = 0;
 +
 +	byte _bgPal[768];
++	uint32 _bgArea[256];	///< pixels of the background in each colour: what the side areas follow
 +	byte _curPal[768];
 +	uint32 _palPixel[256];
 +	byte _mode[256];
@@ -2507,10 +2520,10 @@ index 00000000..6ff88dfa
 +#endif
 diff --git a/test/graphics/remaster.h b/test/graphics/remaster.h
 new file mode 100644
-index 00000000..53e018e7
+index 00000000..a7a10a89
 --- /dev/null
 +++ b/test/graphics/remaster.h
-@@ -0,0 +1,573 @@
+@@ -0,0 +1,582 @@
 +#include <cxxtest/TestSuite.h>
 +
 +#include "common/config-manager.h"
@@ -2742,6 +2755,15 @@ index 00000000..53e018e7
 +			TS_ASSERT_EQUALS(px(out, 2, 0), kCentre);
 +			TS_ASSERT_EQUALS(px(out, 9, 3), kCentre);
 +			TS_ASSERT_EQUALS(px(out, 11, 3), kSide);
++			// a grayscale view: the scene uses one colour of 256, the side areas must not listen to the others
++			const byte grey[3] = { 100, 100, 100 };
++			TS_ASSERT(!(pal[27] == pal[28] && pal[28] == pal[29]));
++			comp.setPalette(grey, 9, 1);
++			const Graphics::Surface &g = comp.compose(bg, 0, 0);
++			const uint32 side = px(g, 0, 0);
++			TS_ASSERT_EQUALS((side >> 16) & 0xff, side & 0xff);
++			TS_ASSERT_DIFFERS(side, kSide);
++			comp.setPalette(pal, 0, 256);
 +			comp.setBackground("b", bg, pal, 0, 0, true);
 +			comp.setBackground("a", bg, pal, 0, 0, true);
 +			comp.setBackground("c", bg, pal, 0, 0, true);

@@ -95,6 +95,7 @@ int FontAtlas::width(const Common::String &s) const {
 Compositor::Compositor(const AssetPack &pack, int scale, int screenW, int screenH, const Graphics::PixelFormat &fmt) :
 	_pack(pack), _scale(scale), _screenW(screenW), _screenH(screenH), _fmt(fmt) {
 	memset(_bgPal, 0, sizeof(_bgPal));
+	memset(_bgArea, 0, sizeof(_bgArea));
 	memset(_curPal, 0, sizeof(_curPal));
 	memset(_palPixel, 0, sizeof(_palPixel));
 	memset(_mode, kLowRes, sizeof(_mode));
@@ -241,6 +242,12 @@ void Compositor::setBackground(const Common::String &scene, const Graphics::Surf
 	_bgX = bgX;
 	_bgY = bgY;
 	memcpy(_bgPal, rgb, 768);
+	memset(_bgArea, 0, sizeof(_bgArea));
+	for (int y = 0; bg8.getPixels() && y < bg8.h; y++) {
+		const byte *p = (const byte *)bg8.getBasePtr(0, y);
+		for (int x = 0; x < bg8.w; x++)
+			_bgArea[p[x]]++;
+	}
 	_modesDirty = true;
 	if (scene.empty() || !bg8.getPixels())
 		return;
@@ -730,12 +737,17 @@ const Graphics::Surface &Compositor::compose(const Graphics::Surface &bb, int sc
 		_redoAll = true;
 		computeModes(_bgPal, _mode, _factor);
 		_modesDirty = false;
-		// the side areas have no palette: follow what most background colours do
-		int n[4] = { 0, 0, 0, 0 };
-		uint32 sum[4] = { 0, 0, 0, 0 };
-		for (int i = 0; i < 256; i++) {
-			n[_mode[i]]++;
-			sum[_mode[i]] += _factor[i];
+		// the side areas have no palette: follow what most of the background does. Only its coloured parts are asked, when
+		// there are any: a grey stays the same in a grayscale view, and the colours the picture does not use never change
+		uint64 n[4] = { 0, 0, 0, 0 }, sum[4] = { 0, 0, 0, 0 };
+		for (int pass = 0; pass < 2 && !(n[kSame] + n[kFade] + n[kGray]); pass++) {
+			for (int i = 0; i < 256; i++) {
+				const byte *c = _bgPal + i * 3;
+				if (pass == 0 && c[0] == c[1] && c[1] == c[2])
+					continue;
+				n[_mode[i]] += _bgArea[i];
+				sum[_mode[i]] += (uint64)_factor[i] * _bgArea[i];
+			}
 		}
 		_wideMode = kSame;
 		_wideFactor = 256;
