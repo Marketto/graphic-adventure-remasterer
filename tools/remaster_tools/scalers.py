@@ -1,7 +1,7 @@
 """Upscalers for backgrounds, sprites and video frames.
 
 Backends, in order of preference when nothing is forced:
-  spandrel   PyTorch weights (.pth/.safetensors: APISR RRDB/GRL, Real-ESRGAN...) loaded with
+  spandrel   PyTorch weights (.pth/.safetensors, e.g. Real-ESRGAN anime 6B) loaded with
              `spandrel`, CPU inference in overlapping tiles (bounded memory). torch and spandrel
              are optional and imported lazily. The model comes from an explicit argument or from
              REMASTER_MODEL_BG (backgrounds, bands, video) / REMASTER_MODEL_SPR (sprites).
@@ -17,6 +17,8 @@ import tempfile
 
 import numpy as np
 from PIL import Image
+
+from . import modelli
 
 
 def _neighbours(a):
@@ -217,6 +219,7 @@ def choose_backend(kind="bg", model=None, prefer="auto"):
     An explicit or configured weights file must work: no silent fallback to a lesser upscaler."""
     m = model_for(kind, model)
     if prefer in ("auto", "spandrel") and is_weights(m):
+        modelli.check(m)
         if not torch_status()["spandrel_ready"]:
             raise RuntimeError(f"modello {m} richiesto ma {INSTALL_HINT}")
         return "spandrel", m

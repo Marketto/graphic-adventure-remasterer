@@ -28,7 +28,7 @@ def _ids(items):
 def test_estimate_counts_costs_and_missing_fields():
     est = plan.estimate(COUNTS)
     by = {i["id"]: i for i in est["items"]}
-    # APISR ~100 µs per input pixel
+    # upscaler ~100 µs per input pixel
     assert by["bg"]["cpu_s"] == round(120 * 64000 * 100 / 1e6)
     fal = by["ws-fal"]["quote"]
     assert fal["scenes"] == 40 and fal["max_images"] == 80 and fal["max_usd"] == 4.0

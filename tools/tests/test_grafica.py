@@ -233,8 +233,8 @@ def test_band_upscaler_is_the_background_model(dump, tmp_path, monkeypatch):
         return real(im, k, prefer, None, kind)
     monkeypatch.setattr(scalers, "upscale_rgb", spy)
     widescreen.make_extensions(plan, str(tmp_path / "hd"), str(tmp_path / "var"), 3, lama=fake_lama,
-                               quilting=False, only=["aperta"], model="/m/APISR_RRDB.pth")
-    assert seen and set(seen) == {("/m/APISR_RRDB.pth", "bg")}
+                               quilting=False, only=["aperta"], model="/m/RealESRGAN_x4plus_anime_6B.pth")
+    assert seen and set(seen) == {("/m/RealESRGAN_x4plus_anime_6B.pth", "bg")}
 
 
 # ------------------------------------------------------------------ cutscenes

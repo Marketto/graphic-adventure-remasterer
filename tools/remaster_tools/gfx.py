@@ -7,7 +7,7 @@ import shutil
 import numpy as np
 from PIL import Image
 
-from . import comfy, imaging, rawframe, scalers
+from . import comfy, imaging, modelli, rawframe, scalers
 
 
 def backends():
@@ -15,7 +15,8 @@ def backends():
     models = {}
     for kind, env in scalers.MODEL_ENV.items():
         m = os.environ.get(env)
-        models[kind] = {"env": env, "model": m, "exists": bool(m) and os.path.isfile(m)}
+        models[kind] = {"env": env, "model": m, "exists": bool(m) and os.path.isfile(m),
+                        "licence": (modelli.lookup(m) or {}).get("licenza") if m else None}
         try:
             models[kind]["backend"] = scalers.choose_backend(kind)[0]
         except RuntimeError as e:
@@ -82,7 +83,7 @@ def _tiled_img2img(img, recipe, seed, tile=1024, overlap=128):
 def remaster_background(src, scale=3, recipe=None, seed=1234, use_ai=True, model=None):
     """Original (.raw or image) -> HD image at `scale` x.
 
-    Upscaler at 4x (spandrel model such as APISR RRDB, Real-ESRGAN ncnn, or Scale2x/3x), then
+    Upscaler at 4x (spandrel model such as Real-ESRGAN anime 6B, Real-ESRGAN ncnn, or Scale2x/3x), then
     the optional img2img (ComfyUI) followed by the colour lock to the original, then 4x -> scale
     with LANCZOS."""
     orig = _load_original(src)
@@ -315,7 +316,7 @@ def remaster_sprite(fr: rawframe.RawFrame, scale=3, recipe=None, seed=1234, use_
     """Deterministic HD sprite (same input -> same output), pipeline of the reference project:
       1. crop to the useful box; colours outside the shape spread from its edge, so the
          transparent key colour never reaches the upscaler;
-      2. upscaler at 4x reduced with BOX (spandrel model such as APISR GRL, or Real-ESRGAN ncnn),
+      2. upscaler at 4x reduced with BOX (spandrel model such as Real-ESRGAN anime 6B, or ncnn),
          or Scale2x/3x on the palette indices when no model is configured;
       3. silhouette = 0.5 level of the original mask blurred with sigma (px at 1x), antialiased;
       4. where the original outline is dark, an antialiased band of ink as thick as that outline;

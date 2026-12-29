@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import importlib
 
-_MODULES = ("assets related refpack audio audio_midi audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys "
+_MODULES = ("assets related refpack audio audio_midi audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
             "loading manual plan platforms playthrough progress project qa rawframe recipe release review style regia text theme timing "
             "transcribe usage video voice voiceref voiceseg widescreen").split()
 
@@ -294,7 +294,7 @@ def main(argv=None):
     x = sg.add_parser("backends"); x.set_defaults(fn=lambda a: out(gfx.backends()))
     x = sg.add_parser("bg"); x.add_argument("src"); x.add_argument("--out", required=True)
     x.add_argument("--scale", type=int, default=None, help="default: graphics.scale del progetto, altrimenti 3"); x.add_argument("--recipe"); x.add_argument("--seed", type=int, default=1234)
-    x.add_argument("--model", help="pesi spandrel (.pth/.safetensors, es. APISR RRDB) o nome modello ncnn; "
+    x.add_argument("--model", help="pesi spandrel (.pth/.safetensors, es. RealESRGAN_x4plus_anime_6B.pth) o nome modello ncnn; "
                                    "default REMASTER_MODEL_BG")
     x.add_argument("--no-ai", action="store_true"); x.add_argument("--format", choices=["png", "jpg"], default="png")
     x.add_argument("--no-resume", action="store_true", help="rifai anche le scene già fatte con lo stesso modello")
@@ -303,7 +303,7 @@ def main(argv=None):
     x = sg.add_parser("sprites", help="pipeline deterministica: upscaler, sagoma smussata, inchiostro, colori di bordo")
     x.add_argument("dump"); x.add_argument("--out", required=True)
     x.add_argument("--scale", type=int, default=None, help="default: graphics.scale del progetto, altrimenti 3"); x.add_argument("--recipe"); x.add_argument("--seed", type=int, default=1234)
-    x.add_argument("--model", help="pesi spandrel (es. APISR GRL) o nome modello ncnn; default REMASTER_MODEL_SPR")
+    x.add_argument("--model", help="pesi spandrel (es. RealESRGAN_x4plus_anime_6B.pth) o nome modello ncnn; default REMASTER_MODEL_SPR")
     x.add_argument("--no-ink", action="store_true", help="senza la fascia d'inchiostro sul contorno scuro")
     x.add_argument("--format", choices=["png", "jpg"], default="png", help="png (default, con alpha: usala col Layer comune); jpg solo se il motore ricostruisce l'alpha")
     x.add_argument("--ai", action="store_true", help="img2img per fotogramma: sconsigliato sulle animazioni (sfarfallio)")

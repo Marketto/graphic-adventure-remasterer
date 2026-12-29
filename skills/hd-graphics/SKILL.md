@@ -17,16 +17,17 @@ Nessuna GPU richiesta: la pipeline collaudata gira su CPU (2 core, 7 GB di RAM b
    senza cuciture visibili: il risultato è identico all'immagine intera solo se la portata del
    modello sta nei 16 px). Installazione:
    `pip install torch --index-url https://download.pytorch.org/whl/cpu && pip install spandrel`.
-   Modelli dalle release GitHub dei progetti, scaricati **fuori dal repository** (es. `~/modelli`):
-   - fondali, bande 16:9 e filmati: **APISR RRDB** (`4x_APISR_RRDB_GAN_generator.pth`);
-   - sprite: **APISR GRL** (`4x_APISR_GRL_GAN_generator.pth`).
+   Modello predefinito per fondali, bande, filmati e sprite: **Real-ESRGAN anime 6B**
+   (`RealESRGAN_x4plus_anime_6B.pth`, BSD-3-Clause), scaricato dalla fonte **fuori dal repository**
+   (es. `~/modelli`). Licenze e indirizzi: `references/modelli.json`. Un modello segnato `escluso` viene
+   rifiutato; un modello nuovo si registra lì, con la licenza dei **pesi** letta alla fonte, prima di usarlo.
    Scelta del modello: `--model <file>` oppure le variabili `REMASTER_MODEL_BG` (fondali, bande,
    filmati) e `REMASTER_MODEL_SPR` (sprite). Un modello configurato deve funzionare: se mancano
    torch/spandrel il comando si ferma con le istruzioni, non ripiega in silenzio.
-   Tempi misurati (CPU 2 core): ~80 µs per pixel d'ingresso per tessera (RRDB e GRL), ~110 µs
+   Tempi misurati (CPU 2 core): ~80 µs per pixel d'ingresso per tessera , ~110 µs
    con le sovrapposizioni: un fondale 320x200 ~7 s, 640x400 ~30 s; 100 fondali ~1 h.
 2. **`realesrgan-ncnn-vulkan`** nel PATH: alternativa (Vulkan, anche senza CUDA); `--model` col
-   nome del modello ncnn (es. `realesrgan-x4plus-anime`). Più morbido di APISR.
+   nome del modello ncnn (es. `realesrgan-x4plus-anime`, lo stesso modello).
 3. **Scale2x/3x** sugli indici di palette: sempre disponibile, deterministico, nulla di inventato.
 4. **ComfyUI (opzionale, GPU)** solo per l'img2img con LoRA di stile e ControlNet tile
    (`COMFYUI_URL`, default `http://127.0.0.1:8188`), costruito da `tools/remaster_tools/comfy.py`
@@ -50,14 +51,13 @@ Prima di inventare un dettaglio, cerca dove il gioco lo mostra già:
 
 ## 1. Fondali
 Dettagli e misure: `${CLAUDE_PLUGIN_ROOT}/references/conoscenza/grafica/02-upscaler-modelli-provati-e-scelta.md` e `03-pipeline-degli-sfondi.md`.
-`rstool.py gfx bg <dump>/bg --out remaster/gfx/bg --scale 3 --format jpg [--model ~/modelli/4x_APISR_RRDB_GAN_generator.pth] [--recipe analysis/style-recipes.json]`
+`rstool.py gfx bg <dump>/bg --out remaster/gfx/bg --scale 3 --format jpg [--model ~/modelli/RealESRGAN_x4plus_anime_6B.pth] [--recipe analysis/style-recipes.json]`
 1. Conversione dell'originale con **la stessa palette che usa il motore** (altrimenti il test
    "pixel uguale allo sfondo" del compositore fallisce).
 2. **Scelta dell'upscaler su fogli numerati** (0 = originale, 1 = attuale, poi i candidati), con
    batterie separate per fondali e personaggi: il migliore per uno non lo è per l'altro.
-   Scelta che ha funzionato in pratica: **APISR RRDB** per i fondali (linee nette), **APISR GRL** per gli
-   sprite; Real-ESRGAN anime 6B accettabile ma morbido; i modelli "Sharp" 2x sfocano o
-   cancellano i volti; APISR DAT è 7 volte più lento senza vantaggi visibili.
+   Scelta attuale: **Real-ESRGAN anime 6B** per entrambi: colori vicini all'originale, tratti puliti, volti
+   non anneriti. I modelli "Sharp" 2x sfocano o cancellano i volti.
 3. Solo se la style bible lo chiede e c'è una GPU con ComfyUI: img2img con LoRA di stile e
    ControlNet tile, denoise basso; poi **ricolorazione sulla palette originale** (`color_lock`,
    applicata in automatico dopo l'img2img). `--no-ai` lo esclude.
@@ -71,7 +71,7 @@ nessuna deriva cromatica (ΔE medio ≤ 6), nessuna scritta inventata. Verifica 
 motore che l'HD sia stato caricato: un'edizione con dimensioni diverse lo fa scartare in silenzio.
 
 ## 2. Sprite e animazioni
-`rstool.py gfx sprites <dump>/spr --out remaster/gfx/spr --scale 3 [--model ~/modelli/4x_APISR_GRL_GAN_generator.pth] [--format jpg] [--no-ink]`
+`rstool.py gfx sprites <dump>/spr --out remaster/gfx/spr --scale 3 [--model ~/modelli/RealESRGAN_x4plus_anime_6B.pth] [--format jpg] [--no-ink]`
 - **Coerenza prima di tutto.** Migliaia di fotogrammi non reggono la generazione AI fotogramma
   per fotogramma: solo trattamenti **deterministici** (stesso input → stesso output; i test lo
   verificano). `--ai` (img2img per fotogramma) solo per pochi fotogrammi statici approvati.
@@ -84,7 +84,7 @@ motore che l'HD sia stato caricato: un'edizione con dimensioni diverse lo fa sca
 - Pipeline (`gfx.remaster_sprite`), quella che ha funzionato meglio in pratica:
   1. riquadro utile; i colori fuori sagoma si allargano da quelli di bordo, così il colore
      trasparente non entra nell'upscaler;
-  2. upscaler (APISR GRL) a 4x e riduzione BOX; senza modello, Scale2x/3x sugli indici;
+  2. upscaler (Real-ESRGAN anime 6B) a 4x e riduzione BOX; senza modello, Scale2x/3x sugli indici;
   3. **contorno smussato**: la sagoma è il livello 0,5 della maschera originale sfocata
      (σ = 0,65 px a 1x, lo stesso campo dell'alpha del motore), con antialiasing;
   4. **inchiostro**: dove il bordo originale è scuro (luminanza sotto ~0,6 volte l'interno) si
