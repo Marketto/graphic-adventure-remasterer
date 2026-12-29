@@ -109,7 +109,9 @@ public:
 	 * after beginSprite(), for the people and things of the scene (not for the interface): where the first pixel of the frame goes in the
 	 * back buffer, also when the blitter will clip all of it. actor stays the same from a frame to the next: the address of the object will do
 	 */
-	void placeSprite(const void *actor, int x, int y) { _comp->placeActor(actor, _slot, x, y); }
+	void placeSprite(const void *actor, int x, int y, int depth = -1);
+	/** what is in front of a thing of that depth, asked for the places of the original picture: see Compositor::CoverProc */
+	void setCover(Compositor::CoverProc proc, void *engine) { _comp->setCover(proc, engine); }
 	/** false while the scene stands still for a dialogue, the inventory, a menu */
 	void setSceneRunning(bool on) { _running = on; }
 	/** the engine copied plain pixels over an area (no sprite): forget the sprite ids there */
@@ -168,6 +170,8 @@ private:
 	uint32 *_under = nullptr;
 	int _idW = 0, _idH = 0;
 	uint32 _slot = 0;
+	int _spriteW = 0, _spriteH = 0;
+	Common::String _scene;
 
 	// smooth scrolling
 	const Graphics::Surface *_bb = nullptr;

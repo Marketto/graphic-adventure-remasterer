@@ -131,7 +131,9 @@ _remaster->placeSprite(object, x, y);      // solo per la scena, non per l'inter
 _remaster->setSceneRunning(mode == kGame); // a ogni passo, prima di pace()
 ```
 Dove la stanza ha un'immagine larga: ciò che esce si vede nella banda e finisce la strada anche se il gioco lo toglie prima; ciò che entra parte dal bordo vero e recupera; ciò che aspetta fermo fuori scena non si vede.
-Limite: nelle bande non ci sono maschere, quindi passa davanti a tutto.
+Nelle bande il gioco non ha maschere: `setCover(proc, engine)` gli chiede che cosa sta davanti a un oggetto di quella profondità (terzo dato di `placeSprite`) in un punto della scena
+originale, e ciò che copre la colonna del bordo continua a coprire nella banda. Senza `setCover` si passa davanti a tutto.
+Con il livello di debug 5 ogni oggetto che attraversa il bordo lascia una riga nel log: `rstool.py widescreen paths` la trasforma nell'elenco dei passaggi da lasciare liberi.
 
 ## Costo per fotogramma
 `compose()` ricompone solo ciò che è cambiato (pixel, sprite, palette, scorrimento) e `present()` copia

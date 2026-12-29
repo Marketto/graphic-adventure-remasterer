@@ -30,7 +30,8 @@ Engine independent helper for remastering 8-bit adventure engines:
 - Movements with more poses than the original frames (fluid.tsv), shown
   between a tick and the next with their place: the game does not change
 - People and vehicles outside the original picture: drawn in the side
-  areas, coming in from the edge of the wide view and going out of it
+  areas, coming in from the edge of the wide view and going out of it,
+  behind what covers the border of the scene (setCover)
 - Keys (frameKey, textKey) compatible with the graphic-adventure-remasterer tools
 - Recorded music (music/<name>.ogg) with its own repeat points (loops.tsv);
   the toggle key also goes back to the original music
@@ -41,18 +42,18 @@ Assisted-by: Claude:claude-opus-5-6
 ---
  engines/module.mk               |    5 +
  engines/remaster/assetpack.cpp  |  359 ++++++++
- engines/remaster/assetpack.h    |  146 ++++
- engines/remaster/compositor.cpp | 1444 +++++++++++++++++++++++++++++++
- engines/remaster/compositor.h   |  342 ++++++++
+ engines/remaster/assetpack.h    |  146 +++
+ engines/remaster/compositor.cpp | 1461 +++++++++++++++++++++++++++++++
+ engines/remaster/compositor.h   |  354 ++++++++
  engines/remaster/keys.cpp       |   77 ++
  engines/remaster/keys.h         |   45 +
- engines/remaster/layer.cpp      |  442 ++++++++++
- engines/remaster/layer.h        |  199 +++++
+ engines/remaster/layer.cpp      |  452 ++++++++++
+ engines/remaster/layer.h        |  203 +++++
  engines/remaster/playdriver.cpp |  200 +++++
  engines/remaster/playdriver.h   |   86 ++
- test/graphics/remaster.h        |  788 +++++++++++++++++
+ test/graphics/remaster.h        |  805 +++++++++++++++++
  test/module.mk                  |    6 +-
- 13 files changed, 4137 insertions(+), 2 deletions(-)
+ 13 files changed, 4197 insertions(+), 2 deletions(-)
  create mode 100644 engines/remaster/assetpack.cpp
  create mode 100644 engines/remaster/assetpack.h
  create mode 100644 engines/remaster/compositor.cpp
@@ -596,10 +597,10 @@ index 00000000..7481e331
 +#endif
 diff --git a/engines/remaster/compositor.cpp b/engines/remaster/compositor.cpp
 new file mode 100644
-index 00000000..8622fc22
+index 00000000..c79c2106
 --- /dev/null
 +++ b/engines/remaster/compositor.cpp
-@@ -0,0 +1,1444 @@
+@@ -0,0 +1,1461 @@
 +/* ScummVM - Graphic Adventure Engine
 + *
 + * ScummVM is the legal property of its developers, whose names
@@ -1124,10 +1125,10 @@ index 00000000..8622fc22
 +// puts the next ones just outside of it: places that the wide picture shows
 +// ---------------------------------------------------------------------------
 +
-+void Compositor::placeActor(const void *actor, uint32 slot, int x, int y) {
++void Compositor::placeActor(const void *actor, uint32 slot, int x, int y, int depth) {
 +	if (!actor || !slot || slot >= _slots.size())
 +		return;
-+	Placed p = { actor, slot, x, y };
++	Placed p = { actor, slot, x, y, depth };
 +	_placed.push_back(p);
 +}
 +
@@ -1159,6 +1160,7 @@ index 00000000..8622fc22
 +	for (uint i = n - turn; i < n; i++)
 +		l.loop.push_back(a.past[i]);
 +	l.tick = 0;
++	l.depth = a.depth;
 +	l.x = l.prevX = last.x + a.off;
 +	l.y = l.prevY = last.y;
 +	_leavers.push_back(l);
@@ -1203,6 +1205,7 @@ index 00000000..8622fc22
 +			a.waiting = across && !cut;
 +			a.shown = a.seen = false;
 +			a.slot = 0;
++			a.depth = -1;
 +			_actors.push_back(a);
 +		}
 +		Actor &a = _actors[k];
@@ -1210,6 +1213,7 @@ index 00000000..8622fc22
 +			continue;				// drawn twice in a tick
 +		a.seen = true;
 +		a.slot = p.slot;
++		a.depth = p.depth;
 +		const int vx = a.past.empty() ? 0 : p.x - a.past.back().x;
 +		const bool moved = !a.past.empty() && (vx || p.y != a.past.back().y);
 +		a.prevOff = a.off;
@@ -1280,6 +1284,7 @@ index 00000000..8622fc22
 +		e.x = (int)floorf((l.prevX + (l.x - l.prevX) * t / 256) * S);
 +		e.y = (int)floorf((l.prevY + (l.y - l.prevY) * t / 256) * S);
 +		e.whole = true;
++		e.depth = l.depth;
 +		_extras.push_back(e);
 +	}
 +	for (uint i = 0; i < _actors.size(); i++) {
@@ -1301,6 +1306,7 @@ index 00000000..8622fc22
 +		e.x = p.x * S + s.dx;
 +		e.y = p.y * S + s.dy;
 +		e.whole = aside;
++		e.depth = a.depth;
 +		if (aside) {
 +			const Pose &q = a.past.size() > 1 ? a.past[a.past.size() - 2] : p;
 +			const float from = q.x + a.prevOff, to = p.x + a.off;
@@ -1335,6 +1341,9 @@ index 00000000..8622fc22
 +			continue;
 +		const int shift = viewLeft * S + sub;			// column of the back buffer at X = 0, in HD pixels
 +		const uint32 *px = &e.spr->px[(row - e.y) * w];
++		const bool cover = _cover && e.depth >= 0 && by >= 0;
++		int lastCol = -1;
++		bool covered = false;
 +		for (int X = MAX(from, e.x - shift); X < MIN(to, e.x + w - shift); X++) {
 +			const int hx = X + shift;
 +			if (!e.whole && hx >= 0 && hx < _bbW * S)
@@ -1343,6 +1352,15 @@ index 00000000..8622fc22
 +			const int a = p >> 24;
 +			if (!a)
 +				continue;
++			if (cover) {
++				const int col = CLIP(hx, 0, _bbW * S - 1) / S;
++				if (col != lastCol) {
++					covered = _cover(_coverEngine, col, by, e.depth);
++					lastCol = col;
++				}
++				if (covered)
++					continue;
++			}
 +			byte r, g, b;
 +			_fmt.colorToRGB(hdPixel(p, mode, factor), r, g, b);
 +			if (_fmt.bytesPerPixel == 4) {
@@ -2046,10 +2064,10 @@ index 00000000..8622fc22
 +} // End of namespace Remaster
 diff --git a/engines/remaster/compositor.h b/engines/remaster/compositor.h
 new file mode 100644
-index 00000000..d5cb1eac
+index 00000000..7662ecf4
 --- /dev/null
 +++ b/engines/remaster/compositor.h
-@@ -0,0 +1,342 @@
+@@ -0,0 +1,354 @@
 +/* ScummVM - Graphic Adventure Engine
 + *
 + * ScummVM is the legal property of its developers, whose names
@@ -2177,7 +2195,13 @@ index 00000000..d5cb1eac
 +	 * A thing of the scene (person, vehicle...) drawn at this tick, also when it is outside the original picture: the side areas
 +	 * show it there. actor: anything that stays the same from a tick to the next, e.g. the address of the engine's object
 +	 */
-+	void placeActor(const void *actor, uint32 slot, int x, int y);
++	void placeActor(const void *actor, uint32 slot, int x, int y, int depth = -1);
++	/**
++	 * Tells if something of the scene is in front of a thing of that depth at a place of the original picture. In the side areas, where the
++	 * game has no masks, what covers the nearest column goes on covering
++	 */
++	typedef bool (*CoverProc)(void *engine, int x, int y, int depth);
++	void setCover(CoverProc proc, void *engine) { _cover = proc; _coverEngine = engine; }
 +	/**
 +	 * The scene of a tick is complete. Things that leave go on to the edge of the wide picture when the game takes them away; things that
 +	 * come in start from there. running: false while the game stands still (dialogues, menus)
@@ -2330,6 +2354,7 @@ index 00000000..d5cb1eac
 +		const void *id;
 +		Common::Array<Pose> past;	// the last ticks, oldest first
 +		uint32 slot;
++		int depth;
 +		int still;					// ticks since it last moved
 +		float off, prevOff;			// how far from its place it is shown while it comes in
 +		bool waiting;				// at the edge, has not moved yet
@@ -2339,6 +2364,7 @@ index 00000000..d5cb1eac
 +	struct Leaver {					// taken away by the game before it was out of the wide picture
 +		Common::Array<Pose> loop;
 +		uint tick;
++		int depth;
 +		float x, y, vx, vy, prevX, prevY;
 +	};
 +	struct Extra {					// to draw in the side areas, or everywhere if whole
@@ -2346,12 +2372,16 @@ index 00000000..d5cb1eac
 +		Slot look;
 +		int x, y;					// HD pixels, from the first column of the back buffer
 +		bool whole;
++		int depth;
 +	};
 +	struct Placed {
 +		const void *id;
 +		uint32 slot;
 +		int x, y;
++		int depth;
 +	};
++	CoverProc _cover = nullptr;
++	void *_coverEngine = nullptr;
 +	Common::Array<Placed> _placed;
 +	Common::Array<Actor> _actors;
 +	Common::Array<Leaver> _leavers;
@@ -2528,10 +2558,10 @@ index 00000000..abc295b3
 +#endif
 diff --git a/engines/remaster/layer.cpp b/engines/remaster/layer.cpp
 new file mode 100644
-index 00000000..d2df1530
+index 00000000..e4f4c362
 --- /dev/null
 +++ b/engines/remaster/layer.cpp
-@@ -0,0 +1,442 @@
+@@ -0,0 +1,452 @@
 +/* ScummVM - Graphic Adventure Engine
 + *
 + * ScummVM is the legal property of its developers, whose names
@@ -2696,6 +2726,7 @@ index 00000000..d2df1530
 +void Layer::setBackground(const Common::String &scene, const Graphics::Surface &bg8, const byte *rgb, int bgX, int bgY) {
 +	const uint32 start = g_system->getMillis();
 +	const uint decoded = _comp->decodedPictures();
++	_scene = scene;
 +	_comp->setBackground(scene, bg8, rgb, bgX, bgY, _widescreen);
 +	_cut = true;
 +	// read by `rstool.py engine loading`
@@ -2727,7 +2758,16 @@ index 00000000..d2df1530
 +		}
 +	}
 +	_slot = _comp->spriteSlot(pixels, w, h, pitch, transparent);
++	_spriteW = w;
++	_spriteH = h;
 +	return _slot;
++}
++
++void Layer::placeSprite(const void *actor, int x, int y, int depth) {
++	_comp->placeActor(actor, _slot, x, y, depth);
++	// what crosses the border of the original picture (rstool widescreen paths): the side areas have to leave it room
++	if (_slot && (x < 0 || x + _spriteW > _desc.screenW))
++		debug(5, "Remaster: placed %s %p %d %d %d %d", _scene.c_str(), actor, x, y, _spriteW, _spriteH);
 +}
 +
 +void Layer::clearArea(int x, int y, int w, int h) {
@@ -2976,10 +3016,10 @@ index 00000000..d2df1530
 +} // End of namespace Remaster
 diff --git a/engines/remaster/layer.h b/engines/remaster/layer.h
 new file mode 100644
-index 00000000..5ad58c69
+index 00000000..691d6029
 --- /dev/null
 +++ b/engines/remaster/layer.h
-@@ -0,0 +1,199 @@
+@@ -0,0 +1,203 @@
 +/* ScummVM - Graphic Adventure Engine
 + *
 + * ScummVM is the legal property of its developers, whose names
@@ -3091,7 +3131,9 @@ index 00000000..5ad58c69
 +	 * after beginSprite(), for the people and things of the scene (not for the interface): where the first pixel of the frame goes in the
 +	 * back buffer, also when the blitter will clip all of it. actor stays the same from a frame to the next: the address of the object will do
 +	 */
-+	void placeSprite(const void *actor, int x, int y) { _comp->placeActor(actor, _slot, x, y); }
++	void placeSprite(const void *actor, int x, int y, int depth = -1);
++	/** what is in front of a thing of that depth, asked for the places of the original picture: see Compositor::CoverProc */
++	void setCover(Compositor::CoverProc proc, void *engine) { _comp->setCover(proc, engine); }
 +	/** false while the scene stands still for a dialogue, the inventory, a menu */
 +	void setSceneRunning(bool on) { _running = on; }
 +	/** the engine copied plain pixels over an area (no sprite): forget the sprite ids there */
@@ -3150,6 +3192,8 @@ index 00000000..5ad58c69
 +	uint32 *_under = nullptr;
 +	int _idW = 0, _idH = 0;
 +	uint32 _slot = 0;
++	int _spriteW = 0, _spriteH = 0;
++	Common::String _scene;
 +
 +	// smooth scrolling
 +	const Graphics::Surface *_bb = nullptr;
@@ -3479,10 +3523,10 @@ index 00000000..97d15e20
 +#endif
 diff --git a/test/graphics/remaster.h b/test/graphics/remaster.h
 new file mode 100644
-index 00000000..3e189b57
+index 00000000..a5cfe847
 --- /dev/null
 +++ b/test/graphics/remaster.h
-@@ -0,0 +1,788 @@
+@@ -0,0 +1,805 @@
 +#include <cxxtest/TestSuite.h>
 +
 +#include "common/config-manager.h"
@@ -3978,6 +4022,8 @@ index 00000000..3e189b57
 +	}
 +
 +	// 4:3 games take people away just outside their border and put the next ones there: the side areas show that place
++	static bool pillarAtTheEnd(void *, int x, int, int depth) { return x == 19 && depth < 2; }
++
 +	void test_coming_in_and_going_out() {
 +#if NULL_OSYSTEM_IS_AVAILABLE && defined(USE_PNG)
 +		Common::install_null_g_system();
@@ -4057,6 +4103,21 @@ index 00000000..3e189b57
 +			TS_ASSERT_EQUALS(left[20], (4 + 20 - 17) * 2);	// and is soon where the game has it
 +			TS_ASSERT(left[27] < 8);						// gone for the game, it goes on
 +			TS_ASSERT_EQUALS(left[43], 999);				// until it is out of sight
++			// a pillar in front of the last column goes on in the side area, but only for what is behind it
++			comp.setCover(&pillarAtTheEnd, nullptr);
++			for (int depth = 1; depth <= 3; depth += 2) {
++				comp.tickActors(true, true);
++				Graphics::Surface out;
++				for (int tick = 0; tick < 3; tick++) {
++					memset(bb.getPixels(), 9, 20);
++					comp.beginScene(20, 1);
++					comp.placeActor(&who, comp.spriteSlot(frame, 4, 1, 4, 0), 19 - tick % 2, 0, depth);
++					comp.tickActors(true, tick == 0);
++					comp.setFluidTime(256);
++					out = comp.compose(bb, 0, 0);
++				}
++				TS_ASSERT_EQUALS(px(out, (4 + 20) * 2 + 1, 0) == kInk, depth == 3);
++			}
 +			bb.free();
 +		}
 +		ConfMan.removeKey("path", Common::ConfigManager::kTransientDomain);

@@ -493,6 +493,8 @@ public:
 	}
 
 	// 4:3 games take people away just outside their border and put the next ones there: the side areas show that place
+	static bool pillarAtTheEnd(void *, int x, int, int depth) { return x == 19 && depth < 2; }
+
 	void test_coming_in_and_going_out() {
 #if NULL_OSYSTEM_IS_AVAILABLE && defined(USE_PNG)
 		Common::install_null_g_system();
@@ -572,6 +574,21 @@ public:
 			TS_ASSERT_EQUALS(left[20], (4 + 20 - 17) * 2);	// and is soon where the game has it
 			TS_ASSERT(left[27] < 8);						// gone for the game, it goes on
 			TS_ASSERT_EQUALS(left[43], 999);				// until it is out of sight
+			// a pillar in front of the last column goes on in the side area, but only for what is behind it
+			comp.setCover(&pillarAtTheEnd, nullptr);
+			for (int depth = 1; depth <= 3; depth += 2) {
+				comp.tickActors(true, true);
+				Graphics::Surface out;
+				for (int tick = 0; tick < 3; tick++) {
+					memset(bb.getPixels(), 9, 20);
+					comp.beginScene(20, 1);
+					comp.placeActor(&who, comp.spriteSlot(frame, 4, 1, 4, 0), 19 - tick % 2, 0, depth);
+					comp.tickActors(true, tick == 0);
+					comp.setFluidTime(256);
+					out = comp.compose(bb, 0, 0);
+				}
+				TS_ASSERT_EQUALS(px(out, (4 + 20) * 2 + 1, 0) == kInk, depth == 3);
+			}
 			bb.free();
 		}
 		ConfMan.removeKey("path", Common::ConfigManager::kTransientDomain);

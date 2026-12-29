@@ -9,6 +9,14 @@ Regole trasversali (uso prima del lavoro, spese, motore/contenuto, scelte, repos
 
 ## Geometria e proporzione dei pixel
 Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/widescreen-geometria-e-proporzione.md` prima di fissare risoluzione, estensione e proporzione dei pixel. Se è previsto il telefono, le bande si fanno subito a 20:9.
+Se in `remaster.json` la proporzione è già decisa, di quel file basta la parte finale (larghezza delle bande).
+
+## Prima di allargare, e quando cambia qualcosa
+1. `rstool.py work ready widen`: proporzione, telefono sì o no, passaggi ai bordi. Se si ferma, si decide prima.
+2. `rstool.py widescreen paths <log della partita automatica> --w W --out analysis/paths.json` (il motore va avviato con livello di debug 5): dove persone e veicoli attraversano il bordo. La frase `words` di ogni stanza
+   va nella richiesta al modello. Chi passava dietro qualcosa al bordo resta dietro anche nella banda (`setCover` nel motore): la banda deve continuare quella stessa cosa.
+3. **Cambiata la proporzione o la finestra**: `rstool.py widescreen status <pacchetto>/gfx/bg --w W --h H [--aspect 20:9] --fixed <menu…>`. Una banda più larga del necessario **non si rifà**: il motore
+   la ritaglia. Si rifanno solo `narrow`, `missing` e `picture_lost`. Poi `review sheet *.wide.png --crop <parte visibile>`: un'occhiata sola al nuovo taglio.
 
 ## Classificazione (`rstool.py widescreen classify <dump>/bg --screen-w W --screen-h H --par <allungamento deciso> [--names bg/names.json] [--playfield-h H]`)
 Per ogni scena il tool propone una classe; tu verifichi guardando l'immagine (Read):

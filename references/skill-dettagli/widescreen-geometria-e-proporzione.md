@@ -34,7 +34,7 @@ prove e tabella (o le prove tra loro) si contraddicono, o con arte digitalizzata
 prepara il foglio di confronto (`--sheet`, default `review/aspect.png`) con le scene dove ha
 trovato più forme, e `rstool.py project missing` elenca la domanda finché l'utente non risponde
 (`rstool.py project set graphics.pixel_aspect.stretch 1.2 graphics.pixel_aspect.decided_by user`
-e una decisione con `project decide`).
+o meglio `widescreen aspect-decide`, che scrive anche la decisione).
 
 Nei casi dubbi aiutano: `rstool.py widescreen aspect-sheet <3-4 fondali con oggetti tondi, volti,
 ruote, lune, testo disegnato> --out review/aspect.png` (scene a pixel quadrati e allungati
@@ -44,7 +44,7 @@ dall'alto, ruota, luna, oblò), anche divisa tra più stanze:
 `rstool.py widescreen aspect-measure <img...> [--compose 2x2] [--box x,y,w,h] [--color #rrggbb]
 --out review/aspect-misura.png` dà larghezza/altezza sui pixel originali (riquadro e momenti,
 quanto somiglia a un'ellisse piena) e il candidato più vicino; salvane il JSON e ripassalo ad
-`aspect-auto --measure`. Se resta il dubbio guarda l'originale sull'emulatore di riferimento
+`aspect-auto --measure`. Se l'utente ha scelto dal confronto: `aspect-decide <valore> --why "…"` (da lì in poi le misure non la cambiano). Se resta il dubbio guarda l'originale sull'emulatore di riferimento
 (skill `engine-integration` §1b) con la correzione d'aspetto dell'epoca.
 **Quando prove e tabella si contraddicono** (artisti che lavoravano a pixel quadrati per un gioco poi mostrato allungato) si mostrano all'utente due schermate **del gioco in funzione**,
 una per proporzione, con volti e una forma tonda ingrandita, e si dice che cosa comporta ogni scelta: con i pixel quadrati gli originali tornano giusti senza

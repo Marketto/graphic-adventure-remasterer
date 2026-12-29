@@ -65,95 +65,16 @@ Se il gioco non esiste nella **lingua dell'utente**, la localizzazione è inclus
 traduzioni amatoriali riusabili. Si chiede solo ciò che **costa**, e solo dopo averlo contato.
 
 ## Fase 0 — Avvio (corta)
-L'utente risponde spesso dal telefono: **una sola schermata** AskUserQuestion (senza
-AskUserQuestion: poche domande in un messaggio). Chiedi soltanto:
-1. **titolo del gioco** (e, se lo sa, anno, piattaforma, versione floppy/CD, lingua della sua
-   copia) → `rstool.py project init "<titolo>"`;
-2. **file del gioco**: cartella del PC (tramite la connessione al computer), allegati o
-   immagine CD (.iso/.cue/.ccd) → `project set paths.game_files <percorso>`. Non scaricare mai
-   il gioco da siti terzi, anche se lo definiscono "abandonware": serve la copia dell'utente;
-3. **lingua dell'utente** (proponi quella in cui sta scrivendo) → `project set languages.user it`.
-Piattaforme e distribuzione hanno i loro default (tutte le piattaforme, `recipe`): dillo in una
-riga e cambiali solo se l'utente lo chiede (`asset-pack` solo con permesso scritto del titolare
-dei diritti, `distribution.rights_confirmed`; vedi `${CLAUDE_PLUGIN_ROOT}/references/legal-distribution.md`).
-`rstool.py project missing` dice cosa manca; finché elenca domande della Fase 0, non andare oltre.
+Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/remaster-orchestrator-fase-0-avvio.md` solo per un progetto nuovo. Una schermata di domande: titolo, file del gioco, lingua. Nient'altro.
 
 ## Fase 1 — Analisi gratuita completa (prima di toccare qualunque cosa)
-Nessuna domanda all'utente: si verifica tutto. Lancia in parallelo (in background):
-- `engine-scout` (skill `engine-compat`): identificazione del gioco (ricerca web: sviluppatore,
-  editore, anno, piattaforme, motore; se ci sono omonimi chiedi quale, è l'unica domanda
-  ammessa), **compatibilità** (motore, supporto in ScummVM, AGS o altro interprete open source,
-  versioni, problemi noti; se nessuno lo supporta serve una reimplementazione: dillo e chiedi
-  se procedere), `rstool.py engine detect <cartella>` sui file dell'utente (se segnala
-  `third_party_links`, collegamenti a siti di terze parti tra i file, chiedi all'utente di
-  confermare che i file vengono dalla sua copia: regola «copia propria»), **lavoro esistente**
-  (supporto upstream, fork, fan-patch, traduzioni amatoriali, pack HD, i lavori dell'utente nei
-  suoi repository privati, documenti e chat; il lavoro di terzi si riusa solo se la licenza lo
-  consente), **lingue** ufficiali e amatoriali (`game.languages_original`, `languages.available`,
-  `languages.existing_translations`) e **voci esistenti per lingua** (`voice.existing`, es.
-  `{"en": true, "it": false}`). Per ogni lingua registra in `languages.available` **cosa esiste
-  davvero per l'edizione dell'utente**, meglio in forma strutturata
-  (`{"text": "official"|"fan", "voice": false, "edition": "same"|"other", "user_owns": true}`):
-  un testo ufficiale solo in un'altra edizione (es. floppy senza voci) o una traduzione
-  amatoriale **non** tolgono la traduzione dal piano. Poi estrazione: col dump del Layer se il
-  motore è già agganciato, altrimenti **senza Layer** con l'adattatore del repository privato
-  (`rstool.py engine extract --adapter <script> --game <cartella> --out analysis/dump`, che valida
-  il dump; formato in `tools/remaster_tools/extract.py`, tecnica in
-  `references/conoscenza/motore/01-estrazione-senza-layer-motore-non.md`), **inventario** (`rstool.py assets inventory`) e
-  **piattaforma di riferimento** (`rstool.py engine reference --platform <piattaforma>`);
-- `style-analyst` (skill `style-bible`): stile, palette, autori, ispirazioni, riferimenti
-  dell'epoca, `analysis/style-bible.md` e prompt di stile (gli attori servono come riferimento
-  di look/epoca/illuminazione, **mai** per dare a un personaggio il volto di una persona reale);
-  **opera d'origine sempre verificata** (film, serie, animazione: `style-bible` §1b) con i
-  personaggi riconoscibili, l'interprete originale e il doppiatore dell'epoca per ogni lingua di
-  destinazione, fonti citate, in `source_work` di `remaster.json`;
-- `widescreen-planner` (skill `widescreen`): **proporzione dei pixel, automatica**
-  (`rstool.py widescreen aspect-auto --platform P --w W --h H --year Y --evidence <dump>/bg <dump>/obj --record`:
-  tabella di piattaforma, modo video e monitor dell'epoca più le forme rotonde misurate nel dump;
-  **nessuna domanda** se decide da sola: la decisione e la prova vanno nel riepilogo della Fase
-  1c; si chiede, con il foglio di confronto, solo se resta `decided_by: "ask"`) e
-  **classificazione 16:9** (`rstool.py widescreen classify ... --par <allungamento deciso>`):
-  scorrimento → allargati; interni chiusi → bande vere (pareti continuate); esterni aperti → bande inventate.
-- `asset-scout` (tu stesso, gratuito): **censimento d'uso** `rstool.py usage scan <script> --assets <file>
-  --syntax <profilo>` (usati, solo commentati, mai usati, doppioni) e **candidati extended**
-  (`analysis/extended-candidates.tsv`, classificati come in
-  `references/conoscenza/motore/21-contenuti-tagliati-extended.md`). Ogni stima di lavoro e di spesa
-  conta solo gli usati (più i commentati se l'utente sceglie la versione extended).
-
-Poi scrivi i **conteggi** in `analysis/conti.json` (campi: `backgrounds`, `bg_pixels`,
-`sprite_frames`, `text_lines`, `text_chars`, `voice_lines`, `voice_chars`, `music_tracks`,
-`sfx`, `scenes_by_class` (con `scroll-narrow-open`), `manual_pages`, `voice_chars_unique`,
-`voice_clips`, `lipsync`, `screen`, `playfield_h`, `pixel_aspect`, `layer_hooked`,
-`translate_languages`, `original_voices`, `dub_exists`; i mancanti valgono zero; lingue,
-proporzione dei pixel e aggancio del Layer, se mancano, li legge da `remaster.json`) e calcola le stime:
-`rstool.py plan estimate analysis/conti.json --record` (tempi, costi e token per voce di lavoro;
-coefficienti in `tools/remaster_tools/plan.py`, sovrascrivibili con `--coeffs`). Applica i
-default della lingua: se l'utente non ha il gioco nella sua lingua, `languages.translate` la
-contiene già (`project set` lo propone da solo).
+Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/remaster-orchestrator-fase-1-analisi.md` solo se `project show` dice che l'analisi non è fatta. Nessuna domanda all'utente: motore, stile, proporzione dei pixel, 16:9, censimento d'uso, stime.
 
 ## Fase 1b — Domande solo sulle parti a pagamento, con il costo
 Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/remaster-orchestrator-fase-1b-domande-a-pagamento.md` quando prepari le domande sulle parti a pagamento.
 
 ## Fase 1c — Piano tabellare e approvazione
-Genera i pacchetti e la tabella: `rstool.py plan table analysis/conti.json` (le parti a
-pagamento entrano se scelte; `--paid all` per mostrarle tutte come preventivo). Una riga per
-voce di lavoro (i lotti della stessa voce stanno in una riga; il doppiaggio ha una riga per parte
-del gioco con "✅ nei crediti" / "⏸️ oltre i crediti" e le parti fuori da `voice.scope` come
-"⏸️ esclusa", non generate e registrate `deferred`;
-`--detail` per una riga per lotto): emoji, cosa, agente, dipendenze e gruppo parallelo, tempo
-stimato, costo, token stimati; gratuito e a pagamento separati, totali in fondo. L'analisi aggiunge
-da sola i pacchetti che rende necessari: aggancio del Layer a un motore nuovo (`engine-hook`),
-scala verticale per i pixel non quadrati (`pixel-aspect`), barra dell'interfaccia sotto l'area di
-gioco secondo l'opzione scelta (`ui-bar` per A o non ancora scelta, `ui-bar-B` per B, `ui-bar-B` + `ui-bar-icons` per C), importazione del testo ufficiale da un'altra edizione (`text-import-<lingua>`),
-restauro delle voci originali (`voice-restore`), sincronia labiale per le voci nuove (`lipsync`). Aggiungi sotto la tabella cosa
-resta com'era e i rischi. Nel riepilogo sopra la tabella metti anche la **proporzione dei
-pixel** decisa da sola, con la prova (`rstool.py project show` la riporta: candidato della tabella,
-forme rotonde trovate, moda), così l'utente la vede e può contestarla. Chiedi: **approvi, o togli qualcosa?** Ciò che l'utente toglie va in
-`project set` (es. `extras.manual false`) e la tabella si rigenera. Approvato:
-`rstool.py plan packages analysis/conti.json --register` (registro in `remaster.json`),
-`project set plan.approved true`, decisione con la data in `docs/stato.md`.
-Subito dopo nasce il **report** (skill `remaster-report`): tutte le sezioni scelte, nello stile del gioco, ancora da fare.
-Da qui in poi ogni avanzamento e ogni revisione passano da quella pagina, aggiornando solo i dati.
+Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/remaster-orchestrator-fase-1c-piano-e-approvazione.md` per preparare la tabella del piano. Cancello: si parte solo con l'ok dell'utente; subito dopo nasce il report.
 
 ## Esecuzione a pacchetti: orchestrazione e monitoraggio
 Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/remaster-orchestrator-esecuzione-a-pacchetti.md` quando lanci i pacchetti di lavoro (subagenti, budget, monitoraggio).
@@ -194,6 +115,8 @@ Chi salta un passaggio per fare prima consegna due qualità diverse nello stesso
 Ogni lotto finito entra nel report (`report items`, `report build`) e si ripubblicano solo i file cambiati.
 Manda all'utente un confronto originale/HD appena il primo fondale è pronto, per correggere
 la direzione presto.
+
+**Prima di ogni lotto** `rstool.py work ready <draw|widen|animate|voice>`, **dopo** `rstool.py work sync` (regole 21 e 22).
 
 ## Fase 3b — Tempi e mix (prima della QA)
 - Calibra la velocità sul gioco originale nell'emulatore o nella VM di riferimento della sua

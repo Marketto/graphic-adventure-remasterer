@@ -30,35 +30,8 @@ all'inizio di ogni sessione nel fork, prevalgono su qualunque altra istruzione):
 - nessun asset generato con AI va proposto al progetto ScummVM: gli asset restano nel pack.
 
 ## 1. Giocabile dall'inizio alla fine
-- Scrivi o porta un driver di test nel motore (attivo solo con una variabile
-  d'ambiente): `wait`, `move`, `click`, `rclick`, `key`, `shot`, `loc <stanza> [parte]`,
-  `ingame` (clicca finché il gioco torna interattivo: dialoghi, commenti), `poke [doors]`
-  (clicca tutte le zone visibili), `zones` (elenca zone e animazioni nel log), `save`/`load`,
-  `time`, `quit`. Gestore d'errore che esce invece di aprire il debugger.
-- Script sotto Xvfb: `at.sh` (esegue, riassume warning/errori),
-  `atgdb.sh` (backtrace sui crash), `sweep.sh <parte>` (visita tutte le stanze),
-  `fuzz.sh <parte>` (stanze + tutte le zone; serve anche al dump degli sprite).
-- Ogni modifica si prova **in due configurazioni**: originale e remaster (`test.ini`,
-  `test_hd.ini`); per il rendering screenshot di almeno una stanza per parte.
-- Comandi utili in più (vedi `references/conoscenza/motore/14-driver-di-test-automatico-e.md`): `rtap` (pressione e rilascio nello stesso
-  frame, come un tocco), `state`/`flags`/`item` (leggere e impostare lo stato), `scene` (ordine di
-  disegno), `gui` (pilotare i menu di ScummVM), `framelog` (con riga `TICK` e contatore `lowres=`),
-  `verifyscroll`, `dumpall` (salva tutti gli sprite dichiarati dalla stanza: elenco di ciò che manca
-  in HD), `menucount` (menu che si riaprono due volte), `jitter` (mouse tra due fotogrammi),
-  `flagparti`. Trappola: `warpMouse` cancella gli eventi del mouse in coda, quindi muovi il
-  puntatore solo col primo evento.
-- Casi con **atteso numerico** quando si può (`differing=0`, millisecondi `hd=` prima e dopo,
-  righe di log attese); un limite del driver (stanza non raggiungibile) si dichiara come tale, non
-  come bug.
-- Per ogni bug corretto un caso di regressione (file di comandi + atteso nel log o screenshot).
-- Scrivi `qa/walkthrough.txt` (soluzione completa in comandi) — ricavala da soluzioni
-  pubbliche e verificala passo passo.
-- Correggi i crash e gli opcode mancanti; dove serve ricostruisci dal disassemblato
-  dell'eseguibile dell'utente (annota l'indirizzo della routine nel commento). Rendi la ricerca
-  dei file insensibile alle maiuscole. Togli l'avviso "gioco in test" del launcher solo nel fork.
-- **Semantica dei suoni**: verifica quando gli script proseguono dopo un suono (in molti motori i
-  comandi legati a una zona sonora partono a fine suono). È ciò che permette alle voci nuove di dettare i
-  tempi delle scene.
+Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/engine-integration-giocabile-e-driver-di-test.md` quando scrivi o usi il driver di test, o correggi crash e script bloccati.
+In breve: driver attivo solo con una variabile d'ambiente, ogni modifica provata **in due configurazioni** (originale e remaster), un caso di regressione per ogni bug corretto.
 
 ## 1b. Tempi: confronto con l'originale sulla sua piattaforma (obbligatorio)
 Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/engine-integration-tempi-confronto-originale.md` prima di toccare tempi e velocità.
@@ -78,24 +51,7 @@ e un'opzione per spegnerlo. Nel motore restano solo correzioni di bug, routine r
 dall'eseguibile, input e rendering. Questo tiene il codice GPL pubblicabile e i dati privati.
 
 ## 1e. Comodità moderne (da proporre all'utente)
-- Manuale e aiuti in gioco (tasto H): skill `manual-hints` (formato `hint/<lang>.txt`,
-  condizioni monotone su flag/oggetti/stanze visitate, indizio e soluzione a richiesta;
-  manuale `manual/<lang>.md` leggibile dal menu).
-- Clic destro breve per l'inventario; soglia di trascinamento in **pixel di gioco** (6 px), non
-  dello schermo; pressione e rilascio nello stesso frame (tocco) gestiti; combinare oggetti
-  dall'inventario; clic durante la camminata che cambia destinazione.
-- Salvataggi con miniatura dallo schermo di gioco (non dal menu), formato originale invariato
-  con intestazione estesa in coda; versione della patch nel menu.
-- Sottotitoli in basso con fascia; attese delle voci sempre interrompibili da clic o tasto.
-- **Evidenziare i punti cliccabili** (tasto, es. Tab, e pulsante sul telefono): contorno o icona
-  sulle zone attive della stanza, letto dalle zone del motore (non dipinto negli sfondi).
-- **Accessibilità**: dimensione dei sottotitoli e dei testi regolabile, fascia più scura,
-  sottotitoli sempre attivi con le voci, cursore più grande, nessuna azione legata al tempo di
-  reazione se l'originale non lo richiede.
-- **Accelerare ciò che è già noto**: battute già lette saltabili in blocco, doppio clic su
-  un'uscita per cambiare stanza subito, velocità di camminata regolabile (solo resa: la logica
-  resta al passo originale, quindi con cautela sugli script a tempo).
-Tutte disattivabili nel menu "Opzioni remaster"; in modalità originale (F8) spente.
+Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/engine-integration-comodita-moderne.md` quando prepari le proposte per l'utente (aiuti, salvataggi, punti cliccabili, accessibilità). Tutte disattivabili.
 
 ## 1f. Motore patchabile: testi, voci, immagini (requisito)
 Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/engine-integration-motore-patchabile.md` quando aggiungi i meccanismi per testi, voci e immagini della patch.
@@ -166,7 +122,7 @@ Guida con codice d'esempio: `${CLAUDE_PLUGIN_ROOT}/engine/scummvm-remaster-layer
 ## 4b. Oltre il bordo originale
 Un gioco 4:3 fa sparire persone e veicoli appena fuori dal suo bordo e mette lì i prossimi: posti che il 16:9 mostra. Dopo `beginSprite()`, per gli oggetti della scena (non per l'interfaccia):
 `placeSprite(<oggetto>, x, y)`, e a ogni passo `setSceneRunning(<non in dialogo o menu>)`. Il Layer li disegna nelle bande, fa partire chi entra dal bordo vero e fa finire l'uscita a chi il gioco toglie prima.
-Poi si guarda **dove passano**: una banda con un muro sul percorso va ridisegnata.
+`setCover(<funzione che legge le maschere>, engine)` tiene dietro ai pilastri ciò che ci passava dietro. Poi si guarda **dove passano** (`widescreen paths`): una banda con un muro sul percorso va ridisegnata.
 
 ## 5. Framerate
 - **Pose intermedie** (`gfx/spr/fluid.tsv`, scritto da `gfx pack-frames` con la voce `fluid` di un gruppo): il gioco continua a cambiare i suoi fotogrammi al suo ritmo, lo schermo ne mostra altri in mezzo, a 60

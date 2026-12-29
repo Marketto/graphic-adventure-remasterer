@@ -4,6 +4,8 @@ Dettaglio della skill `remaster-orchestrator`.
 
 Dalla Fase 2 in poi lavori **a pacchetti** del registro (`work_packages`), in parallelo dove le
 dipendenze lo permettono (stesso gruppo `G`), altrimenti in sequenza.
+- **Prima**: `rstool.py work ready <lavoro>` per il tipo di pacchetto; con una decisione aperta non si lancia.
+- **Dopo**: `rstool.py work sync`; un pacchetto non è chiuso se i suoi file non sono nel pacchetto del gioco e nel repository.
 - **Taglia**: ogni pacchetto è una sotto-sessione che deve restare **sotto 200k token**
   (`plan.token_budget`); `plan packages` riempie fino all'80% e spezza i lotti grandi (fondali a
   gruppi di N scene, copione per capitolo, traduzione a blocchi). Se una sotto-sessione va

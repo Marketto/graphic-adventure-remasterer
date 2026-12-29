@@ -162,6 +162,7 @@ void Layer::setPalette(const byte *rgb, uint start, uint num) {
 void Layer::setBackground(const Common::String &scene, const Graphics::Surface &bg8, const byte *rgb, int bgX, int bgY) {
 	const uint32 start = g_system->getMillis();
 	const uint decoded = _comp->decodedPictures();
+	_scene = scene;
 	_comp->setBackground(scene, bg8, rgb, bgX, bgY, _widescreen);
 	_cut = true;
 	// read by `rstool.py engine loading`
@@ -193,7 +194,16 @@ uint32 Layer::beginSprite(const byte *pixels, int w, int h, int pitch, byte tran
 		}
 	}
 	_slot = _comp->spriteSlot(pixels, w, h, pitch, transparent);
+	_spriteW = w;
+	_spriteH = h;
 	return _slot;
+}
+
+void Layer::placeSprite(const void *actor, int x, int y, int depth) {
+	_comp->placeActor(actor, _slot, x, y, depth);
+	// what crosses the border of the original picture (rstool widescreen paths): the side areas have to leave it room
+	if (_slot && (x < 0 || x + _spriteW > _desc.screenW))
+		debug(5, "Remaster: placed %s %p %d %d %d %d", _scene.c_str(), actor, x, y, _spriteW, _spriteH);
 }
 
 void Layer::clearArea(int x, int y, int w, int h) {

@@ -7,33 +7,13 @@ description: HD di fondali, sprite, oggetti, icone, puntatori, font e filmati ne
 
 Regole trasversali (uso prima del lavoro, spese, motore/contenuto, scelte, repository): `${CLAUDE_PLUGIN_ROOT}/references/regole-comuni.md`.
 
+**Prima di disegnare**: `rstool.py work ready draw`; prima di animare: `rstool.py work ready animate`.
 Prerequisiti: `analysis/style-bible.md` approvata; `analysis/style-recipes.json` solo se si userà
 l'img2img (esempio commentato in `${CLAUDE_PLUGIN_ROOT}/references/style-recipes.example.json`).
 Nessuna GPU richiesta: la pipeline collaudata gira su CPU (2 core, 7 GB di RAM bastano).
 
 ## Backend (`rstool.py gfx backends` dice cosa c'è e quali modelli sono configurati)
-1. **spandrel + PyTorch su CPU (pipeline collaudata).** Pesi `.pth`/`.safetensors` caricati con
-   `spandrel`, inferenza a tessere sovrapposte (256 px + 16 di contesto: memoria limitata,
-   senza cuciture visibili: il risultato è identico all'immagine intera solo se la portata del
-   modello sta nei 16 px). Installazione:
-   `pip install torch --index-url https://download.pytorch.org/whl/cpu && pip install spandrel`.
-   Modello predefinito per fondali, bande, filmati e sprite: **Real-ESRGAN anime 6B**
-   (`RealESRGAN_x4plus_anime_6B.pth`, BSD-3-Clause), scaricato dalla fonte **fuori dal repository**
-   (es. `~/modelli`). Licenze e indirizzi: `references/modelli.json`. Un modello segnato `escluso` viene
-   rifiutato; un modello nuovo si registra lì, con la licenza dei **pesi** letta alla fonte, prima di usarlo.
-   Scelta del modello: `--model <file>` oppure le variabili `REMASTER_MODEL_BG` (fondali, bande,
-   filmati) e `REMASTER_MODEL_SPR` (sprite). Un modello configurato deve funzionare: se mancano
-   torch/spandrel il comando si ferma con le istruzioni, non ripiega in silenzio.
-   Tempi misurati (CPU 2 core): ~80 µs per pixel d'ingresso per tessera , ~110 µs
-   con le sovrapposizioni: un fondale 320x200 ~7 s, 640x400 ~30 s; 100 fondali ~1 h.
-2. **`realesrgan-ncnn-vulkan`** nel PATH: alternativa (Vulkan, anche senza CUDA); `--model` col
-   nome del modello ncnn (es. `realesrgan-x4plus-anime`, lo stesso modello).
-3. **Scale2x/3x** sugli indici di palette: sempre disponibile, deterministico, nulla di inventato.
-4. **ComfyUI (opzionale, GPU)** solo per l'img2img con LoRA di stile e ControlNet tile
-   (`COMFYUI_URL`, default `http://127.0.0.1:8188`), costruito da `tools/remaster_tools/comfy.py`
-   dalla ricetta. Mai necessario per l'HD di base.
-La riduzione finale da 4x alla scala del pacchetto usa LANCZOS per fondali e filmati e BOX per
-gli sprite (niente aloni sui contorni).
+Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/hd-graphics-modelli-e-backend.md` alla prima installazione o per cambiare modello. Predefinito: Real-ESRGAN anime 6B su CPU, pesi fuori dal repository, licenza in `references/modelli.json`.
 
 ## 0. Estrazione
 Dal motore con l'opzione di dump del Remaster Layer (`remaster_dump=<cartella>`): fondali per scena + palette, ogni frame di sprite come
@@ -104,27 +84,8 @@ motore che l'HD sia stato caricato: un'edizione con dimensioni diverse lo fa sca
   vestiti che seguono in ritardo (`follow`). Tutte le tecniche di movimento sono nella tabella in testa a `hd-graphics-animazioni.md`: per ogni personaggio si passano una per una. Si giudica in movimento.
 - Prima l'uso: solo i fotogrammi che il gioco carica (`usage scan` o `dumpall` del driver); spesso
   la maggior parte di quelli senza HD sta in file mai caricati.
-- Pipeline (`gfx.remaster_sprite`), quella che ha funzionato meglio in pratica:
-  1. riquadro utile; i colori fuori sagoma si allargano da quelli di bordo, così il colore
-     trasparente non entra nell'upscaler;
-  2. upscaler (Real-ESRGAN anime 6B) a 4x e riduzione BOX; senza modello, Scale2x/3x sugli indici;
-  3. **contorno smussato**: la sagoma è il livello 0,5 della maschera originale sfocata
-     (σ = 0,65 px a 1x, lo stesso campo dell'alpha del motore), con antialiasing;
-  4. **inchiostro**: dove il bordo originale è scuro (luminanza sotto ~0,6 volte l'interno) si
-     ridipinge lungo il bordo smussato una fascia spessa come il contorno originale (misurato in
-     px a 1x, di solito ~1, × scala), con antialiasing e nel colore del contorno originale;
-     linee interne e colori restano quelli dell'upscaler. `--no-ink` per confrontare;
-  5. **colori fuori sagoma riempiti** allargando quelli di bordo (box blur a raggi 2-16): niente
-     frange scure dove l'alpha sfuma.
-  Formato: **PNG** con l'alpha, l'unico che il Layer comune usa per gli sprite. Limite del Layer
-  comune: disegna i pixel HD di uno sprite solo dentro i blocchi dei pixel originali dello
-  sprite, quindi la sfumatura che esce dalla sagoma originale viene tagliata e un JPEG (senza
-  alpha) torna a scalini. Per contorni pienamente morbidi serve un aggancio nel motore che
-  ricostruisca l'alpha dalla maschera originale anche nei blocchi vicini (come nel progetto di
-  riferimento); solo allora `--format jpg` ha senso.
-- Una resa "cinematografica" calcolata dalla sagoma (ombra cel-shading, luce di bordo) era stata
-  approvata e poi **abbandonata**: creava ombre e macchie scure. Prima di cambiare modello,
-  isola quale passo della pipeline causa il difetto (prova `--no-ink`, poi senza `--model`).
+- Pipeline deterministica (`gfx sprites`): contorno smussato, inchiostro, colori fuori sagoma, PNG con alpha. Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/hd-graphics-pipeline-sprite.md` se il risultato ha
+  aloni, scalini o macchie, prima di cambiare modello.
 - **Si decide guardando**: 3-4 personaggi affiancati per ogni variante; poi lo stesso valore per tutto.
 - **Personaggi riconoscibili** (opera d'origine in `remaster.json` → `source_work.characters`,
   vedi `style-bible` §1b): per i lineamenti il riferimento è l'**artwork ufficiale dello stesso

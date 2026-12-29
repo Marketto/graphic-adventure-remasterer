@@ -1,0 +1,88 @@
+"""Checks born from work that had to be redone: open decisions, undelivered files, side areas, paths, short answers."""
+import json
+import os
+import subprocess
+import sys
+import time
+
+import pytest
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+
+from remaster_tools import work  # noqa: E402
+
+RSTOOL = os.path.join(os.path.dirname(HERE), "rstool.py")
+
+
+def test_a_lot_does_not_start_with_open_decisions():
+    r = work.ready({"graphics": {"pixel_aspect": {"stretch": None}}}, "widen")
+    assert not r["ok"] and [o["key"] for o in r["open"]] == ["graphics.pixel_aspect.stretch", "graphics.widescreen.phones", "graphics.widescreen.paths"]
+    done = {"graphics": {"pixel_aspect": {"stretch": 1.0}, "widescreen": {"phones": False, "paths": "analysis/paths.json"}}}
+    assert work.ready(done, "widen")["ok"]          # False is an answer
+    with pytest.raises(ValueError):
+        work.ready(done, "paint")
+
+
+def test_what_was_made_must_arrive_everywhere(tmp_path):
+    (tmp_path / "made").mkdir()
+    for n in ("hall", "yard", "trial"):
+        (tmp_path / "made" / f"f_{n}.png").write_bytes(b"new")
+    (tmp_path / "pack").mkdir()
+    old = tmp_path / "pack" / "hall.wide.png"
+    old.write_bytes(b"old")
+    os.utime(old, (time.time() - 900,) * 2)
+    data = {"deliveries": [{"from": "made/f_*.png", "to": ["pack/*.wide.png", "final/*.webp"], "skip": ["trial"]}]}
+    r = work.sync(data, str(tmp_path))
+    assert not r["ok"] and {(u["name"], u["why"]) for u in r["undelivered"]} == {("hall", "più vecchio"), ("hall", "manca"), ("yard", "manca")}
+    r = work.sync(data, str(tmp_path), fix=True)    # another format is not copied: it has to be converted
+    assert sorted(r["copied"]) == ["pack/hall.wide.png", "pack/yard.wide.png"] and old.read_bytes() == b"new"
+    assert {u["to"] for u in r["undelivered"]} == {"final/hall.webp", "final/yard.webp"}
+    with pytest.raises(ValueError):
+        work.sync({}, str(tmp_path))
+
+
+def test_a_wider_picture_is_not_redone(tmp_path):
+    for n, side in (("a", 54), ("b", 10), ("c", 18)):
+        (tmp_path / f"{n}.jpg").write_bytes(b"")
+        (tmp_path / f"{n}.wide.json").write_text(json.dumps({"left": side, "right": side}))
+        if n != "c":
+            (tmp_path / f"{n}.wide.png").write_bytes(b"")
+    (tmp_path / "d.jpg").write_bytes(b"")
+    (tmp_path / "menu.png").write_bytes(b"")
+    (tmp_path / "e.wide.json").write_text('{"camera": "clamp"}')
+    r = work.wide_status(str(tmp_path), 18, fixed=["menu"])
+    assert r["enough"] == ["a", "e"] and r["narrow"] == {"b": [10, 10]} and r["missing"] == ["d"] and r["picture_lost"] == ["c"] and r["redo"] == 3
+
+
+def test_paths_tell_who_walks_out_and_where(tmp_path):
+    log = tmp_path / "engine.log"
+    lines = [f"Remaster: placed street 0x1 {x} 120 40 60" for x in range(285, 340, 5)]
+    lines += ["Remaster: placed street 0x2 310 10 20 20"] * 50      # a lamp cut by the border: it does not move
+    lines += [f"Remaster: placed road 0x3 {x} 100 90 50" for x in range(-90, 5, 10)]
+    log.write_text("\n".join(lines))
+    r = work.paths([str(log)], 320)
+    assert set(r) == {"street", "road"} and set(r["street"]) == {"right"} and r["street"]["right"]["feet"] == [180, 180]
+    assert r["street"]["right"]["far"] == 55 and r["road"]["left"]["far"] == 90
+    assert "right side the ground" in work.path_words(["right"]) and "left and right sides" in work.path_words(["right", "left"]) and work.path_words([]) == ""
+
+
+def test_short_answers_keep_the_whole_one_in_a_file(tmp_path):
+    bg = tmp_path / "bg"
+    bg.mkdir()
+    for k in range(40):
+        (bg / f"room{k:02d}.jpg").write_bytes(b"")
+    p = subprocess.run([sys.executable, RSTOOL, "--workdir", str(tmp_path), "--brief", "widescreen", "status", str(bg), "--side", "18"], capture_output=True, text=True)
+    assert p.returncode == 0, p.stderr
+    assert len(p.stdout) < 400 and "altri 35 di 40" in p.stdout
+    assert len(json.loads((tmp_path / ".tmp" / "rstool" / "ultima.json").read_text())["missing"]) == 40
+
+
+def test_one_sheet_instead_of_many_pictures(tmp_path):
+    for k in range(5):
+        Image.new("RGB", (400, 200), (k * 40, 90, 90)).save(tmp_path / f"p{k}.png")
+    p = subprocess.run([sys.executable, RSTOOL, "review", "sheet", *[str(tmp_path / f"p{k}.png") for k in range(5)], "--out", str(tmp_path / "s.png"),
+                        "--cols", "3", "--thumb", "200", "--crop", "50,0,350,200"], capture_output=True, text=True)
+    assert p.returncode == 0, p.stderr
+    assert Image.open(tmp_path / "s.png").size[0] == 600

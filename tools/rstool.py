@@ -16,7 +16,7 @@ import importlib
 
 _MODULES = ("assets details posecard walkmatch follow outpaint related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
             "loading manual plan platforms playthrough progress project qa rawframe recipe release report review style regia text theme timing "
-            "transcribe usage video voice voiceref voiceseg widescreen").split()
+            "transcribe usage video voice voiceref voiceseg widescreen work").split()
 
 
 class _Lazy:
@@ -48,7 +48,20 @@ class _Lazy:
 globals().update({_n: _Lazy(_n) for _n in _MODULES})
 
 
+BRIEF = None     # --brief: the short answer on the screen, the whole one in this file
+
+
 def out(obj):
+    if BRIEF:
+        os.makedirs(os.path.dirname(BRIEF), exist_ok=True)
+        with open(BRIEF, "w", encoding="utf-8") as f:
+            json.dump(obj, f, ensure_ascii=False, indent=2)
+        full = json.dumps(obj, ensure_ascii=False)
+        short = json.dumps(work.brief(obj), ensure_ascii=False)
+        print(short if len(short) < len(full) else full)
+        if len(short) < len(full):
+            print(f"(tutto in {BRIEF})")
+        return
     print(json.dumps(obj, ensure_ascii=False, indent=2))
 
 
@@ -80,6 +93,57 @@ def cmd_aspect_auto(a):
         project.save(data, a.workdir)
         res["recorded"] = project.path(a.workdir)
     out(res)
+
+
+def cmd_aspect_decide(a):
+    data = need_project(a.workdir)
+    pa = _friendly(lambda: platforms.decide_aspect(data, a.stretch, a.why))
+    project.save(data, a.workdir)
+    out(pa)
+
+
+def cmd_work_ready(a):
+    res = _friendly(work.ready, need_project(a.workdir), a.job)
+    out(res)
+    return 0 if res["ok"] else 1
+
+
+def cmd_work_sync(a):
+    res = _friendly(work.sync, need_project(a.workdir), a.workdir, a.fix)
+    out(res)
+    return 0 if res["ok"] else 1
+
+
+def cmd_wide_paths(a):
+    res = work.paths(a.logs, a.w)
+    for s in res.values():
+        s["words"] = work.path_words([k for k in s if k in ("left", "right")])
+    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
+    with open(a.out, "w", encoding="utf-8") as f:
+        json.dump(res, f, ensure_ascii=False, indent=1)
+    out({"out": a.out, "scenes": {k: {s: {"feet": q["feet"], "far": q["far"]} for s, q in v.items() if s != "words"} for k, v in res.items()}})
+
+
+def cmd_wide_status(a):
+    side = a.side if a.side is not None else widescreen.geometry(
+        a.w, a.h, _friendly(platforms.stretch_of, need_project(a.workdir)), _friendly(widescreen.parse_aspect, a.aspect))["left"]
+    out(work.wide_status(a.bg, side, a.scenes, a.fixed))
+
+
+def cmd_review_sheet(a):
+    from PIL import Image, ImageOps
+    from remaster_tools import imaging
+    ims = []
+    for p in a.images:
+        with Image.open(p) as im:
+            im = im.convert("RGB")
+            if a.crop:
+                im = im.crop([int(v) for v in a.crop.split(",")])
+            ims.append(ImageOps.contain(im, (a.thumb, a.thumb)))
+    sheet = imaging.contact_sheet(ims, a.cols, a.thumb, [os.path.basename(p).split(".")[0] for p in a.images])
+    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
+    sheet.save(a.out)
+    out({"out": a.out, "images": len(ims), "size": list(sheet.size)})
 
 
 def need_project(workdir):
@@ -217,7 +281,15 @@ def cmd_plan(a):
 def main(argv=None):
     p = argparse.ArgumentParser(prog="rstool", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--workdir", default=".", help="cartella del progetto (remaster.json)")
+    p.add_argument("--brief", action="store_true", help="risposta corta su una riga; quella intera in .tmp/rstool/ultima.json (per gli agenti: meno token)")
     g = p.add_subparsers(dest="group", required=True)
+
+    s = g.add_parser("work", help="lavoro fatto una volta sola: cosa decidere prima, cosa è fatto e non consegnato")
+    sg = s.add_subparsers(dest="action", required=True)
+    x = sg.add_parser("ready", help="prima di un lotto: decisioni ancora aperte (uscita 1 se ce ne sono)")
+    x.add_argument("job", choices=["draw", "widen", "animate", "voice"]); x.set_defaults(fn=cmd_work_ready)
+    x = sg.add_parser("sync", help="ciò che è stato fatto è arrivato dappertutto? (remaster.json, deliveries)")
+    x.add_argument("--fix", action="store_true", help="copia ciò che manca, se il formato è lo stesso"); x.set_defaults(fn=cmd_work_sync)
 
     s = g.add_parser("project", help="stato del progetto (remaster.json)")
     s.add_argument("action", choices=["init", "show", "set", "get", "decide", "phase", "missing", "spend", "roadmap", "hooks"],
@@ -474,6 +546,10 @@ def main(argv=None):
     x.add_argument("--sheet", default="review/aspect.png", help="foglio di confronto (prodotto solo se si deve chiedere)")
     x.add_argument("--record", action="store_true", help="scrive graphics.pixel_aspect in remaster.json (e la decisione, se automatica)")
     x.set_defaults(fn=cmd_aspect_auto)
+    x = sg.add_parser("aspect-decide", help="registra la scelta dell'utente quando aspect-auto ha lasciato un dubbio; una misura successiva non la cambia")
+    x.add_argument("stretch", type=float, help="1 pixel quadrati, 1.2 monitor 4:3 a 320x200")
+    x.add_argument("--why", required=True, help="parole dell'utente e che cosa gli è stato mostrato")
+    x.set_defaults(fn=cmd_aspect_decide)
     x = sg.add_parser("aspect-verify", help="la proporzione decisa vale davvero nel motore e sullo schermo? (obbligatorio prima di disegnare e prima di un rilascio)")
     x.add_argument("--w", type=int, required=True, help="colonne mostrate, bande comprese"); x.add_argument("--h", type=int, required=True)
     x.add_argument("--engine", nargs="+", default=[], help="patch o sorgenti dove si imposta pixelAspect"); x.add_argument("--shots", nargs="+", default=[], help="schermate del remaster in gioco")
@@ -512,6 +588,14 @@ def main(argv=None):
     x.add_argument("--screen-h", type=int, required=True); x.add_argument("--playfield-h", type=int, required=True)
     x.add_argument("--par", type=float, default=1.0)
     x.set_defaults(fn=lambda a: out(widescreen.bar_check(a.captures, a.screen_w, a.screen_h, a.playfield_h, a.par)))
+    x = sg.add_parser("paths", help="dal log del motore (livello 5): dove persone e veicoli attraversano il bordo di ogni stanza, prima di disegnare le bande")
+    x.add_argument("logs", nargs="+"); x.add_argument("--w", type=int, required=True, help="larghezza dello schermo originale")
+    x.add_argument("--out", default="analysis/paths.json"); x.set_defaults(fn=cmd_wide_paths)
+    x = sg.add_parser("status", help="quali bande vanno davvero rifatte: bastano, strette, mancanti, immagine persa. Da rilanciare quando cambia proporzione o finestra")
+    x.add_argument("bg", help="cartella dei fondali del pacchetto"); x.add_argument("--w", type=int, default=320); x.add_argument("--h", type=int, default=200)
+    x.add_argument("--aspect", default="16:9"); x.add_argument("--side", type=int, help="colonne per lato, senza calcolarle")
+    x.add_argument("--scenes", nargs="*"); x.add_argument("--fixed", nargs="*", default=[], help="scene che restano 4:3")
+    x.set_defaults(fn=cmd_wide_status)
     x = sg.add_parser("canvas", help="pagina larga da dare al modello locale: la scena al suo posto, in grigio ciò che manca")
     x.add_argument("src"); x.add_argument("--out", required=True); x.add_argument("--side", type=int, required=True, help="pixel per lato, alla scala dell'immagine")
     x.add_argument("--size", help="LxA a cui lavora il modello, multipli di 16"); x.add_argument("--vignette", action="store_true", help="stanza a riquadro su nero: si dipinge anche il nero")
@@ -584,6 +668,10 @@ def main(argv=None):
     x = sg.add_parser("gallery"); x.add_argument("--widescreen", required=True); x.add_argument("--variants", default="review/widescreen")
     x.add_argument("--out", default="review/widescreen.html"); x.add_argument("--title", default="Revisione 16:9")
     x.set_defaults(fn=lambda a: out(review.widescreen_gallery(a.widescreen, a.variants, a.out, a.title)))
+    x = sg.add_parser("sheet", help="tante immagini in un foglio solo con i nomi: si guarda una volta invece di aprirle una per una")
+    x.add_argument("images", nargs="+"); x.add_argument("--out", required=True); x.add_argument("--cols", type=int, default=4)
+    x.add_argument("--thumb", type=int, default=480); x.add_argument("--crop", help="x0,y0,x1,y1 uguale per tutte, es. solo ciò che si vede in 16:9")
+    x.set_defaults(fn=cmd_review_sheet)
     x = sg.add_parser("diff", help="regressione visiva: schermate con lo stesso nome in due passate")
     x.add_argument("before"); x.add_argument("after"); x.add_argument("--out", default="review/diff.html")
     x.add_argument("--threshold", type=float, default=0.002)
@@ -1015,6 +1103,8 @@ def main(argv=None):
                                                 a.keys.split(",") if a.keys else None)))
 
     a = p.parse_args(argv)
+    global BRIEF
+    BRIEF = os.path.join(a.workdir, ".tmp", "rstool", "ultima.json") if a.brief else None
     _project_defaults(a)
     return a.fn(a)
 

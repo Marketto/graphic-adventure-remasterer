@@ -45,3 +45,8 @@ Valgono per tutte le skill e gli agenti. Le skill le richiamano con una riga e n
     controllano dopo, con l'originale accanto. Un difetto segnalato dall'utente diventa un controllo automatico e si ripassa **tutto** il già fatto.
 20. **La proporzione dei pixel si decide prima di disegnare** (`widescreen aspect-auto --record`), vale uguale nel motore, nei disegni HD e in ogni immagine mostrata all'utente, e si verifica su una
     schermata vera del gioco (`widescreen aspect-verify`). Il motore corregge anche l'HD: si disegna nello spazio corretto (`to-display`, `to-pack`).
+21. **Una volta sola.** Quasi tutto il lavoro rifatto nasce da una decisione presa dopo aver cominciato. Prima di un lotto: `rstool.py work ready draw|widen|animate|voice` (si ferma se
+    qualcosa è aperto). Poi 2-3 casi **diversi**, visti nel gioco e approvati, e solo dopo il lotto. Quando cambia una decisione si misura che cosa va davvero rifatto
+    (`widescreen status`), non si rifà tutto. A fine lotto `rstool.py work sync`: ciò che è fatto è arrivato nel pacchetto e nel repository?
+22. **Pochi token.** `rstool.py --brief …` (risposta corta, quella intera in un file); un foglio solo con `review sheet` invece di tante immagini; delle guide si legge la sezione che serve;
+    le attese lunghe in un comando solo. Metodo e misure: `references/conoscenza/motore/28-lavoro-una-volta-sola.md`.

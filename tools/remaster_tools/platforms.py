@@ -590,6 +590,10 @@ def aspect_auto(platform, width, height, year=None, art=None, evidence=None, mea
 def record_aspect(data, res):
     """Write the result of `aspect_auto` in remaster.json (graphics.pixel_aspect) and, when
     automatic, a dated decision."""
+    old = data.get("graphics", {}).get("pixel_aspect") or {}
+    if old.get("decided_by") == "user":     # a later measurement never undoes the user's choice
+        old["evidence"] = res["evidence"]
+        return old
     pa = {"stretch": res["stretch"], "decided_by": res["decided_by"], "confidence": res["confidence"],
           "reasons": res["reasons"], "evidence": res["evidence"]}
     if res.get("sheet"):
@@ -603,6 +607,19 @@ def record_aspect(data, res):
             "date": _dt.datetime.now().replace(microsecond=0).isoformat(),
             "decision": f"proporzione dei pixel {res['stretch']:g} (automatica)",
             "why": "; ".join(res["reasons"])})
+    return pa
+
+
+def decide_aspect(data, stretch, why):
+    """The user's choice between the pictures of the comparison: closes the doubt left by `aspect_auto`."""
+    if not 0.5 <= stretch <= 2.0:
+        raise ValueError("allungamento fuori misura: 1 pixel quadrati, 1.2 per 320x200 su monitor 4:3")
+    import datetime as _dt
+    pa = data.setdefault("graphics", {}).setdefault("pixel_aspect", {})
+    pa.update(stretch=float(stretch), decided_by="user", confidence="alta")
+    pa.pop("proposed", None)
+    data.setdefault("decisions", []).append({"date": _dt.datetime.now().replace(microsecond=0).isoformat(),
+                                             "decision": f"proporzione dei pixel {stretch:g} (scelta dell'utente)", "why": why})
     return pa
 
 

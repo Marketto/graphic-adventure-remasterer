@@ -158,3 +158,17 @@ def test_a_drawing_made_as_the_player_sees_it_comes_back_the_same(tmp_path):
     x0, y0, x1, y1 = shown.getchannel("A").point(lambda v: 255 * (v > 127)).getbbox()
     assert abs((x1 - x0) - (y1 - y0)) <= 2
     assert platforms.to_display(str(tmp_path / "p.png"), str(tmp_path / "e.png"), 1.2)["size"] == [240, 288]
+
+
+def test_the_users_choice_closes_the_doubt_and_stays():
+    data = {"graphics": {"pixel_aspect": {"stretch": None, "decided_by": "ask", "proposed": 1.0, "evidence": {}}}}
+    with pytest.raises(ValueError):
+        platforms.stretch_of(data)
+    with pytest.raises(ValueError):
+        platforms.decide_aspect(data, 12, "typo")
+    platforms.decide_aspect(data, 1.0, "chose the second picture")
+    assert platforms.stretch_of(data) == 1.0
+    assert "proposed" not in data["graphics"]["pixel_aspect"] and len(data["decisions"]) == 1
+    platforms.record_aspect(data, {"stretch": 1.2, "decided_by": "auto", "confidence": "alta", "reasons": [], "evidence": {"new": 1}})
+    assert platforms.stretch_of(data) == 1.0 and len(data["decisions"]) == 1
+    assert data["graphics"]["pixel_aspect"]["evidence"] == {"new": 1}

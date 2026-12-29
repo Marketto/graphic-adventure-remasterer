@@ -522,10 +522,10 @@ void Compositor::tickFluid(bool cut) {
 // puts the next ones just outside of it: places that the wide picture shows
 // ---------------------------------------------------------------------------
 
-void Compositor::placeActor(const void *actor, uint32 slot, int x, int y) {
+void Compositor::placeActor(const void *actor, uint32 slot, int x, int y, int depth) {
 	if (!actor || !slot || slot >= _slots.size())
 		return;
-	Placed p = { actor, slot, x, y };
+	Placed p = { actor, slot, x, y, depth };
 	_placed.push_back(p);
 }
 
@@ -557,6 +557,7 @@ void Compositor::leave(const Actor &a) {
 	for (uint i = n - turn; i < n; i++)
 		l.loop.push_back(a.past[i]);
 	l.tick = 0;
+	l.depth = a.depth;
 	l.x = l.prevX = last.x + a.off;
 	l.y = l.prevY = last.y;
 	_leavers.push_back(l);
@@ -601,6 +602,7 @@ void Compositor::tickActors(bool running, bool cut) {
 			a.waiting = across && !cut;
 			a.shown = a.seen = false;
 			a.slot = 0;
+			a.depth = -1;
 			_actors.push_back(a);
 		}
 		Actor &a = _actors[k];
@@ -608,6 +610,7 @@ void Compositor::tickActors(bool running, bool cut) {
 			continue;				// drawn twice in a tick
 		a.seen = true;
 		a.slot = p.slot;
+		a.depth = p.depth;
 		const int vx = a.past.empty() ? 0 : p.x - a.past.back().x;
 		const bool moved = !a.past.empty() && (vx || p.y != a.past.back().y);
 		a.prevOff = a.off;
@@ -678,6 +681,7 @@ void Compositor::listExtras() {
 		e.x = (int)floorf((l.prevX + (l.x - l.prevX) * t / 256) * S);
 		e.y = (int)floorf((l.prevY + (l.y - l.prevY) * t / 256) * S);
 		e.whole = true;
+		e.depth = l.depth;
 		_extras.push_back(e);
 	}
 	for (uint i = 0; i < _actors.size(); i++) {
@@ -699,6 +703,7 @@ void Compositor::listExtras() {
 		e.x = p.x * S + s.dx;
 		e.y = p.y * S + s.dy;
 		e.whole = aside;
+		e.depth = a.depth;
 		if (aside) {
 			const Pose &q = a.past.size() > 1 ? a.past[a.past.size() - 2] : p;
 			const float from = q.x + a.prevOff, to = p.x + a.off;
@@ -733,6 +738,9 @@ void Compositor::drawExtras(int y, int jy, int by, int viewLeft, int sub, int fr
 			continue;
 		const int shift = viewLeft * S + sub;			// column of the back buffer at X = 0, in HD pixels
 		const uint32 *px = &e.spr->px[(row - e.y) * w];
+		const bool cover = _cover && e.depth >= 0 && by >= 0;
+		int lastCol = -1;
+		bool covered = false;
 		for (int X = MAX(from, e.x - shift); X < MIN(to, e.x + w - shift); X++) {
 			const int hx = X + shift;
 			if (!e.whole && hx >= 0 && hx < _bbW * S)
@@ -741,6 +749,15 @@ void Compositor::drawExtras(int y, int jy, int by, int viewLeft, int sub, int fr
 			const int a = p >> 24;
 			if (!a)
 				continue;
+			if (cover) {
+				const int col = CLIP(hx, 0, _bbW * S - 1) / S;
+				if (col != lastCol) {
+					covered = _cover(_coverEngine, col, by, e.depth);
+					lastCol = col;
+				}
+				if (covered)
+					continue;
+			}
 			byte r, g, b;
 			_fmt.colorToRGB(hdPixel(p, mode, factor), r, g, b);
 			if (_fmt.bytesPerPixel == 4) {

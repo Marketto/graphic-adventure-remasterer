@@ -125,7 +125,13 @@ public:
 	 * A thing of the scene (person, vehicle...) drawn at this tick, also when it is outside the original picture: the side areas
 	 * show it there. actor: anything that stays the same from a tick to the next, e.g. the address of the engine's object
 	 */
-	void placeActor(const void *actor, uint32 slot, int x, int y);
+	void placeActor(const void *actor, uint32 slot, int x, int y, int depth = -1);
+	/**
+	 * Tells if something of the scene is in front of a thing of that depth at a place of the original picture. In the side areas, where the
+	 * game has no masks, what covers the nearest column goes on covering
+	 */
+	typedef bool (*CoverProc)(void *engine, int x, int y, int depth);
+	void setCover(CoverProc proc, void *engine) { _cover = proc; _coverEngine = engine; }
 	/**
 	 * The scene of a tick is complete. Things that leave go on to the edge of the wide picture when the game takes them away; things that
 	 * come in start from there. running: false while the game stands still (dialogues, menus)
@@ -278,6 +284,7 @@ private:
 		const void *id;
 		Common::Array<Pose> past;	// the last ticks, oldest first
 		uint32 slot;
+		int depth;
 		int still;					// ticks since it last moved
 		float off, prevOff;			// how far from its place it is shown while it comes in
 		bool waiting;				// at the edge, has not moved yet
@@ -287,6 +294,7 @@ private:
 	struct Leaver {					// taken away by the game before it was out of the wide picture
 		Common::Array<Pose> loop;
 		uint tick;
+		int depth;
 		float x, y, vx, vy, prevX, prevY;
 	};
 	struct Extra {					// to draw in the side areas, or everywhere if whole
@@ -294,12 +302,16 @@ private:
 		Slot look;
 		int x, y;					// HD pixels, from the first column of the back buffer
 		bool whole;
+		int depth;
 	};
 	struct Placed {
 		const void *id;
 		uint32 slot;
 		int x, y;
+		int depth;
 	};
+	CoverProc _cover = nullptr;
+	void *_coverEngine = nullptr;
 	Common::Array<Placed> _placed;
 	Common::Array<Actor> _actors;
 	Common::Array<Leaver> _leavers;
