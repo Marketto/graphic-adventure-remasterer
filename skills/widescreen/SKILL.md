@@ -37,6 +37,13 @@ piano: controlla se va in `ui-fixed`. È una proposta: la decisione finale è tu
 (es. 144 su 200: verbi e inventario sotto), il piano riporta `ui_bar` (con `option` da scegliere)
 e la barra si tratta come in «Barre fisse in 16:9» qui sotto: non si allarga mai da sola.
 
+## Prima di tutto: le bande che il gioco ha già disegnato
+Se un'altra scena mostra la stessa zona da più lontano o in un'altra porzione, le bande si prendono da lì:
+`rstool.py gfx related <dump>/bg`, verifica del foglio, poi `rstool.py gfx related-apply analysis/fondali-correlati.json widen --orig <dump>/bg --extend E`
+(E per 16:9 o, se è previsto il telefono, per 20:9). Vale per qualunque classe, anche `closed-static`. La maschera
+`.manca.png` dice cosa resta da fare con le tecniche locali: solo quelle scene, o quei lati, entrano nel
+preventivo a pagamento. Dettagli: `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/hd-graphics-riferimenti-incrociati.md`.
+
 ## Estensione di `open-static`: prima le tecniche locali collaudate
 Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/widescreen-estensione-open-static.md` quando generi le bande delle stanze aperte.
 Gli interni chiusi in modo `extend` usano le stesse tecniche locali (LaMa a 1x, quilting, ricette)

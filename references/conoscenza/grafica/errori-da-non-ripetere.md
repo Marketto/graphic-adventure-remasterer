@@ -13,3 +13,6 @@
 - **Non spendere crediti senza preventivo e approvazione, e non rifare un tentativo pagato senza prima rivedere i fogli di quelli già fatti:** spesso contengono parti riutilizzabili.
 - **Non dare per scontato che l'utente abbia la stessa edizione dei dati:** dimensioni diverse fanno scartare l'HD in silenzio. Bisogna controllare il log.
 - **Non pubblicare immagini, fogli di confronto o asset derivati dal gioco:** restano solo nei rami privati.
+- **Non mescolare solo i dettagli fini di due disegni della stessa zona:** i contorni si raddoppiano. Si sostituisce l'area intera e si riallineano i toni.
+- **Non fidarsi di un abbinamento automatico tra fondali senza guardarlo:** cornici nere e stanze simili ingannano la correlazione.
+- **Non giudicare un ridisegno da una posa sola:** il volto o i vestiti possono cambiare al fotogramma dopo.
