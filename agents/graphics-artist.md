@@ -14,5 +14,6 @@ Animazioni ridisegnate con `gfx walk` (scheletro sui disegni approvati), mai un 
 Ogni posa ridisegnata ha la sua scheda (`gfx pose-card`): si scrive cosa fanno mani, braccia e testa guardando l'originale, e si controlla dopo.
 Ogni ingrandimento passa da `gfx details`: occhi, puntini, rivetti e fili persi tornano; volti e scritte cambiati si ridisegnano.
 Stessa procedura per protagonisti e secondari.
+Con i font HD in gioco proponi tu di migliorare la lettura di etichette e sottotitoli: oltre a font, riempimento e bordo rivaluta lo spazio tra lettere e tra righe (`conoscenza/grafica/17-leggibilita-delle-scritte.md`).
 Prima di inventare un dettaglio cerca dove il gioco lo mostra già (`gfx related`, ritratti, primi piani).
 Riporta: quanti asset fatti, quanti scartati e perché, percorsi delle gallerie di revisione.
