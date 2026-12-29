@@ -100,3 +100,53 @@ def test_pose_card(tmp_path):
     assert posecard.command("audit", c)["poses"]["fist"]["ok"]
     _hand(tmp_path / "fist.png", True, 4)
     assert not posecard.command("audit", c)["poses"]["fist"]["ok"]                                    # another drawing: look again
+
+
+def test_repaired_pictures_replace_only_the_old_enlargements(tmp_path):
+    from remaster_tools import framepack, rawframe
+    dirs = {n: tmp_path / n for n in ("raw", "old", "new", "pack")}
+    for d in dirs.values():
+        d.mkdir()
+    pal = bytes(range(256)) * 3
+    keys = []
+    for v in (1, 2):
+        px = np.zeros((8, 8), np.uint8)
+        px[2:6, 2:6] = v
+        r = rawframe.RawFrame(8, 8, 0, pal, px)
+        keys.append(r.key)
+        rawframe.write_raw(dirs["raw"] / f"{r.key}.raw", r)
+        Image.new("RGBA", (24, 24), (10, 10, 10, 255)).save(dirs["old"] / f"{r.key}.png")
+        Image.new("RGBA", (24, 24), (99, 10, 10, 255)).save(dirs["new"] / f"{r.key}.png")
+    framepack.fill(dirs["raw"], dirs["old"], dirs["pack"])
+    redrawn = dirs["pack"] / f"{keys[0]}.png"
+    Image.new("RGBA", (24, 24), (0, 200, 0, 255)).save(redrawn)
+    assert framepack.fill(dirs["raw"], dirs["new"], dirs["pack"], replace=dirs["old"])["replaced"] == 1
+    assert Image.open(redrawn).getpixel((0, 0))[1] == 200 and Image.open(dirs["pack"] / f"{keys[1]}.png").getpixel((0, 0))[0] == 99
+
+
+def _walker(phase, k):
+    """a stick man: the two legs swing in opposite ways, the far one is shorter so the two halves of the cycle differ"""
+    im = Image.new("RGBA", (40 * k, 60 * k))
+    d = ImageDraw.Draw(im)
+    s = np.sin(phase * 2 * np.pi)
+    d.rectangle([16 * k, 4 * k, 24 * k, 32 * k], fill=(90, 90, 200, 255))
+    d.line([20 * k, 30 * k, int((20 + 12 * s) * k), 56 * k], fill=(200, 90, 90, 255), width=4 * k)
+    d.line([20 * k, 30 * k, int((20 - 12 * s) * k), 48 * k], fill=(120, 50, 50, 255), width=4 * k)
+    return im
+
+
+def test_walk_match_finds_the_phase(tmp_path):
+    from remaster_tools import rawframe, walkmatch
+    (tmp_path / "f").mkdir()
+    for i in range(12):
+        _walker(i / 12, 4).save(tmp_path / "f" / f"{i:02d}.png")
+    raws = []
+    for i in range(6):                                       # the game starts from the third phase
+        px = (np.asarray(_walker((i * 2 + 2) / 12, 1).getchannel("A")) > 127).astype(np.uint8)
+        rawframe.write_raw(tmp_path / f"{i}.raw", rawframe.RawFrame(40, 60, 0, bytes(range(256)) * 3, px))
+        raws.append(tmp_path / f"{i}.raw")
+    r = walkmatch.match(raws, tmp_path / "f", tmp_path / "o")
+    assert r["phases"] == [2, 4, 6, 8, 10, 0] and not r["backwards"] and len(os.listdir(tmp_path / "o")) == 6
+    assert sum(r["agree"]) > sum(r["at_regular_steps"])
+    with pytest.raises(ValueError):
+        walkmatch.match(raws, [tmp_path / "f" / "00.png"])

@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import importlib
 
-_MODULES = ("assets details posecard outpaint related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
+_MODULES = ("assets details posecard walkmatch outpaint related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
             "loading manual plan platforms playthrough progress project qa rawframe recipe release report review style regia text theme timing "
             "transcribe usage video voice voiceref voiceseg widescreen").split()
 
@@ -371,9 +371,15 @@ def main(argv=None):
     x = sg.add_parser("pack-small", help="versione lontana di un personaggio, ricavata dai disegni grandi approvati")
     x.add_argument("spec", help="JSON {groups: [{name, frames: [{raw, big}]}]}"); x.add_argument("--drawings", required=True, help="cartella dei disegni piccoli")
     x.add_argument("--out", required=True, help="remaster/gfx/spr"); x.set_defaults(fn=lambda a: out(_friendly(framepack.small, a.spec, a.drawings, a.out)))
+    x = sg.add_parser("walk-match", help="quale fase di `gfx walk` è ciascun fotogramma originale della camminata: stesso piede avanti, stesso passo")
+    x.add_argument("phases", help="cartella delle fasi (gfx walk --frames 24)")
+    x.add_argument("originals", nargs="+", help="fotogrammi .raw nell'ordine del passo, senza quello fermo")
+    x.add_argument("--out", help="cartella dove copiare le fasi scelte")
+    x.set_defaults(fn=lambda a: out(_friendly(walkmatch.match, a.originals, a.phases, a.out)))
     x = sg.add_parser("pack-fill", help="aggiunge al pacchetto i fotogrammi ingranditi che mancano, senza toccare quelli già presenti")
     x.add_argument("raw", help="cartella degli originali <chiave>.raw"); x.add_argument("hd", help="cartella degli ingranditi <chiave>.png")
-    x.add_argument("--out", required=True, help="remaster/gfx/spr"); x.set_defaults(fn=lambda a: out(_friendly(framepack.fill, a.raw, a.hd, a.out)))
+    x.add_argument("--out", required=True, help="remaster/gfx/spr"); x.add_argument("--replace", help="cartella degli ingranditi di prima: quelli rimasti tali e quali nel pacchetto lasciano il posto ai nuovi (dopo gfx details)")
+    x.set_defaults(fn=lambda a: out(_friendly(framepack.fill, a.raw, a.hd, a.out, replace=a.replace)))
     x = sg.add_parser("train-set", help="raccoglie le immagini approvate e bocciate nelle revisioni per addestrare un modello su misura")
     x.add_argument("spec"); x.add_argument("--out", required=True); x.add_argument("--size", type=int, default=1024)
     x.set_defaults(fn=lambda a: out(trainset.build(a.spec, a.out, a.size)))

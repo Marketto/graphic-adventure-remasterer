@@ -4,6 +4,7 @@ The redrawn picture does not follow the original pixels, so it goes in with its 
 (freeform.tsv) and, for games with a palette per scene, with the light of the scene (roomlight.tsv).
 Frames are placed by group (a direction, a pose), never one by one: aligning each frame to the
 feet of the original makes the character jump at every step."""
+import filecmp
 import json
 import os
 import shutil
@@ -80,17 +81,35 @@ def pack(spec_path, out_dir):
     return {"packed": len(keys), "indexed": len(entries), "groups": report}
 
 
-def fill(raw_dir, hd_dir, out_dir, scale=3):
+def _same(a, b, tolerance=4):
+    """the same picture, also when saved again or as JPEG; a redrawn one is far beyond"""
+    with Image.open(a) as x, Image.open(b) as y:
+        if x.size != y.size:
+            return False
+        x, y = np.asarray(x.convert("RGB")).astype(int), np.asarray(y.convert("RGBA")).astype(int)
+    solid = y[..., 3] > 200
+    return not solid.any() or np.abs(x - y[..., :3])[solid].mean() < tolerance
+
+
+def fill(raw_dir, hd_dir, out_dir, scale=3, replace=None):
     """every frame still missing from the package, from a folder of enlarged ones <key>.png beside the originals <key>.raw.
     The pictures already there (redrawn, approved) are never touched. All the frames of the package follow the light of the scene:
-    the same drawing appears in rooms with slightly different palettes, and without it the original pixels would come back."""
+    the same drawing appears in rooms with slightly different palettes, and without it the original pixels would come back.
+    replace: folder of the previous enlarged ones; the pictures of the package that are still exactly those give way to the new ones"""
     os.makedirs(out_dir, exist_ok=True)
     index = os.path.join(out_dir, "index.dat")
     old = rawframe.read_index(index) if os.path.exists(index) else {"scale": scale, "palettes": [], "entries": []}
     pals, entries = [bytes(p) for p in old["palettes"]], {e[0]: e for e in old["entries"]}
-    added, missing, wrong = [], [], []
+    added, missing, wrong, replaced = [], [], [], []
     for name in sorted(os.listdir(raw_dir)):
         key, ext = os.path.splitext(name)
+        if replace and key in entries:
+            now = next((f for f in (os.path.join(out_dir, key + e) for e in (".png", ".jpg")) if os.path.exists(f)), None)
+            was, new = (os.path.join(d, key + ".png") for d in (replace, hd_dir))
+            if now and os.path.exists(was) and os.path.exists(new) and not filecmp.cmp(was, new, False) and _same(now, was):
+                with Image.open(new) as im:
+                    im.save(now) if now.endswith(".png") else im.convert("RGB").save(now, quality=96, subsampling=0)
+                replaced.append(key)
         if ext != ".raw" or key in entries:
             continue
         src = os.path.join(hd_dir, key + ".png")
@@ -116,7 +135,7 @@ def fill(raw_dir, hd_dir, out_dir, scale=3):
     seen = {ln[:8] for ln in have}
     with open(path, "w", encoding="utf-8") as f:
         f.write("".join(ln + "\n" for ln in have + [k for k in sorted(entries) if k not in seen]))
-    return {"added": len(added), "indexed": len(entries), "without_picture": missing, "wrong_size_or_key": wrong}
+    return {"added": len(added), "replaced": len(replaced), "indexed": len(entries), "without_picture": missing, "wrong_size_or_key": wrong}
 
 
 def small(spec_path, folder, out_dir, k=3):
