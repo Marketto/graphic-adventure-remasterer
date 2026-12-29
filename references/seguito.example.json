@@ -1,0 +1,11 @@
+{
+ "_nota": "Esempio inventato per `rstool.py gfx follow`: due pose di una camminata vista di fronte. Le stesse voci `follow` e `flex` vanno nelle viste di `gfx walk`, dove il percorso del corpo si ricava dallo scheletro e `path` non serve. Coordinate in pixel del disegno.",
+ "path": {"x": [10, 0, 1], "y": [4, 0.1, 2]},
+ "flex": [[60, 3, 0.12], [350, -5, 0.05], [690, 12, 0], [760, 12, 0], [1250, 0, 0]],
+ "follow": [
+  {"name": "treccia", "mask": [[180, 90], [260, 90], [270, 420], [170, 420]], "root": [[180, 100], [260, 100]], "length": 320, "swing": 1.5, "damping": 0.2, "gain": 3, "most": 40, "late": 0.16},
+  {"name": "orlo del cappotto", "mask": [[140, 600], [340, 600], [350, 760], [130, 760]], "root": [[140, 600], [340, 600]], "length": 160, "swing": 2.4, "damping": 0.45, "gain": 1.5, "most": 14, "late": 0.08},
+  {"name": "pancia", "kind": "soft", "mask": [[190, 420], [290, 420], [300, 560], [180, 560]], "swing": 2.6, "damping": 0.35, "gain": 1.5, "most": 6}
+ ],
+ "frames": [{"image": "front-1.png", "t": 0, "out": "front-1.png"}, {"image": "front-2.png", "t": 0.5, "out": "front-2.png"}]
+}

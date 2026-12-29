@@ -31,3 +31,8 @@ Provato su due personaggi molto diversi (uno magro, uno massiccio e ingobbito), 
 - **Chi si allontana rimpicciolendo a ogni passo** (`gfx pack-small`, gruppo con `"each": true`): misura e posizione si leggono fotogramma per fotogramma. In `big` si può dare un elenco di disegni:
   viene preso quello con la sagoma più vicina: utile quando i disegni sono ben diversi. Con pose simili la sola sagoma ripete sempre la stessa: allora l'ordine si scrive, un piede e poi l'altro. Per una camminata alla stessa distanza resta una misura sola per gruppo, altrimenti la figura trema.
 - **Travestimenti e cambi d'abito**: stesse pose, altra identità. Si riparte dalle viste approvate e si cambiano solo testa e vestito, con la scheda di identità nuova; braccia, gambe e movimento restano quelli.
+- **Capelli, vestiti e parti morbide** (`gfx follow`): una molla smorzata tirata dal punto in cui sono attaccati, risolta sull'intero ciclo. Nessun fotogramma generato, nessun salto alla fine del giro.
+  - La molla va tirata dal movimento **vero** di quel punto (schiena, torsione, oscillazione, altezza dei piedi), non da un'onda scelta a occhio: di fronte la torsione del busto conta più dell'oscillazione, e senza di essa i capelli andavano al contrario.
+  - Il bacino può andare di lato, il piede d'appoggio no: lo spostamento si annulla lungo la gamba.
+  - Ordine degli strati: ciò che pende dietro sta dietro **anche a gambe e braccio lontano**; ciò che pende davanti sta sopra gli occhi e sopra le scritte.
+  - Dove una zona si stacca dal corpo si vede un buco: sotto resta il disegno fermo, senza il suo bordo libero.

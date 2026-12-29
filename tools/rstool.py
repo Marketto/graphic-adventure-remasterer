@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import importlib
 
-_MODULES = ("assets details posecard walkmatch outpaint related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
+_MODULES = ("assets details posecard walkmatch follow outpaint related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
             "loading manual plan platforms playthrough progress project qa rawframe recipe release report review style regia text theme timing "
             "transcribe usage video voice voiceref voiceseg widescreen").split()
 
@@ -371,6 +371,10 @@ def main(argv=None):
     x = sg.add_parser("pack-small", help="versione lontana di un personaggio, ricavata dai disegni grandi approvati")
     x.add_argument("spec", help="JSON {groups: [{name, frames: [{raw, big}]}]}"); x.add_argument("--drawings", required=True, help="cartella dei disegni piccoli")
     x.add_argument("--out", required=True, help="remaster/gfx/spr"); x.set_defaults(fn=lambda a: out(_friendly(framepack.small, a.spec, a.drawings, a.out)))
+    x = sg.add_parser("follow", help="capelli, gonne, mantelli e pance che seguono il corpo in ritardo, su disegni senza scheletro (dentro gfx walk basta `follow` nella vista)")
+    x.add_argument("spec", help="references/seguito.example.json")
+    x.add_argument("--out", required=True)
+    x.set_defaults(fn=lambda a: out(_friendly(follow.still, a.spec, a.out)))
     x = sg.add_parser("walk-match", help="quale fase di `gfx walk` è ciascun fotogramma originale della camminata: stesso piede avanti, stesso passo")
     x.add_argument("phases", help="cartella delle fasi (gfx walk --frames 24)")
     x.add_argument("originals", nargs="+", help="fotogrammi .raw nell'ordine del passo, senza quello fermo")

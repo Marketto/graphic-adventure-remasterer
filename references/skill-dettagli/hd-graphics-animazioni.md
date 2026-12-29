@@ -17,10 +17,20 @@ Prima servono i disegni approvati di profilo, fronte e spalle, con le stesse mis
    - Quando di fronte e di spalle i fotogrammi sono due e le braccia non oscillano (mani sui fianchi), bastano due pose ridisegnate: lo scheletro serve di lato.
 3. **Descrivi le viste** in `camminata.json` (`references/camminata.example.json`): maschera e articolazioni di ogni arto. Le maschere seguono la linea
    d'inchiostro tra arto e corpo; in alternativa l'arto si prepara come immagine a parte (`"image"` dentro `leg` o `arm`), completato dove era coperto; la maschera della gamba sale sotto la maglia, così la giuntura resta coperta.
+3b. **Ciò che il corpo si trascina dietro** (`follow` nella vista, oppure `gfx follow` per le pose senza scheletro; esempio `references/seguito.example.json`). Obbligatorio per ogni personaggio:
+   si fa l'elenco di capelli, ciuffi, code, gonne, mantelli, giacche aperte, sciarpe, pance, guance, e per ognuno si decide se si muove e quanto.
+   - Il movimento **non si disegna**: è una molla tirata dal corpo, quindi arriva tardi, va oltre e torna, e il ciclo si chiude da solo.
+   - Capelli lunghi, mantelli, code: un **disegno a parte** (`image`), completato dove il corpo li copriva e tolto dal disegno del corpo. Ritagliarli con una maschera lascia frammenti di spalla.
+   - Ciuffi, orli, frange: una `mask`. Se accanto c'è un braccio, la maschera si ferma prima della sua linea nera.
+   - Gonna di lato: `legs`, l'orlo si apre con le cosce. Pancia, guance, maglione largo: `kind: soft`, si muovono dentro il contorno.
+   - `flex`: bacino, vita, petto e testa vanno di lato in istanti diversi. È la S che toglie l'effetto "manico di scopa". I piedi restano fermi.
+   - Valori di partenza, per una figura alta 1250 pixel: capelli lunghi `swing` 1,5, `damping` 0,2, `most` 40; ciuffo 2,8 / 0,2 / 8; orlo 2,6 / 0,45 / 9; pancia 2,3 / 0,25 / 13; bacino 6-13.
+     Chi è magro e rigido si muove poco, chi è pesante di più e più tardi: il carattere viene prima della fisica.
+   - Il rapporto di `gfx walk` scrive in `moves` quanto si sposta ogni zona: diviso per la riduzione dello sprite deve restare almeno un pixel, o non si vede.
 4. **Prova veloce**: `rstool.py gfx walk camminata.json --out prova --frames 6`. Guarda le pose affiancate e ingrandite: buchi all'ascella e al cavallo,
    suola, mani tagliate (`cut_at_the_border`).
 5. **Ciclo**: `--frames 24`, poi la pagina di confronto con originale, HD con gli stessi fotogrammi e HD fluido, con rallentatore.
-6. **Correggi il movimento, non i fotogrammi**: rigido → aumenta `delay`, `bounce`, `turn`; molle → riduci. Una modifica a `passo.json` vale per tutte le direzioni.
+6. **Correggi il movimento, non i fotogrammi**: rigido → aumenta `delay`, `bounce`, `turn`, `flex`; molle → riduci; capelli e stoffa di gomma → più `damping`, meno `most`. Una modifica a `passo.json` vale per tutte le direzioni.
 7. Dopo l'approvazione, **nel gioco**: `rstool.py gfx pack-frames fotogrammi.json --out remaster/gfx/spr` (`references/fotogrammi.example.json`) mette ogni
    disegno al posto del suo fotogramma originale, con sagoma propria e luce della scena. Servono tutte le pose, anche quelle ferme. Gli scarti `head_off` e
    `feet_off` si correggono per gruppo (`dx`, `dy`), mai fotogramma per fotogramma: allineando ogni piede il personaggio salta a ogni passo. Poi si prova

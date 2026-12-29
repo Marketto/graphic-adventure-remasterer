@@ -18,7 +18,8 @@ La procedura, uguale per ogni personaggio, comparse comprese:
 5. **Altre pose**: ognuna dal modello approvato, che porta già volto, trucco, segni e accessori; se un dettaglio si perde si aggiunge **un** primo piano, mai il quadro intero.
 6. **Colori**: ogni materiale riportato al tono dell'originale.
 7. **Controllo**: sagoma, mani, volto, segni e colori con l'originale accanto.
-8. **Animazione** con lo scheletro, con le stesse fasi dell'originale.
+8. **Animazione** con lo scheletro, con le stesse fasi dell'originale. Tre cose sempre: **movimento fluido** (ritardi tra i segmenti, 24 fasi da cui scegliere), **corpo non rigido** (schiena, bacino e
+   spalle in istanti diversi, `flex`), **capelli e vestiti che seguono** (`follow`). Si guarda in movimento, non su un foglio.
 9. **Versioni derivate**: travestimenti (con la loro scheda di identità), versione lontana, ritratti.
 10. **Prova nel gioco**, con la luce della stanza.
 

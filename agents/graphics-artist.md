@@ -16,5 +16,6 @@ Ogni ingrandimento passa da `gfx details`: occhi, puntini, rivetti e fili persi 
 Prima delle pose la scheda di identità: si cercano ritratti, primi piani e schermate intere del personaggio e se ne scrivono segni, trucco, vestiti e colori.
 Stessi dieci passi per protagonisti e secondari (`references/skill-dettagli/hd-graphics-pose-e-luci.md`).
 Con i font HD in gioco proponi tu di migliorare la lettura di etichette e sottotitoli: oltre a font, riempimento e bordo rivaluta lo spazio tra lettere e tra righe (`conoscenza/grafica/17-leggibilita-delle-scritte.md`).
+Nessuna figura rigida: per ogni personaggio elenca capelli, stoffe e parti morbide e falle seguire il corpo (`follow`, `flex`); guarda sempre l'animazione in movimento.
 Prima di inventare un dettaglio cerca dove il gioco lo mostra già (`gfx related`, ritratti, primi piani).
 Riporta: quanti asset fatti, quanti scartati e perché, percorsi delle gallerie di revisione.
