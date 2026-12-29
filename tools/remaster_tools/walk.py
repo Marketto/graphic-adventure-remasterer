@@ -228,10 +228,9 @@ class Profile:
     """facing right, sharp profile or three quarters. image: the approved drawing; body: the same without arms and legs (belt included).
     three quarters: `far_hip` is where the other leg starts; `far_arm`, `far_leg` are drawings of their own when the two sides differ (a ring,
     a bangle, a glove, a tattoo). They fall back to the near ones.
-    A trunk that is alive, all in the view: `chest` {"open": 1, "near": x, "far": x}: the shoulders turn and the chest, between its near and far
-    edge, opens and closes with them; the pelvis does the opposite. `tilt` [[height, degrees, delay], ...]: shoulders and hips lean one
-    against the other. `squash` [pixels, delay]: at every step the trunk gives way and comes back, the head the most.
-    `life` (1 = natural, .5 = stiff and dry, 1.5 = soft and heavy) fills in the ones that are missing, sized on the figure"""
+    The trunk is a solid, never a sheet: chest, pelvis and head are three rigid blocks that turn in space and bend only at the waist and at the
+    neck. `angle`: where the drawing looks from the front (90 = sharp profile, 50-60 = three quarters). `thick`: depth of the trunk against its
+    width (.7). `shoulder_part`, `hip_part`: where the limbs are attached, in parts of the half width (.7, .4). Nothing is stretched or squashed: what changes the picture is the surface that turns"""
 
     def __init__(self, spec, base, motion):
         self.m, self.s = motion, spec
@@ -239,8 +238,7 @@ class Profile:
         self.shape = img.shape
         self.u = u = spec["height"] / REF
         self.body = _open(os.path.join(base, spec["body"]))
-        if spec.get("life"):
-            self.s = {**self._life(spec["life"]), **spec}
+        self._solid()
         self.part = {}
         for k in ("leg", "arm", "far_leg", "far_arm"):
             if k not in spec:
@@ -258,27 +256,40 @@ class Profile:
         raw = np.array([max(self._ground(self._leg(t, 1)), self._ground(self._leg(t + .5, -1))) for t in g])
         self.low = CubicSpline(np.r_[g, 1], np.r_[(q := ndi.gaussian_filter1d(raw, 2.4, mode="wrap")), q[0]], bc_type="periodic")
         open_ = max(abs(np.tan(np.radians(motion.leg(t)[0]))) for t in np.arange(follow.N) / follow.N)
-        self.follow = follow.Follow(self.body, spec.get("follow", []), base, open_).drive(self._path)
+        self.follow = follow.Follow(self.body, spec.get("follow", []), base, open_)
+        for q in self.follow.r:                                               # a lock on the chest goes round with it, hair behind hangs from the bones
+            q.drive(functools.partial(self._path, skin=not q.back))
         mk = spec.get("mark")
         if mk:
             f = np.asarray(Image.open(os.path.join(base, mk["image"])).convert("RGB")).astype(np.float32)
             self.mark = (f, _mask(f.shape, mk["mark"], .3))
 
-    def _life(self, n):
-        """starting values for a trunk that is not a board: seen on three very different characters"""
-        sp, k = self.s["spine"], n * self.s["height"] / 1250
-        x = np.nonzero(self.body[int((sp["shoulder"] + sp["waist"]) / 2), :, 3] > .5)[0]
-        if not len(x):
-            raise ValueError("life: the body has no trunk between shoulder and waist")
-        return {"chest": {"open": n, "near": int(x[0]), "far": int(x[-1])}, "squash": [7 * k, .08],
-                "tilt": [[sp["head"], -2.5 * n, .30], [sp["neck"], -1.2 * n, .27], [sp["shoulder"], 5 * n, .20], [sp["waist"], 0, .2], [sp["hip"], -3.5 * n, .17]],
-                "flex": [[sp["head"], 3 * k, .12], [sp["shoulder"], -4 * k, .06], [sp["waist"], 3 * k, .03], [sp["hip"], 9 * k, 0]]}
+    def _solid(self):
+        """the trunk as a pile of ellipses read from its silhouette, and which block every row belongs to"""
+        sp, u, h = self.s["spine"], self.u, self.shape[0]
+        a = self.body[..., 3] > .5
+        rows = np.nonzero(a.any(1))[0]
+        y = np.arange(h)
+        first, last = a.argmax(1)[rows], a.shape[1] - 1 - a[:, ::-1].argmax(1)[rows]
+        soft = lambda v: ndi.gaussian_filter1d(np.interp(y, rows, v).astype(float), 8 * u, mode="nearest")  # noqa: E731
+        lo, hi = soft(first), soft(last)
+        self.mid, self.half = (lo + hi) / 2, np.maximum((hi - lo) / 2, 1)
+        self.cam, self.thick = np.radians(self.s.get("angle", 90)), self.s.get("thick", .7)
+        ribs, belt = sp["shoulder"] + .62 * (sp["waist"] - sp["shoulder"]), sp["waist"] + .3 * (sp["hip"] - sp["waist"])
+        self.chest = 1 - _smooth((y - ribs) / max(belt - ribs, 1))                 # 1 = chest, 0 = pelvis, between them the waist
+        self.skull = 1 - _smooth((y - sp["neck"] + 22 * u) / (44 * u))
+        self.wide = self.half / np.hypot(np.cos(self.cam), self.thick * np.sin(self.cam))       # half width of the trunk seen from the front
 
-    def _path(self, x, y):
+    def _across(self, yaw, y, part):
+        """how far a point on the side of the trunk, at `part` of its half width, goes on the picture when the trunk turns by yaw"""
+        w = self.wide[min(max(int(y), 0), len(self.wide) - 1)] * part
+        return w * (np.cos(self.cam - np.radians(yaw)) - np.cos(self.cam))
+
+    def _path(self, x, y, skin=True):
         """where a point of the body goes during the cycle: what hangs from it is dragged along this line"""
         res = []
         for t in np.arange(follow.N) / follow.N:
-            px, py = self._at(x, y, self._spine(t))
+            px, py = self._at(x, y, self._spine(t), skin)
             res.append((px, py - float(self.low(t))))
         return np.array(res)
 
@@ -292,7 +303,7 @@ class Profile:
         v = (self.m.leg(t + .008)[1] - self.m.leg(t - .008)[1]) / .096
         lag = np.clip(-v * .13, -8, 8) * self.s["leg"].get("loose", 1)      # wide hems and heavy cloth arrive late
         x, y = self.s["leg"]["joints"][0] if side > 0 else self.s.get("far_hip", self.s[k]["joints"][0])
-        dx = side * self.s.get("hip_half", 34 * self.u) * np.sin(np.radians(self.m.pelvis(t if side > 0 else t - .5)))
+        dx = side * self._across(self.m.pelvis(t if side > 0 else t - .5), y, self.s.get("hip_part", .4))
         hip = follow.flex(self.s.get("flex"), self.shape[0], t if side > 0 else t - .5)[int(y)]
         cut = .32 * ln[1]
         s, p, d = axis((x + dx + hip, y), [ln[0], ln[1] - cut, cut], [0, a, b - .3 * lag, b + lag, an[-1] + f - self.s[k].get("foot_angle", self.s["leg"].get("foot_angle", 0))],
@@ -312,64 +323,62 @@ class Profile:
         r = self.foot - src[1][k0]
         return float((line[1][k1] + (r @ [d0[1], -d0[0]])[:, None] * [d1[1], -d1[0]] + (r @ d0)[:, None] * d1)[:, 1].max())
 
-    def _turn(self, t):
-        return self.s.get("shoulder_half", 46 * self.u) * np.sin(np.radians(self.m.shoulders(t))) * .7
-
     def _spine(self, t):
-        """for every row: slope, sideways and vertical shift, and how far the near and the far edge of the trunk go"""
+        """for every row of the trunk: lean on the picture, sideways shift, axis, and how far its surface has turned in space (degrees)"""
         sp, h = self.s["spine"], self.shape[0]
-        p, c, q = np.radians(self.m.spine(t))
-        y = np.arange(h, dtype=float)
-        th = np.interp(y, [sp["head"], sp["neck"], sp["shoulder"], sp["waist"], sp["hip"]], [q, .8 * q + .2 * c, c, .6 * p, 0])
-        th = ndi.uniform_filter1d(th, max(1, int(25 * self.u)))
-        dx = np.cumsum(th[::-1])[::-1]                                       # the higher, the further it has moved
-        dx = dx - dx[int(sp["hip"])] + follow.flex(self.s.get("flex"), h, t)
-        dy = near = far = np.zeros(h)
-        if self.s.get("tilt"):
-            th = th + np.radians(follow.flex(self.s["tilt"], h, t))
-        if self.s.get("squash"):
-            n, late = self.s["squash"]
-            dy = n * np.interp(y, [sp["head"], sp["hip"]], [1, 0]) * np.cos(2 * TAU * (t - late))
-        k = self.s.get("chest")
-        if k:
-            up = np.interp(y, [sp["neck"] - 20 * self.u, sp["shoulder"], .4 * sp["shoulder"] + .6 * sp["waist"], sp["waist"]], [0, 1, .75, 0])
-            low = np.interp(y, [sp["waist"], sp["hip"]], [0, 1])
-            a = k.get("open", 1)
-            hips = self.s.get("hip_half", 34 * self.u) * np.sin(np.radians(self.m.pelvis(t)))
-            near, far = a * (-self._turn(t) * up + hips * low), a * (.7 * self._turn(t) * up - hips * low)
-        return th, dx, sp["x"], dy, near, far
+        sin, cos = np.sin(self.cam), np.cos(self.cam)
+        pitch, roll = self.m.spine(t), self.m.tilts(t)                             # from the side you see the bow, from the front the lean, in between both
+        p, c, q = np.radians([pitch[0] * sin + roll[1] * cos, pitch[1] * sin + roll[0] * cos, pitch[2] * sin])
+        th = (p * (1 - self.chest) + c * self.chest) * (1 - self.skull) + q * self.skull
+        dx = np.cumsum(th[::-1])[::-1]                                             # a block leans as one piece: the higher, the further it goes
+        yaw = (self.m.shoulders(t) * self.chest - self.m.pelvis(t) * (1 - self.chest)) * (1 - self.skull)
+        return th, dx - dx[int(sp["hip"])] + follow.flex(self.s.get("flex"), h, t), sp["x"], yaw
 
-    def _wide(self, x, near, far):
-        k = self.s.get("chest")
-        if not k:
-            return 0.
-        u = np.clip((x - k["near"]) / (k["far"] - k["near"]), 0, 1)
-        return near * (1 - u) + far * u
+    def _slide(self, yaw):
+        """how far round the ellipse of every row the drawing has gone, and how much its outline has changed"""
+        w, d = np.cos, lambda b: self.thick * np.sin(b)
+        now = self.cam - np.radians(yaw)
+        return np.arctan2(d(now), w(now)) - np.arctan2(d(self.cam), w(self.cam)), np.hypot(w(now), d(now)) / np.hypot(w(self.cam), d(self.cam))
 
-    def _at(self, x, y, field):
-        """where a point of the trunk goes"""
-        th, dx, cx, dy, near, far = field
+    def _turned(self, img, yaw):
+        """the surface of the trunk turns on itself: the middle slides, the edges come and go round the side, the ink of the outline stays"""
+        go, size = (v[:, None] for v in self._slide(yaw))
+        x = np.arange(self.shape[1])[None].astype(float)
+        v = (x - self.mid[:, None]) / (self.half[:, None] * size)
+        inside = np.clip(v, -1, 1)
+        src = np.cos(np.arccos(inside) + go * (1 - inside ** 4))
+        px = self.mid[:, None] + self.half[:, None] * np.where(np.abs(v) <= 1, src, v + (size - 1) * (v - np.sign(v)))
+        return _sample(img, px, np.repeat(np.arange(self.shape[0])[:, None].astype(float), self.shape[1], 1))
+
+    def _at(self, x, y, field, skin=True):
+        """where a point of the trunk goes. skin: it is on the surface that turns"""
+        th, dx, cx, yaw = field
         i = min(max(int(y), 0), len(dx) - 1)
-        x = x + self._wide(x, near[i], far[i])
-        return x + dx[i], y + th[i] * (x - cx) + dy[i]
+        if skin:
+            go, size = (v[i] for v in self._slide(yaw))
+            u = np.clip((x - self.mid[i]) / self.half[i], -1, 1)
+            a = b = np.arccos(u)
+            for _ in range(8):
+                b = a + go * -(1 - np.cos(b) ** 4)
+            x = self.mid[i] + self.half[i] * size * np.cos(b) if abs(u) < 1 else x + (size - 1) * self.half[i] * u
+        return x + dx[i], y + th[i] * (x - cx)
 
     def _bent(self, img, field):
-        th, dx, cx, dy, near, far = (v[:, None] if isinstance(v, np.ndarray) else v for v in field)
+        th, dx, cx, _ = field
         y, x = np.mgrid[0:self.shape[0], 0:self.shape[1]].astype(float)
-        x = x - dx
-        y = y - th * (x - cx) - dy
-        return _sample(img, x - self._wide(x, near, far), y)
+        x = x - dx[:, None]
+        return _sample(img, x, y - th[:, None] * (x - cx))
 
     def frame(self, t, mirror=False):
         m, s, u = self.m, self.s, self.u
         field = self._spine(t)
-        turn = 0 if s.get("chest") else self._turn(t)                             # a chest that opens carries its shoulders along
         back, loose, body, front = self.follow.layers(t, self._thighs(t))
         out = np.zeros(self.shape, np.float32) if back is None else self._bent(back, field)
         shade = np.array([s.get("far_shade", .8)] * 3 + [1], np.float32)
         lim = []
-        for k, joint, dx, phase in (("arm", s["arm"].get("pivot", s["arm"]["joints"][0]), -turn, t), ("far_arm", s["far_shoulder"], turn * .7, t + .5)):
-            at = self._at(joint[0] + dx, joint[1], field)
+        wide = s.get("shoulder_part", .7)
+        for k, joint, part, phase in (("arm", s["arm"].get("pivot", s["arm"]["joints"][0]), -wide, t), ("far_arm", s["far_shoulder"], wide, t + .5)):
+            at = self._at(joint[0] + self._across(m.shoulders(t), joint[1], part), joint[1], field, False)
             a = m.arm_angles(phase)
             part = self.part[k]
             lim.append(ribbon(part[0], part[3], axis(at, part[1], [a[0], *a[:2], a[2]], 70 * u, 120 * u, 17 * u), part[4]))
@@ -378,6 +387,9 @@ class Profile:
             out = _over(out, layer)
         if loose is not None:
             out = _over(out, self._bent(loose, field))
+        if front is not None and not s.get("head"):
+            body, front = _over(body, front), None
+        body = self._turned(body, field[3])
         if s.get("mark"):
             body = self._marked(body, 80 - m.shoulders(t), mirror)
         if s.get("head"):
@@ -560,34 +572,6 @@ class Facing:
         return _sample(img, x, self.y - down - nod[:, None] - tilt[:, None] * (x - self.s["axis"]))
 
 
-STIFF = 8                 # below this a side view reads as a board: the first versions, turned down, were at 2-6; the ones that move at 12-17
-
-
-def alive(view):
-    """how much the trunk changes shape during the cycle, in thousandths of the height of the figure: the points of the trunk are followed, the best
-    rigid movement (shift and turn) is taken away, what is left is life. 0 = a board"""
-    s = view.s
-    if isinstance(view, Profile):
-        sp = s["spine"]
-        ys, box = (sp["neck"], sp["hip"]), view.body[..., 3] > .5
-    else:
-        ys, box = (s["neck"], s["crotch"]), view.body[..., 3] > .5
-    pts = []
-    for y in np.linspace(*ys, 9).astype(int):
-        x = np.nonzero(box[y])[0]
-        if len(x):
-            pts += [(a, y) for a in np.linspace(x[0], x[-1], 5)]
-    way = np.stack([view._path(*q) for q in pts], 1)[::follow.N // 24]                  # instants x points x 2
-    rest = np.array(pts, float)
-    a, left = rest - rest.mean(0), []
-    for p in way:
-        b = p - p.mean(0)
-        u, _, v = np.linalg.svd(a.T @ b)
-        left.append(b - a @ u @ np.diag([1, np.sign(np.linalg.det(u @ v))]) @ v)
-    left = np.array(left)
-    return round(float(np.sqrt((np.ptp(left, 0) ** 2).sum(-1)).mean() / s["height"] * 1000), 1)
-
-
 def load(spec):
     with open(spec, encoding="utf-8") as f:
         s = json.load(f)
@@ -632,10 +616,6 @@ def render(spec, out, frames=24, only=None):
         cut = [i for i, p in enumerate(pics) if p[:, [0, -1], 3].max() > 128 or p[[0, -1], :, 3].max() > 128]
         rows[name] = {"frames": frames, "size": [pics[0].shape[1], pics[0].shape[0]], "cut_at_the_border": cut}
         view = getattr(fn, "func", fn)
-        if getattr(view, "__self__", None) is not None:
-            rows[name]["trunk"] = alive(view.__self__)
-            if rows[name]["trunk"] < STIFF:
-                rows[name]["stiff"] = "the trunk moves as one piece: add life, or chest, tilt, squash and flex"
         if getattr(view, "__self__", None) is not None and view.__self__.follow.r:
             rows[name]["moves"] = view.__self__.follow.amounts(getattr(view.__self__, "_thighs", None))
     return {"out": out, "views": rows}

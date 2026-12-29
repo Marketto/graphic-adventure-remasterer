@@ -232,3 +232,17 @@ def test_loose_hair_goes_over_the_far_arm(tmp_path):
     count = lambda o: ((o[..., 2] > 100) & (o[..., 0] < 100) & (o[..., 3] > .5)).sum()  # noqa: E731
     behind, over = (_walk(tmp_path, {"follow": [{**hair, "behind": b}]})["right"][1](1 / 3) for b in (True, "body"))
     assert count(over) < .7 * count(behind)
+
+
+def test_locks_do_not_move_as_one_piece():
+    img = np.zeros((120, 100, 4), np.float32)
+    img[10:110, 10:90] = 1
+    path = lambda x, y: np.stack([8 * np.cos(2 * np.pi * np.arange(follow.N) / follow.N), 0 * np.arange(follow.N)], 1)  # noqa: E731
+    one, many = ({"name": "h", "mask": [[10, 10], [90, 10], [90, 110], [10, 110]], "root": [[10, 10], [90, 10]], "length": 100, "gain": 2, "most": 12, **k}
+                 for k in ({}, {"locks": 5}))
+    a, b = (follow.Region(s, img).drive(path) for s in (one, many))
+    tip = lambda r, t: r.shift(t)[0][r.free > .95]  # noqa: E731
+    assert np.ptp(tip(a, .3)) < 1.5 < 3 < max(np.ptp(tip(b, t)) for t in (.1, .3, .5))
+    assert np.abs(b.shift(.3)[0][b.free < .02]).max() < .1                      # still on the head
+    d = b.shift(.3)[0]
+    assert np.abs(np.diff(d, axis=1)).max() < 1                                 # locks slide on each other, the drawing does not tear

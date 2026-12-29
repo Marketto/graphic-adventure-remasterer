@@ -36,8 +36,10 @@ Provato su due personaggi molto diversi (uno magro, uno massiccio e ingobbito), 
   - Il bacino può andare di lato, il piede d'appoggio no: lo spostamento si annulla lungo la gamba.
   - Ordine degli strati: ciò che pende dietro sta dietro **anche a gambe e braccio lontano**; ciò che pende davanti sta sopra gli occhi e sopra le scritte.
   - Dove una zona si stacca dal corpo si vede un buco: sotto resta il disegno fermo, senza il suo bordo libero.
-- **Il busto rigido si vede proprio quando il resto è morbido.** Con gambe, capelli e orlo già fluidi, il giudizio è stato "i busti sembrano ancora rigidi": di lato il tronco si piegava lungo la schiena, ma petto, spalle e bacino restavano un pezzo solo.
-  - Servono tre cose insieme: il petto che si apre e si chiude con la torsione, spalle e bacino inclinati uno contro l'altro, il tronco che cede a ogni appoggio. Una sola, anche forte, sembra un errore di disegno.
-  - Di fronte la torsione c'era già: è la vista di lato che inganna, perché lì la torsione non sposta la sagoma ma cambia la larghezza del petto.
-  - Prima l'occhio, poi un numero: tolti spostamento e rotazione, ciò che resta è quanto il tronco cambia forma. Da 5-6 millesimi dell'altezza a 12-17.
-  - Più torsione apre fessure alle ascelle. Sotto va il colore del **braccio**, sotto a tutto: la media dei colori vicini mescolava la maglia bianca e lasciava un velo chiaro, l'inchiostro sembrava una bretella.
+- **Il busto è un solido, non un disegno da stirare.** Provato in due modi, solo il secondo regge:
+  - Bocciato: petto che si allarga, tronco che si comprime, spalle inclinate di lato, tutto deformando il disegno. Giudizio: "sembrano gelatine", "si muove come un foglio". Nei fotogrammi fermi sembrava buono: il difetto si vede solo in movimento.
+  - Un numero aveva dato ragione all'errore: misurava quanto il tronco cambia forma, e la gelatina ha il punteggio più alto. Non si ottimizza una misura che premia il difetto.
+  - Tenuto: petto, bacino e testa blocchi rigidi, uniti da vita e collo. La sagoma diventa una pila di ellissi con uno spessore; girando, la superficie scorre e il bordo resta. Distanze costanti dentro ogni blocco: è un test.
+  - Stesso movimento 3D di gambe e braccia, visto dall'angolo del disegno. Di lato l'oscillazione laterale **non si vede**: chi la aggiunge inventa un'onda.
+- **Capelli lunghi: tante ciocche, non una molla.** Con una molla sola la chioma è stata giudicata "un blocco di plastica che ondeggia". Servono pesi e ritardi diversi per ciocca, radice ferma, onda che scende, e due ciocche vicine che scorrono senza accavallarsi.
+- **Più rotazione apre fessure alle ascelle.** Sotto va il colore del **braccio**, sotto a tutto: la media dei colori vicini mescolava la maglia bianca e lasciava un velo chiaro, l'inchiostro sembrava una bretella.

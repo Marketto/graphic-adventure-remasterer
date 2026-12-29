@@ -11,6 +11,8 @@ A region of a drawing, in its own pixels:
   late     part of a cycle the tip arrives after the root (0.12): the wave that runs along a lock
   most     the swing never takes the tip farther than this many pixels (default: a quarter of the length)
   bend     how the movement grows from root to tip: 1 straight, 1.5 (default) as a lock of hair, 2 only the tip
+  locks    long hair is not one piece: it is cut across in that many locks (5-9), each with a weight, a delay and a swing of its own. The root
+           stays still on the head and the wave goes down to the tips
   behind   true: drawn behind the whole figure, legs and far arm included. "body": behind the trunk but over legs and far arm (long loose hair)
   image    a drawing of its own, completed where the body covered it (long hair, a cloak): no `mask`, always behind unless `behind` is false, and the
            body drawing must not contain it. For anything big that goes behind the shoulders this is the clean way; a mask is for small things
@@ -57,7 +59,7 @@ def _by_tone(img, mask, tones):
     return out
 
 
-KEYS = {"name", "kind", "mask", "root", "length", "swing", "damping", "gain", "drag", "late", "most", "behind", "image", "legs", "tones", "bend"}
+KEYS = {"name", "kind", "mask", "root", "length", "swing", "damping", "gain", "drag", "late", "most", "behind", "image", "legs", "tones", "bend", "locks"}
 
 
 class Region:
@@ -118,21 +120,47 @@ class Region:
         self.box = np.s_[max(0, ys.min() - k):ys.max() + k + 1, max(0, xs.min() - k):xs.max() + k + 1]
         self.x, self.y, self.span = x[self.box].copy(), y[self.box].copy(), (xs.min(), xs.max())
         self.free, self.weight, self.m = self.free[self.box].copy(), self.weight[self.box].copy(), m
-        self.move = np.zeros((N, 2))
+        self.locks = int(spec.get("locks", 1))
+        if self.locks < 1 or self.locks > 1 and self.kind != "hang":
+            raise no("locks: un numero di ciocche, solo per ciò che pende")
+        if self.locks > 1:                                                          # which lock a pixel belongs to: whole inside, blended at the border
+            v = (self.x - xs.min()) / max(xs.max() - xs.min(), 1) * self.locks - .5
+            wander = .35 * np.sin(self.free * 5 + np.floor(v) * 1.7)                    # their borders are not straight lines
+            v = (v + wander).clip(0, self.locks - 1.001)
+            f = v - np.floor(v)
+            self.lock = np.floor(v) + f * f * (3 - 2 * f)
+        self.move = np.zeros((N, self.locks, 2))
         self.img = self.fill = self.under = self.home = None                       # all cut to the box
 
     def drive(self, path):
         """path(x, y) -> (N, 2) positions of that point of the body over the cycle"""
         s = self.s
-        z = spring(path(*self.root), s.get("swing", 1.8), s.get("damping", .3)) * s.get("gain", 1.)
-        size = np.hypot(*z.T).max()
-        self.move = z * (self.most / size if size > self.most else 1.)                       # limited as a whole: the shape of the movement stays
+        p, res = path(*self.root), []
+        for j in range(self.locks):
+            own = j if self.locks > 1 else None
+            vary = lambda k, by: 1 + by * np.sin(own * k + 1) if own is not None else 1.  # noqa: E731  repeatable, never two alike
+            z = spring(p, s.get("swing", 1.8) * vary(2.4, .25), s.get("damping", .3) * vary(1.7, .3)) * s.get("gain", 1.)
+            size, most = np.hypot(*z.T).max(), self.most * vary(3.1, .3) / (1.3 if own is not None else 1)
+            res.append(z * (most / size if size > most else 1.))                       # limited as a whole: the shape of the movement stays
+        self.move = np.stack(res, 1)
+        if self.locks > 1:                                                          # two locks side by side slide, they never fold over each other
+            step, room = np.abs(np.diff(self.move, axis=1)).max(), .15 * (self.span[1] - self.span[0]) / self.locks
+            if step > room:
+                mean = self.move.mean(1, keepdims=True)
+                self.move = mean + (self.move - mean) * room / step
         return self
 
     def shift(self, t, thighs=None):
         """displacement of every pixel of the box at the instant t. thighs: tangents of the two angles from straight down"""
-        i = np.mod((t - self.s.get("late", .12) * self.free) * N, N)
-        d = [np.interp(i, np.arange(N + 1), np.r_[v, v[:1]]) * self.weight for v in self.move.T]
+        late = self.s.get("late", .12) * self.free
+        if self.locks > 1:
+            late = late * (1 + .45 * np.sin(self.lock * 2.1))
+        i = np.mod((t - late) * N, N)
+        if self.locks == 1:
+            d = [np.interp(i, np.arange(N + 1), np.r_[v, v[:1]]) * self.weight for v in self.move[:, 0].T]
+        else:
+            m = np.concatenate([self.move, self.move[:1]])
+            d = [ndi.map_coordinates(m[..., k], [i, self.lock], order=1, mode="nearest") * self.weight for k in (0, 1)]
         d[0] = d[0] + self.s.get("drag", 0) * self.weight
         if thighs is not None and self.s.get("legs"):
             lo, hi = sorted(thighs)

@@ -301,34 +301,45 @@ def _side(puppet, **more):
     s = json.loads(puppet.read_text())
     v = next(k for k, x in s["views"].items() if "spine" in x)
     s["views"] = {v: {**s["views"][v], **more}}
-    f = os.path.join(os.path.dirname(str(puppet)), "life.json")
+    f = os.path.join(os.path.dirname(str(puppet)), "side.json")
     json.dump(s, open(f, "w"))
     fn = walk.load(f)[0][v]
     return getattr(fn, "func", fn).__self__
 
 
-def test_a_trunk_that_moves_as_one_piece_is_reported(puppet):
-    assert walk.alive(_side(puppet)) < walk.STIFF < walk.alive(_side(puppet, life=1.5))
-    assert walk.alive(_side(puppet, life=.5)) < walk.alive(_side(puppet, life=1)) < walk.alive(_side(puppet, life=1.5))
+def test_chest_and_pelvis_are_solid_blocks(puppet):
+    """distances inside a block do not change: the trunk is neither jelly nor a sheet that waves"""
+    v = _side(puppet)
+    sp = v.s["spine"]
+    ribs = sp["shoulder"] + .55 * (sp["waist"] - sp["shoulder"])
+    for t in np.arange(0, 1, .1):
+        f = v._spine(t)
+        a, b = (np.array(v._at(60, y, f, False)) for y in (sp["shoulder"], ribs))
+        assert abs(np.hypot(*(a - b)) - (ribs - sp["shoulder"])) < .02 * (ribs - sp["shoulder"]) + .1
 
 
-def test_what_is_written_wins_over_life(puppet):
-    v = _side(puppet, life=1, squash=[0, 0])
-    assert v.s["squash"] == [0, 0] and v.s["chest"]["near"] < v.s["chest"]["far"]
+def test_the_surface_turns_and_the_outline_stays(puppet):
+    v = _side(puppet)
+    y = int(v.s["spine"]["shoulder"]) + 4
+    f = v._spine(.04)                                                    # near leg in front: the near shoulder goes back
+    mid, half = v.mid[y], v.half[y]
+    slide = [v._at(mid + k * half, y, f)[0] - v._at(mid + k * half, y, f, False)[0] for k in (-.99, 0, .99)]
+    assert slide[1] < -.5 and abs(slide[1]) > 3 * abs(slide[0]) and abs(slide[1]) > 3 * abs(slide[2])
+    _, size = v._slide(np.full(v.shape[0], 20.))
+    assert 1 < size[y] < 1.12
 
 
-def test_arms_and_what_hangs_stay_on_a_living_trunk(puppet):
-    """drawing and points go to the same place, or the arm comes off the shoulder"""
-    v = _side(puppet, life=1.5)
-    y, x = int(v.s["spine"]["shoulder"]), 60
+def test_a_mark_on_the_skin_goes_where_its_point_goes(puppet):
+    v = _side(puppet, angle=60)
+    y, x = int(v.s["spine"]["shoulder"]) + 6, 58
     dot = np.zeros((*v.shape[:2], 4), np.float32)
     dot[y - 1:y + 2, x - 1:x + 2] = 1
     for t in (0, .2, .55, .8):
         f = v._spine(t)
-        a = v._bent(dot, f)[..., 3]
+        a = v._bent(v._turned(dot, f[3]), f)[..., 3]
         yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
         px, py = v._at(x, y, f)
-        assert abs((a * xx).sum() / a.sum() - px) < .7 and abs((a * yy).sum() / a.sum() - py) < .7
+        assert abs((a * xx).sum() / a.sum() - px) < .8 and abs((a * yy).sum() / a.sum() - py) < .8
 
 
 def test_slivers_beside_an_arm_go_and_a_hand_stays():
