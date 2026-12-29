@@ -50,6 +50,10 @@ Prima di inventare un dettaglio, cerca dove il gioco lo mostra già:
 3. scheda di ogni personaggio (volto, capi, materiali, colori, segni distintivi).
 
 ## 1. Fondali
+**Due livelli, da dire all'utente.** *Ingrandito*: i punti qui sotto. *Rifatto*: ridisegno, 16:9, colori, luci e prova nel gioco, la ricetta di
+`${CLAUDE_PLUGIN_ROOT}/references/conoscenza/grafica/14-scene-ridisegnate-e-luci.md`. Se l'utente ha scelto il secondo, ogni stanza fa **tutti** i passi prima di
+essere mostrata come finita (skill `remaster-report`, passaggi obbligatori).
+
 Dettagli e misure: `${CLAUDE_PLUGIN_ROOT}/references/conoscenza/grafica/02-upscaler-modelli-provati-e-scelta.md` e `03-pipeline-degli-sfondi.md`.
 `rstool.py gfx bg <dump>/bg --out remaster/gfx/bg --scale 3 --format jpg [--model ~/modelli/RealESRGAN_x4plus_anime_6B.pth] [--recipe analysis/style-recipes.json]`
 1. Conversione dell'originale con **la stessa palette che usa il motore** (altrimenti il test

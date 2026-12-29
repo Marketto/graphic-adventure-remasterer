@@ -126,8 +126,23 @@ def check_theme(t):
         raise ValueError(f"contrasto troppo basso: {', '.join(low)}")
 
 
-def set_section(data, sid, goal=None, note=None, counts=None, title=None):
+def missing(s, item):
+    """steps of the section this item has not been through. Without them it is not finished, however good it looks"""
+    return [x for x in s.get("steps") or [] if x not in (item.get("done") or [])]
+
+
+def _hold(s, item):
+    """what lacks a step is in progress: it cannot be shown as finished, nor approved by silence"""
+    if missing(s, item) and item["state"] in ("ready", "enlarged", "approved"):
+        item["state"] = "doing"
+
+
+def set_section(data, sid, goal=None, note=None, counts=None, title=None, steps=None):
     s = section(data, sid)
+    if steps is not None:
+        s["steps"] = list(steps)
+        for i in s["items"]:
+            _hold(s, i)
     for k, v in (("goal", goal), ("note", note), ("title", title)):
         if v is not None:
             s[k] = v
@@ -170,6 +185,10 @@ def merge(data, sid, items, base="."):
             it["state"] = old["state"]              # same picture as before: the judgement stays
         it["digest"] = dig
         it.setdefault("state", "ready")
+        unknown = set(it.get("done") or []) - set(s.get("steps") or it.get("done") or [])
+        if unknown:
+            raise ValueError(f"{it['id']}: passaggi sconosciuti: {', '.join(sorted(unknown))}")
+        _hold(s, it)
         have[it["id"]] = it
     first = [i["id"] for i in items]                # the order of the list given: what needs the eye of the user goes first
     s["items"] = [have[k] for k in dict.fromkeys(first)] + [v for k, v in have.items() if k not in set(first)]
@@ -300,6 +319,8 @@ def build(path, folder, base=None):
                 shutil.copyfile(at(it["audio"]), os.path.join(media, name))
                 r["audio"] = f"media/{name}"
                 used.add(name)
+            if s.get("steps") and missing(s, it):
+                r["missing"] = missing(s, it)
             rows.append(r)
             where.append(slot)
         cells = {"after": news.write(), "before": olds.write()}

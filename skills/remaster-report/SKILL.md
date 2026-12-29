@@ -46,6 +46,10 @@ rstool.py report set ambientazioni --goal "<che cosa si farà, in una frase>" --
 | `approved` | approvato dall'utente, mai da te |
 | `fix` | segnalato, con la richiesta scritta accanto |
 
+**Passaggi obbligatori.** `report set <sezione> --steps "Ridisegno" "Colori" "16:9" "Luci" "Nel gioco"` fissa la ricetta; ogni voce porta in `done` quelli fatti.
+Se ne manca uno la voce resta `doing`, la pagina scrive quale, e la chiusura della revisione non la approva. Si fissano prima di mostrare la prima
+voce. Aggiunti dopo, riaprono anche le voci approvate: va detto all'utente.
+
 ## Segnalazioni
 L'utente tocca "Non va" e, se vuole, sceglie il motivo o scrive una nota. "Ho finito la revisione" approva il resto (`ready` e
 `enlarged`), non ciò che è `todo` o `doing`. Leggi la raccolta `notes` del database e salvala come `[{id, data}]`:

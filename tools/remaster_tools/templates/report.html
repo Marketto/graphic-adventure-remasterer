@@ -65,11 +65,11 @@ function marks(box,s,i,k,done){box.textContent="";const m=mark(k,i)||{bad:false,
 function paint(k){const c=cards[k];if(!c)return;const b=on(k,c.i);c.e.classList.toggle("bad",b);c.f.textContent=b?"Segnalato":"Non va";c.f.setAttribute("aria-pressed",b)}
 function card(s,i){const k=K(s,i),e=el("article","it"),t=el("div","t"),f=el("button","f","Non va");f.type="button";cards[k]={e,f,i};
  if(i.after||i.before){const p=el("button","pic");p.type="button";p.setAttribute("aria-label","Confronta "+i.name);const c=cell(i.after||i.before,!i.after);c.style.width=`min(100%,${(i.after||i.before)[5]}px)`;p.append(c);io.observe(c);p.onclick=()=>open(k);e.append(p)}
- t.append(el("b","",i.name));if(i.state!=="ready"&&i.state!=="approved")t.append(el("small","",D.states[i.state]+(i.asked?": "+i.asked:"")));if(i.note)t.append(el("small","",i.note));e.append(t);
+ t.append(el("b","",i.name));if(i.state!=="ready"&&i.state!=="approved")t.append(el("small","",D.states[i.state]+(i.asked?": "+i.asked:"")));if(i.missing)t.append(el("small","","Manca: "+i.missing.join(", ")));if(i.note)t.append(el("small","",i.note));e.append(t);
  if(i.audio){const a=el("audio");a.controls=true;a.preload="none";a.src=i.audio;a.setAttribute("aria-label",i.name);a.onplay=()=>document.querySelectorAll("audio").forEach(o=>{if(o!==a)o.pause()});t.append(a);const m=el("div","mk");t.append(m);const r=()=>{marks(m,s,i,k,()=>e.classList.toggle("bad",on(k,i)))};r();cards[k].r=r;e.classList.toggle("bad",on(k,i));cards[k].f=el("b");return e}
  f.onclick=()=>{const q=edit(k,i);q.bad=!q.bad;save(k);paint(k)};e.append(f);if(i.after||i.before)list.push([s,i,k]);paint(k);return e}
 function open(k){at=list.findIndex(x=>x[2]===k);draw();if(!$("v").open)$("v").showModal()}
-function draw(){const[s,i,k]=list[at],st=$("stage");st.textContent="";$("vn").textContent=i.name;$("vt").textContent=[s.title,i.group,D.states[i.state],i.note].filter(Boolean).join(" · ");
+function draw(){const[s,i,k]=list[at],st=$("stage");st.textContent="";$("vn").textContent=i.name;$("vt").textContent=[s.title,i.group,D.states[i.state],i.missing&&"manca: "+i.missing.join(", "),i.note].filter(Boolean).join(" · ");
  const c=i.after||i.before,R=c[5]/c[6],size=()=>`min(100%,calc((100dvh - 300px)*${R}),${Math.max(c[5],c[6]*3>600?c[5]:c[5]*2)}px)`;
  if(i.before){const o=cell(i.before,1,size());o.style.aspectRatio=c[5]+"/"+c[6];show(o);st.append(o)}let a=null;if(i.after){a=cell(i.after,0,size());show(a);st.append(a)}
  const both=i.after&&i.before;$("sl").hidden=!both;$("cmp").value=100;const cut=()=>{if(both){a.style.clipPath=`inset(0 0 0 ${100-$("cmp").value}%)`}};$("cmp").oninput=cut;cut();

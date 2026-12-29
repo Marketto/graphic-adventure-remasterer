@@ -1,5 +1,29 @@
 # Scene ridisegnate per intero e luce calcolata
 
+## La ricetta, tutta (una stanza a cui manca un passo non è finita)
+1. **Ridisegno** dell'intera scena, con una descrizione che nomina solo ciò che c'è.
+2. **16:9** con lo stesso modello (`widescreen canvas` e `merge`), anche per le stanze a riquadro.
+3. **Colori e contenuto** dell'originale: `gfx faithful` sull'immagine larga (`--sigma 0.02 --low .13 --high .2`). Il riferimento è l'originale ingrandito:
+   con un'immagine già corretta una volta, o con soglie e sigma piccoli, tornano grana e bordi chiari attorno alle linee.
+4. **Luci** (`gfx relight`): è il passo che fa la differenza per chi guarda. Prima si elencano le sorgenti che il disegno mostra (insegne, vetrine, lampade,
+   finestre, sole), poi si abbassa la luce ambiente e si accendono quelle.
+5. **Prova nel gioco** con un personaggio.
+
+I passi si dichiarano nel report (`report set ambientazioni --steps …`, campo `done` di ogni voce): una stanza che ne ha saltato uno resta "in corso" e
+non si può approvare per silenzio. È successo: decine di stanze date per finite senza le luci, e l'utente se n'è accorto prima di noi.
+
+**Luci, valori di partenza** (`ambient` / `wet` / `knee`):
+| Scena | ambient | wet | altro |
+|---|---|---|---|
+| strada la sera | .56 .52 .70 | .34-.42 | insegne .5-.9, foschia viola leggera |
+| interno con lampade | .46 .49 .60 | .3-.4 se il pavimento è lucido | un fascio sotto ogni lampada (`beams`) |
+| pietra, celle | .60 .61 .73 | .10 | luce solo da finestre e torce, `vignette` .45 |
+| esterno di giorno | .70 .70 .84 | 0 | sole fuori campo, 2-3 raggi, foschia lontana .2 |
+
+Con pareti chiare le lampade bruciano il disegno: `knee` .75-.88 frena le alte luci. Le maschere di primo piano non si allungano nelle bande.
+
+## Regole
+
 - **Scena intera, non zone.** Correggere solo le zone segnate lascia livelli di dettaglio diversi: i palazzi in fondo restano poveri accanto al primo piano. Un solo ridisegno dell'intera scena uniforma tutto.
 - **Contenuto**: il ridisegno cambia anche quello, senza dirlo: volti sui manifesti, scritte, piccoli oggetti, una persona in una
   porta buia. `gfx faithful` tiene il tratto nuovo e riprende dall'originale colori e zone cambiate; poi si guardano le due

@@ -377,6 +377,10 @@ def main(argv=None):
     x = sg.add_parser("train-set", help="raccoglie le immagini approvate e bocciate nelle revisioni per addestrare un modello su misura")
     x.add_argument("spec"); x.add_argument("--out", required=True); x.add_argument("--size", type=int, default=1024)
     x.set_defaults(fn=lambda a: out(trainset.build(a.spec, a.out, a.size)))
+    x = sg.add_parser("model-card", help="scheda per Hugging Face del modello da addestrare, dai dati di `train-set`; dice se bastano")
+    x.add_argument("folder", help="cartella scritta da train-set"); x.add_argument("--subject", default="stile"); x.add_argument("--name", required=True)
+    x.add_argument("--out", required=True); x.add_argument("--base", default="FLUX.2 klein base 4B"); x.add_argument("--licence", help="solo con immagini proprie o libere")
+    x.set_defaults(fn=lambda a: out(_friendly(trainset.card, a.folder, a.subject, a.out, a.name, a.base, a.licence)))
     x = sg.add_parser("relight", help="luci, riflessi e ombre calcolati dalle maschere del gioco")
     x.add_argument("src"); x.add_argument("spec"); x.add_argument("--out", required=True)
     x.set_defaults(fn=lambda a: out(lighting.apply(a.src, a.spec, a.out)))
@@ -386,8 +390,9 @@ def main(argv=None):
     x = sg.add_parser("faithful", help="ridisegno senza libertà: colori e contenuto dell'originale, tratto nuovo solo dove le forme coincidono")
     x.add_argument("new"); x.add_argument("ref", help="originale ingrandito"); x.add_argument("--out", required=True)
     x.add_argument("--low", type=float, default=.09, help="differenza sotto cui resta il ridisegno"); x.add_argument("--high", type=float, default=.15, help="differenza sopra cui torna l'originale")
+    x.add_argument("--sigma", type=float, default=.0075, help="quanto sono lenti i colori ripresi, in frazione della larghezza: .02 non lascia bordi chiari")
     x.add_argument("--restore", nargs="*", default=[], metavar="X0,Y0,X1,Y1", help="zone da riprendere dall'originale, in frazioni dell'immagine")
-    x.set_defaults(fn=lambda a: out(lighting.faithful(a.new, a.ref, a.out, a.low, a.high, restore=[[float(v) for v in z.split(",")] for z in a.restore])))
+    x.set_defaults(fn=lambda a: out(lighting.faithful(a.new, a.ref, a.out, a.low, a.high, a.sigma, restore=[[float(v) for v in z.split(",")] for z in a.restore])))
     x = sg.add_parser("match-colors", help="riporta i colori di una posa a quelli della posa approvata, materiale per materiale")
     x.add_argument("new"); x.add_argument("ref"); x.add_argument("--colors", nargs="+", required=True, help="es. '#4a90b6' '#fb803d'")
     x.add_argument("--out", required=True); x.add_argument("--reach", type=float, default=60)
@@ -771,6 +776,11 @@ def main(argv=None):
     x.set_defaults(fn=lambda a: out(_friendly(voiceref.match, a.ref, a.candidates, a.top, a.out, a.cache,
                                               a.measured, a.gender, a.age, a.strict)))
 
+    s = g.add_parser("models", help="modelli locali: giudizi, licenze, aggiornamenti su Hugging Face")
+    sg = s.add_subparsers(dest="action", required=True)
+    x = sg.add_parser("list", help="scelti, di riserva, scartati, esclusi"); x.set_defaults(fn=lambda a: print(modelli.table()))
+    x = sg.add_parser("updates", help="che cosa è cambiato dalla revisione controllata (non scarica niente)"); x.set_defaults(fn=lambda a: out(modelli.updates()))
+
     s = g.add_parser("report", help="report del remaster: una pagina nello stile del gioco, poi cambiano solo i dati")
     sg = s.add_subparsers(dest="action", required=True)
     rep = lambda x: x.add_argument("--data", default="report/report.json", help="dati del report nel repository del gioco")  # noqa: E731
@@ -782,6 +792,7 @@ def main(argv=None):
     x = sg.add_parser("set", help="obiettivo, nota e conteggi di una sezione"); rep(x)
     x.add_argument("section"); x.add_argument("--goal"); x.add_argument("--note"); x.add_argument("--title")
     x.add_argument("--count", nargs="*", metavar="STATO=N", help="cose solo contate, senza immagine: " + ", ".join(("todo", "doing", "enlarged", "ready", "approved", "fix")))
+    x.add_argument("--steps", nargs="*", help="passaggi obbligatori: una voce a cui ne manca uno (campo `done`) resta in corso")
     x.set_defaults(fn=cmd_report_set)
     x = sg.add_parser("items", help="aggiunge o aggiorna gli elementi di una sezione da un JSON"); rep(x)
     x.add_argument("section"); x.add_argument("items", help="[{id, name, group, state, note, before, after, audio, n}], percorsi relativi al JSON")
@@ -1029,7 +1040,7 @@ def cmd_report_set(a):
         counts = {k: int(v) for k, v in (c.split("=") for c in a.count)} if a.count is not None else None
     except ValueError:
         sys.exit("--count: scrivere STATO=N, per esempio todo=12")
-    sec = _friendly(report.set_section, data, a.section, a.goal, a.note, counts, a.title)
+    sec = _friendly(report.set_section, data, a.section, a.goal, a.note, counts, a.title, a.steps)
     report.save(data, a.data)
     out({"section": sec["id"], "counts": report.totals(sec), "percent": report.percent(report.totals(sec))})
 

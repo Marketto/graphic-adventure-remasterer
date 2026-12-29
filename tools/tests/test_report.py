@@ -97,3 +97,22 @@ def test_command_line(tmp_path):
     assert run("set", "musiche", "--goal", "Sei brani", "--count", "approved=5", "ready=1").returncode == 0
     assert "| Musiche | 98% | 1 da guardare, 5 approvati |" in run("table").stdout
     assert run("build").returncode == 0 and (tmp_path / "report/pagina/data.json").exists()
+
+
+def test_an_item_that_skipped_a_step_is_not_finished(data, tmp_path):
+    d = r.load(data)
+    a = pic(tmp_path / "a.png", "red")
+    r.merge(d, "ambientazioni", [{"id": "hall", "name": "Atrio", "after": a}])
+    r.notes(d, [{"id": "review", "data": {"round": 1}}])
+    hall = r.section(d, "ambientazioni")["items"][0]
+    assert hall["state"] == "approved"
+    r.set_section(d, "ambientazioni", steps=["ridisegno", "luci"])
+    assert hall["state"] == "doing"                                     # approved before the recipe was complete: open again
+    r.merge(d, "ambientazioni", [{"id": "hall", "name": "Atrio", "after": a, "done": ["ridisegno"]}])
+    r.notes(d, [{"id": "review", "data": {"round": 2}}])
+    assert r.section(d, "ambientazioni")["items"][0]["state"] == "doing"
+    pic(tmp_path / "a.png", "blue")
+    r.merge(d, "ambientazioni", [{"id": "hall", "name": "Atrio", "after": a, "done": ["ridisegno", "luci"]}])
+    assert r.section(d, "ambientazioni")["items"][0]["state"] == "ready"
+    with pytest.raises(ValueError):
+        r.merge(d, "ambientazioni", [{"id": "hall", "name": "Atrio", "after": a, "done": ["magia"]}])

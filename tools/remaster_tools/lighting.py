@@ -46,8 +46,27 @@ def relight(img, spec, floor=None, near=None, mid=None):
             sh = _blur(ndi.shift(m, (off * k, off * k / 2), order=1), 13 * k)
             light *= 1 - (np.clip(sh - m, 0, 1) * amount)[..., None]
     f = f * light * (1 - .22 * near)[..., None]
+    haze = spec.get("haze")                                               # distance: {strength, color, to: height where it ends}
+    if haze:
+        far = np.clip(1 - yy / haze.get("to", .5), 0, 1)[..., None] * haze["strength"]
+        f = f * (1 - far) + np.array(haze.get("color", [184, 214, 242]), np.float32) / 255 * far
+    for b in spec.get("beams", []):                                       # a shaft of light: from (x, y, half width) to (x, y, half width)
+        (x0, y0, r0), (x1, y1, r1) = b["from"], b["to"]
+        n = (x1 - x0) ** 2 + (y1 - y0) ** 2
+        t = ((xx - x0) * (x1 - x0) + (yy - y0) * (y1 - y0)) / n
+        off = np.abs((xx - x0) * (y1 - y0) - (yy - y0) * (x1 - x0)) / n ** .5
+        m = ((t > 0) & (t < 1) & (off < r0 + (r1 - r0) * t)) * (1 - .6 * t.clip(0, 1))
+        f = f + _blur(m.astype(np.float32), 12 * k)[..., None] * np.array(b["color"], np.float32) / 255 * b["strength"]
+    knee = spec.get("knee")                                               # pale walls: lamps brighten them without burning the drawing
+    roll = lambda v: np.where(v > knee, knee + (1 - knee) * (1 - np.exp(-(np.maximum(v, knee) - knee) / (1 - knee))), v)  # noqa: E731
+    if knee:
+        top = f.max(2, keepdims=True)
+        f = f * roll(top) / np.maximum(top, 1e-4)
     glow = np.clip(f.max(2) - .72, 0, 1)[..., None] * f * 2.2
     f = f + (_blur(glow, 9 * k) * .35 + _blur(glow, 34 * k) * .55) * spec.get("glow", 1)
+    if knee:
+        top = f.max(2, keepdims=True)
+        f = f * roll(top) / np.maximum(top, 1e-4)
     d = np.hypot((xx * h - w / 2) / (w / 2), (yy - .5) * 2)
     f = np.clip(f * (1 - spec.get("vignette", .2) * np.clip(d - .55, 0, 1))[..., None], 0, None)
     return (f * (1 + f * .12) / (1 + f * .28) * 1.08).clip(0, 1) * 255

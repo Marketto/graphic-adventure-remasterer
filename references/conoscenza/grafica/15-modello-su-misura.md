@@ -19,10 +19,14 @@ Stato: metodo di raccolta provato, addestramento **ancora da provare**. I numeri
 
 ## Addestramento
 - **Maestro e allievo**: un modello grande con più riferimenti crea poche immagini coerenti da far approvare; un LoRA le insegna al modello che si userà su tutto il gioco.
-- Base consigliata: FLUX.2 klein **base** 4B (Apache-2.0, non distillata, fatta per l'addestramento). Per la sola inferenza la scheda indica ~13 GB di memoria video; l'addestramento va provato sulla scheda disponibile. Alternativa leggera: un derivato di SD 1.5, con le condizioni OpenRAIL da riportare.
+- Base consigliata: FLUX.2 klein **base** 4B (Apache-2.0, non distillata, fatta per l'addestramento). Requisiti dichiarati dagli autori per il LoRA: scheda da **12 GB** e 32 GB di RAM (docs.bfl.ai, letto il 29/12/2026). Si allena sulla base e si usa sulla versione veloce a 4 passi, la stessa dei ridisegni. Alternativa leggera: un derivato di SD 1.5, con le condizioni OpenRAIL da riportare.
 - **Scheda grafica**: con 3 GB di memoria video l'addestramento non è praticabile. Si usa una GPU online, gratuita o a noleggio con preventivo approvato; il materiale del gioco va solo su spazi privati.
 - Due LoRA separati: **stile** (inchiostro, luci, livello di dettaglio) e **personaggio**. Lo stile può servire ad altri giochi, il personaggio no.
 - Si tiene solo se batte il modello di partenza su scene mai viste, con gli stessi controlli (segmenti, colori, giudizio dell'utente).
+
+- **Quando**: dopo che l'utente ha approvato stanze passate per **tutta** la ricetta. Allenare su stanze senza luci insegna proprio il difetto.
+- **Scheda**: `gfx model-card <cartella> --name … --out README.md` scrive la scheda per Hugging Face, dice se il materiale basta e se il deposito deve restare privato.
+- **Modelli usati**: `rstool.py models list` (scelti e scartati, con il motivo) e `models updates` (cosa è cambiato alla fonte, licenze prima).
 
 ## Pubblicazione
 Un LoRA addestrato su un gioco può riprodurne personaggi e sfondi: va trattato come un asset derivato, non come codice.
