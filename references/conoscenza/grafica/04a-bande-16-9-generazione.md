@@ -10,6 +10,8 @@ parte nuova, con spostamento e colori corretti sulla zona che le due immagini ha
 - **Stanze a riquadro su nero** (`--vignette`): si dipinge anche sopra e sotto; soffitti, pareti e pavimenti seguono la prospettiva.
 - **Descrizione**: che cosa c'è fuori dal bordo, lato per lato, con le parole di ciò che si vede già ("la stessa parete liscia"). Se manca, il modello
   inventa un altro materiale; se è troppo lunga ridisegna anche il centro (`try_again`, con il motivo in `why`): in quel caso si dice meno. `same_scene` confronta i contorni: 0,64-0,95 nelle prime sette stanze, circa 0 con un'altra scena. Vale la regola di sempre: ciò che si nomina compare.
+- **Luogo ed epoca** degli edifici che continuano la strada vanno detti ("palazzi moderni di una città giapponese, cemento e vetro"): senza, il modello
+  aggiunge case generiche di un altro paese, ben disegnate e fuori posto.
 - **Da guardare**: scritte nuove senza senso, porte e persone inventate, pareti laterali che chiudono una sala larga. Si rifà con una frase più precisa.
 - LaMa, quilting e ricette restano per bande strette e rette da prolungare; i servizi a pagamento solo se l'utente li chiede.
 

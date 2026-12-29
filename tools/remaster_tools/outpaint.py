@@ -71,6 +71,20 @@ def _shift(a, b, k, reach):
     return best[1], best[2], max(abs(best[1]), abs(best[2])) == reach
 
 
+def _fill(g, z):
+    """what is under the mask, from the pixels around it: wide averages first, then finer ones up to the edge"""
+    o, known = g.copy(), (~z).astype(np.float32)
+    o[z] = g[~z].mean(0)
+    s = max(2., z.sum() ** .5 / 2)
+    while s >= .7:
+        q = ndi.gaussian_filter(known, s)
+        v = np.stack([ndi.gaussian_filter(g[..., c] * known, s) for c in range(g.shape[2])], 2) / np.maximum(q, 1e-6)[..., None]
+        a = (q / .2).clip(0, 1)[..., None]              # where enough of the picture is within reach
+        o[z] = (o * (1 - a) + v * a)[z]
+        s /= 1.6
+    return o
+
+
 def _same(a, b, k):
     """1: the shapes of the shared part are the same; about 0: another scene. None without shapes to compare.
     Shapes, not colours: a dark scene differs little from any other dark one"""
@@ -101,11 +115,10 @@ def merge(src, painted, out, side, vignette=False, blend=.008, reach=None, erase
     o[:, side:side + img.width] = np.asarray(img)
     g = np.asarray(_open(painted).resize((w, h), Image.LANCZOS)).astype(np.float32)
     if erase:
-        import cv2
-        z = np.zeros((h, w), np.uint8)
+        z = np.zeros((h, w), bool)
         for q in boxes(erase, w, h, "erase"):
-            z[q] = 255
-        g = cv2.inpaint(g.round().clip(0, 255).astype(np.uint8), z, 5, cv2.INPAINT_TELEA).astype(np.float32)
+            z[q] = True
+        g = _fill(g, z)
     if k.sum() < 400 or min(h, img.width) < 32:
         raise ValueError("immagine troppo piccola per confrontare i colori")
     dy, dx, far = _shift(o.mean(2) * k, g.mean(2), k, reach or max(4, -(-w // 160)))
