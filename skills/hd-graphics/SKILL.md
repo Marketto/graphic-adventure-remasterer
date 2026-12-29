@@ -85,6 +85,9 @@ motore che l'HD sia stato caricato: un'edizione con dimensioni diverse lo fa sca
   `gfx decal` (scritte, loghi, tatuaggi e altri dettagli proiettati in 3D su qualsiasi parte del corpo o dei vestiti), `gfx match-colors`. Procedura:
   `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/hd-graphics-pose-e-luci.md`. Le pose si confrontano per segmenti tra le
   articolazioni, mai per altezza totale.
+- **Camminate e altre animazioni ridisegnate**: non si genera ogni fotogramma. `gfx walk` piega lungo le ossa i disegni approvati, con
+  **un solo movimento 3D per tutte le direzioni**, a quanti fotogrammi servono. Procedura:
+  `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/hd-graphics-animazioni.md`; misure e lezioni: `conoscenza/grafica/16-animazioni-con-lo-scheletro.md`.
 - Prima l'uso: solo i fotogrammi che il gioco carica (`usage scan` o `dumpall` del driver); spesso
   la maggior parte di quelli senza HD sta in file mai caricati.
 - Pipeline (`gfx.remaster_sprite`), quella che ha funzionato meglio in pratica:

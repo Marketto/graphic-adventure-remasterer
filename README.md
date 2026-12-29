@@ -75,7 +75,7 @@ Variabili: `ANTHROPIC_API_KEY` (o login del CLI), `ELEVENLABS_API_KEY` per il do
 ## Conoscenza
 | Nota | Contenuto |
 |---|---|
-| `references/conoscenza/` | esperienza pratica in file brevi per argomento (indice in `README.md`): `motore/` (motore e contenuto separati, renderer HD, 16:9, scorrimento, camera e veicoli, tempi, input, salvataggi, aiuti, driver di test, effetti di scena, filtri, contenuti tagliati, launcher e cloud, web, rilasci), `grafica/` (upscaler, fondali, bande 16:9, insegne, sprite, oggetti e puntatori, font, riferimenti incrociati, coerenza tra pose, luci dalle maschere, modello su misura, costi), `voci-audio/` (doppiaggio, chi parla davvero, testi, normalizzazione, musica, effetti sonori, flusso con agenti) |
+| `references/conoscenza/` | esperienza pratica in file brevi per argomento (indice in `README.md`): `motore/` (motore e contenuto separati, renderer HD, 16:9, scorrimento, camera e veicoli, tempi, input, salvataggi, aiuti, driver di test, effetti di scena, filtri, contenuti tagliati, launcher e cloud, web, rilasci), `grafica/` (upscaler, fondali, bande 16:9, insegne, sprite, oggetti e puntatori, font, riferimenti incrociati, coerenza tra pose, luci dalle maschere, animazioni con lo scheletro, modello su misura, costi), `voci-audio/` (doppiaggio, chi parla davvero, testi, normalizzazione, musica, effetti sonori, flusso con agenti) |
 | `references/regole-comuni.md` | regole trasversali in un solo posto (uso prima del lavoro, spese, motore/contenuto, scelte dell'utente, repository, privacy, confronto con l'originale, prove, agenti a tappe, pulizia) |
 | `references/skill-dettagli/` | parti delle skill che servono solo in casi particolari, lette su richiesta |
 

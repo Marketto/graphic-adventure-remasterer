@@ -1,0 +1,26 @@
+{
+  "_nota": "Esempio inventato per `rstool.py gfx walk`. Coordinate in pixel di ciascun disegno; destra e sinistra sono quelle dell'immagine. Profilo rivolto a destra: image = disegno approvato, body = lo stesso senza braccia e gambe (cintura compresa), maschere dell'arto più vicino intero, joints = anca-ginocchio-orlo e spalla-gomito-polso, foot = tacco, pianta, punta; foot_angle = di quanto la punta è alzata nel disegno; loose = quanto l'orlo resta indietro (0 = pantalone stretto). mark (facoltativo) = scritta riproiettata a ogni fotogramma. mirror = vista speculare. Fronte e spalle: shoe = maschera della scarpa, axis = asse del corpo; neck, chest, waist, crotch, ground = altezze. head (facoltativo, in ogni vista): il disegno ha gli occhi senza pupille; shape = [altezza, mezza larghezza] del cranio, ears = altezze delle orecchie, eyes = contorno del bianco, pupilla [x, y, raggio] e corsa a sinistra e a destra.",
+  "motion": "passo.example.json",
+  "views": {
+    "destra": {
+      "image": "profilo.png", "body": "profilo-senza-arti.png", "height": 625, "ground": 640,
+      "leg": {"mask": [[140, 331], [236, 332], [284, 458], [312, 568], [352, 600], [240, 630], [226, 500], [160, 396]],
+              "joints": [[192, 350], [249, 467], [274, 583]], "foot": [[247, 619], [300, 615], [345, 592]], "foot_angle": 17, "loose": 1},
+      "arm": {"mask": [[166, 157], [191, 200], [177, 230], [128, 272], [142, 408], [80, 420], [60, 330], [110, 205]],
+              "joints": [[160, 172], [99, 259], [99, 354]], "pivot": [170, 175]},
+      "far_shoulder": [222, 176], "far_shade": 0.8,
+      "spine": {"x": 200, "head": 60, "neck": 118, "shoulder": 165, "waist": 300, "hip": 332}
+    },
+    "sinistra": {"mirror": "destra"},
+    "fronte": {
+      "facing": "front", "image": "fronte.png", "height": 625, "axis": 153, "half_width": 58,
+      "neck": 118, "chest": 215, "waist": 285, "crotch": 372, "ground": 620,
+      "head": {"axis": 153, "half_depth": 34, "skin": [238, 176, 140], "shape": [[2, 10], [20, 30], [60, 38], [90, 34], [122, 14]], "nose": [153, 74, 8], "ears": [55, 85],
+               "eyes": [{"shape": [[128, 60], [136, 55], [146, 60], [137, 65]], "pupil": [137, 60, 3], "travel": [-5, 5]}, {"shape": [[160, 60], [169, 55], [178, 60], [170, 65]], "pupil": [169, 60, 3], "travel": [-5, 5]}]},
+      "arm_left": {"mask": [[0, 130], [80, 130], [95, 190], [99, 262], [92, 325], [92, 420], [0, 420]], "joints": [[88, 158], [66, 250], [67, 345], [64, 402]]},
+      "arm_right": {"mask": [[304, 130], [228, 130], [213, 190], [216, 262], [219, 420], [304, 420]], "joints": [[222, 158], [242, 250], [240, 345], [243, 402]]},
+      "leg_left": {"mask": [[60, 366], [153, 366], [151, 440], [157, 549], [122, 560], [88, 541]], "joints": [[123, 372], [122, 455], [125, 556]], "shoe": [[94, 546], [143, 556], [112, 609], [58, 609]]},
+      "leg_right": {"mask": [[153, 366], [240, 366], [222, 562], [178, 581], [154, 566]], "joints": [[190, 372], [192, 465], [188, 572]], "shoe": [[168, 574], [214, 569], [250, 606], [250, 630], [200, 630]]}
+    }
+  }
+}

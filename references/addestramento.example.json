@@ -1,0 +1,9 @@
+{
+  "_nota": "Esempio inventato per `rstool.py gfx train-set`. subject: 'stile' oppure il nome di un personaggio (un LoRA ciascuno). caption: cosa si vede, non quanto è bello. holdout = tenuta fuori per il confronto finale. rights: 'proprie', 'libere' oppure la licenza del gioco; solo con le prime due il modello è pubblicabile. Le bocciate restano da parte con il motivo.",
+  "triggers": {"stile": "inkscene style", "guardiano": "keeperman"},
+  "items": [
+    {"image": "approvate/faro.png", "subject": "stile", "verdict": "approvata", "rights": "proprie", "caption": "a lighthouse on a cliff at dusk, wet stones, warm window light", "guide": "guide/faro.png", "model": "FLUX.2 klein 4B", "seed": 3},
+    {"image": "approvate/molo.png", "subject": "stile", "verdict": "approvata", "rights": "proprie", "holdout": true, "caption": "a wooden pier in the fog, two lamps"},
+    {"image": "bocciate/passo-1.png", "subject": "guardiano", "verdict": "bocciata", "rights": "proprie", "reason": "avambraccio più lungo che di fronte", "caption": "a man walking, side view"}
+  ]
+}
