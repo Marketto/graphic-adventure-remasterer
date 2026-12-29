@@ -52,7 +52,10 @@ remaster/
                            i motori vecchi lo ignorano, in modalità classica restano gli effetti
                            originali (references/conoscenza/motore/20-effetti-di-scena-e-filtri.md)               [hook per motore]
   gfx/spr/timed.tsv        sprite HD a tempo: "<key>\t<n fotogrammi>\t<ms>" → <key>_<n>.png  [hook per motore]
-  gfx/spr/freeform.tsv     chiavi degli sprite che disegnano oltre la sagoma originale       [hook per motore]
+  gfx/spr/freeform.tsv     una chiave per riga: sprite la cui immagine ha una sagoma propria, dentro il
+                           rettangolo del fotogramma (PNG con alpha)
+  gfx/spr/roomlight.tsv    una chiave per riga: sprite che tengono i colori HD e prendono la luce media
+                           della palette della scena (giochi con una palette per stanza)
   ui/cursor/<nome>.png     puntatori HD RGBA (hotspot in <nome>.json); l'oggetto in mano usa la sua
                            icona HD; in modalità classica il puntatore originale         [hook per motore]
   text/dialogue.tsv        correzioni di chi si vede accanto a una battuta: "<textKey>\tportrait=<n>

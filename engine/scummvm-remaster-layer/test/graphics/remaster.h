@@ -151,6 +151,40 @@ public:
 		s.free();
 	}
 
+	void test_music_files_and_loops() {
+#if NULL_OSYSTEM_IS_AVAILABLE
+		Common::install_null_g_system();
+		Common::FSNode game(Common::Path("test/remaster.tmp"));
+		if (!game.exists())
+			game.createDirectory();
+		Common::FSNode dir = game.getChild("remaster");
+		if (!dir.exists())
+			dir.createDirectory();
+		dir = dir.getChild("music");
+		if (!dir.exists())
+			dir.createDirectory();
+		touch(dir, "theme.ogg");
+		touch(dir, "night.mp3");
+		Common::SeekableWriteStream *f = dir.getChild("loops.tsv").createWriteStream(false);
+		f->writeString("other\t1\t2\ntheme\t3000\t97118\n");
+		delete f;
+		ConfMan.setPath("path", game.getPath(), Common::ConfigManager::kTransientDomain);
+		{
+			Remaster::AssetPack pack;
+			TS_ASSERT(pack.open());
+			uint32 from = 1, to = 1;
+			TS_ASSERT_EQUALS(pack.musicPath("THEME", from, to), "music/theme");
+			TS_ASSERT_EQUALS(from, 3000u);
+			TS_ASSERT_EQUALS(to, 97118u);
+			TS_ASSERT_EQUALS(pack.musicPath("night", from, to), "music/night");	// no line: the whole piece
+			TS_ASSERT_EQUALS(from, 0u);
+			TS_ASSERT_EQUALS(to, 0u);
+			TS_ASSERT(pack.musicPath("silence", from, to).empty());
+		}
+		ConfMan.removeKey("path", Common::ConfigManager::kTransientDomain);
+#endif
+	}
+
 	void test_backgrounds_decoded_once() {
 #if NULL_OSYSTEM_IS_AVAILABLE && defined(USE_PNG)
 		Common::install_null_g_system();
@@ -223,6 +257,151 @@ public:
 		ConfMan.removeKey("path", Common::ConfigManager::kTransientDomain);
 		Common::uninstall_null_g_system();
 #endif
+	}
+
+	// sprites: own outline (freeform.tsv), light of the scene (roomlight.tsv), soft edges over what was below
+	void test_sprite_outline_light_and_edges() {
+#if NULL_OSYSTEM_IS_AVAILABLE && defined(USE_PNG)
+		Common::install_null_g_system();
+		Common::FSNode game(Common::Path("test/remaster.tmp"));
+		Common::FSNode dir = game;
+		const char *const sub[] = { "remaster", "gfx", "spr" };
+		for (uint i = 0; i <= ARRAYSIZE(sub); i++) {
+			if (!dir.exists())
+				dir.createDirectory();
+			if (i < ARRAYSIZE(sub))
+				dir = dir.getChild(sub[i]);
+		}
+		// three frames of 2x1 pixels, the first pixel transparent (0) in the original
+		const byte frames[3][2] = { { 0, 50 }, { 0, 51 }, { 0, 52 } };
+		const uint32 kInk = 0xff406080, kHalf = 0x80ff0000;
+		byte pal[768], dark[768];
+		makePalette(pal);
+		for (int i = 0; i < 768; i++)
+			dark[i] = pal[i] / 2;
+		uint32 key[3];
+		Common::SeekableWriteStream *idx = dir.getChild("index.dat").createWriteStream(false);
+		idx->writeUint32BE(MKTAG('R', 'S', 'P', 'R'));
+		idx->writeUint16LE(1);
+		idx->writeUint16LE(2);
+		idx->writeUint16LE(1);
+		idx->write(pal, 768);
+		idx->writeUint32LE(3);
+		for (int i = 0; i < 3; i++) {
+			key[i] = Remaster::frameKey(frames[i], 2, 1);
+			idx->writeUint32LE(key[i]);
+			idx->writeUint16LE(0);
+			idx->writeUint16LE(2);
+			idx->writeUint16LE(1);
+			writePicture(dir, (Remaster::keyToString(key[i]) + ".png").c_str(), 4, 2, i == 2 ? kHalf : kInk, kInk, 0);
+		}
+		idx->finalize();
+		delete idx;
+		Common::SeekableWriteStream *f = dir.getChild("freeform.tsv").createWriteStream(false);
+		f->writeString("# outline\n" + Remaster::keyToString(key[0]) + "\n");
+		f->finalize();
+		delete f;
+		f = dir.getChild("roomlight.tsv").createWriteStream(false);
+		f->writeString(Remaster::keyToString(key[1]) + "\n");
+		f->finalize();
+		delete f;
+		ConfMan.setPath("path", game.getPath(), Common::ConfigManager::kTransientDomain);
+		{
+			Remaster::AssetPack pack;
+			TS_ASSERT(pack.open());
+			Remaster::Compositor comp(pack, 2, 4, 2, argb());
+			comp.setPalette(pal, 0, 256);
+			Graphics::Surface bb;
+			bb.create(4, 2, Graphics::PixelFormat::createFormatCLUT8());
+			memset(bb.getPixels(), 9, 8);
+			comp.setBackground("", bb, pal, 0, 0, false);
+			comp.beginScene(4, 2);
+			uint32 slot = comp.spriteSlot(frames[0], 2, 1, 2, 0);
+			TS_ASSERT(slot);
+			const byte *shape = comp.slotShape(slot);
+			TS_ASSERT(shape);
+			TS_ASSERT_EQUALS(shape[0], 50);		// drawn by the picture, follows its neighbour
+			TS_ASSERT_EQUALS(shape[1], 50);
+			TS_ASSERT_EQUALS(comp.slotShape(comp.spriteSlot(frames[1], 2, 1, 2, 0)), (const byte *)nullptr);
+			comp.setClassic(true);
+			TS_ASSERT_EQUALS(comp.slotShape(slot), (const byte *)nullptr);
+			comp.setClassic(false);
+
+			// half transparent picture: over the pixel that was there (9), not over its own (52)
+			slot = comp.spriteSlot(frames[2], 2, 1, 2, 0);
+			byte *p = (byte *)bb.getPixels();
+			p[1] = 52;
+			comp.ids()[1] = (slot << 20) | (1 << 10);
+			comp.under()[1] = Remaster::Compositor::kUnder | 9;
+			byte a, r, g, b;
+			argb().colorToARGB(px(comp.compose(bb, 0, 0), 2, 0), a, r, g, b);
+			TS_ASSERT_EQUALS(r, (255 * 128 + 9 * 127) / 255);
+			TS_ASSERT_EQUALS(g, 246 * 127 / 255);
+
+			// a scene half as bright: the picture is darkened alike, and a fade still applies on top
+			comp.setPalette(dark, 0, 256);
+			comp.setBackground("", bb, dark, 0, 0, false);
+			comp.beginScene(4, 2);
+			p[1] = 51;
+			slot = comp.spriteSlot(frames[1], 2, 1, 2, 0);
+			TS_ASSERT(slot);
+			comp.ids()[1] = (slot << 20) | (1 << 10);
+			argb().colorToARGB(px(comp.compose(bb, 0, 0), 2, 0), a, r, g, b);
+			TS_ASSERT_DELTA((int)r, 0x20, 1);
+			TS_ASSERT_DELTA((int)g, 0x30, 1);
+			TS_ASSERT_DELTA((int)b, 0x40, 3);
+			// back in the first scene: as painted
+			comp.setPalette(pal, 0, 256);
+			comp.setBackground("", bb, pal, 0, 0, false);
+			comp.beginScene(4, 2);
+			slot = comp.spriteSlot(frames[1], 2, 1, 2, 0);
+			comp.ids()[1] = (slot << 20) | (1 << 10);
+			TS_ASSERT_EQUALS(px(comp.compose(bb, 0, 0), 2, 0), kInk);
+			bb.free();
+		}
+		ConfMan.removeKey("path", Common::ConfigManager::kTransientDomain);
+		Common::uninstall_null_g_system();
+#endif
+	}
+
+	// composing only what changed must give the same picture as composing everything
+	void test_partial_frames() {
+		Remaster::AssetPack pack;
+		Remaster::Compositor kept(pack, 3, 16, 10, argb());
+		kept.setAspect(1.2f);
+		kept.setMaxExtension(2, 2);
+		byte pal[768];
+		makePalette(pal);
+		kept.setPalette(pal, 0, 256);
+		Graphics::Surface bb;
+		bb.create(20, 12, Graphics::PixelFormat::createFormatCLUT8());
+		memset(bb.getPixels(), 7, 20 * 12);
+		uint32 seed = 1;
+		int differ = 0, partial = 0;
+		for (int n = 0; n < 60; n++) {
+			for (int k = 0; k < n % 4; k++) {
+				seed = seed * 1103515245 + 12345;
+				((byte *)bb.getPixels())[(seed >> 8) % (20 * 12)] = (byte)(seed >> 24);
+			}
+			if (n % 20 == 19)
+				kept.setClassic(!kept.classic());
+			const int sx = n < 30 ? 0 : (n / 10) * 100, sy = n < 45 ? 0 : 1;
+			kept.beginScene(20, 12);
+			const Graphics::Surface &a = kept.compose(bb, sx, sy);
+			partial += kept.changedRows().second - kept.changedRows().first < a.h;
+			Remaster::Compositor fresh(pack, 3, 16, 10, argb());
+			fresh.setAspect(1.2f);
+			fresh.setMaxExtension(2, 2);
+			fresh.setPalette(pal, 0, 256);
+			fresh.setClassic(kept.classic());
+			fresh.beginScene(20, 12);
+			const Graphics::Surface &b = fresh.compose(bb, sx, sy);
+			for (int y = 0; y < a.h; y++)
+				differ += memcmp(a.getBasePtr(0, y), b.getBasePtr(0, y), a.w * 4) != 0;
+		}
+		TS_ASSERT_EQUALS(differ, 0);
+		TS_ASSERT(partial > 20);
+		bb.free();
 	}
 
 	void test_smooth_scroll_subpixel() {

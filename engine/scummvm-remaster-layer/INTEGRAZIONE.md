@@ -2,7 +2,7 @@
 
 `0001-ENGINES-Add-remaster-layer.patch` aggiunge `engines/remaster/` (codice comune, namespace
 `Remaster`) e i test `test/graphics/remaster.h`. Verificata su ScummVM `5d13ee16` (14 ottobre 2026):
-si applica pulita, compila, i 415 test di `make test` passano e l'eseguibile si collega.
+si applica pulita, compila, i 419 test di `make test` passano e l'eseguibile si collega.
 
 ```
 git clone https://github.com/scummvm/scummvm && cd scummvm
@@ -47,9 +47,15 @@ if (_remaster) _remaster->setBackground(roomPath, bg8, rgb, bgX, bgY);
 if (_remaster) _remaster->beginScene(_frameBuffer.w, _frameBuffer.h);
 
 // blitter degli sprite (Screen::drawSprite e blitter)
-if (_remaster) _remaster->beginSprite(data, w, h, w, transparentKey);
-...	// per ogni pixel effettivamente scritto (dopo maschere e clipping):
-if (_remaster) _remaster->mark(dstX, dstY, srcX, srcY);
+if (_remaster) {
+	_remaster->beginSprite(data, w, h, w, transparentKey);
+	// sprite con la sua sagoma (freeform.tsv): il blitter disegna questi pixel (w x h) al posto degli originali
+	if (const byte *shape = _remaster->spriteShape())
+		data = shape;
+}
+...	// per ogni pixel effettivamente scritto (dopo maschere e clipping), PRIMA di sovrascriverlo:
+if (_remaster) _remaster->mark(dstX, dstY, srcX, srcY, *dst);	// *dst: cosa c'è sotto, per i bordi morbidi
+*dst = *src;
 ...
 if (_remaster) _remaster->endSprite();
 
@@ -76,10 +82,47 @@ if (_remaster && _remaster->handleEvent(e)) continue;   // F8 + coordinate mouse
 // rilasci passano sempre (il rilascio chiude un trascinamento iniziato dentro la scena)
 // spostamenti del cursore decisi dal gioco (coordinate di gioco → schermo, anche con l'allungamento)
 if (_remaster) _remaster->warpMouse(x, y); else g_system->warpMouse(x, y);
+// puntatori a 8 bit del gioco: ingranditi come lo schermo, altrimenti restano minuscoli
+if (_remaster) _remaster->setCursor(buf, w, h, hotX, hotY, key); else CursorMan.replaceCursor(buf, w, h, hotX, hotY, key);
 
 // voci (fumetti, sottotitoli, risposte)
 if (!_remaster || !_remaster->playVoice(original)) showSubtitle(...);
 ```
+
+## Musica
+`music/<nome>.ogg` nel pacchetto sostituisce il brano; `music/loops.tsv` (nome, primo e ultimo ms) dice che cosa si ripete.
+```cpp
+// dove il motore avvia, ferma, mette in pausa la sua musica (che continua a suonare, muta)
+_remaster->playMusic(name); _remaster->stopMusic(); _remaster->pauseMusic(p);
+// a ogni tick: così F8 cambia subito la musica nei due sensi
+setOriginalVolume(_remaster->musicReplaced() ? 0 : 255);
+```
+Il file si prepara con `rstool.py audio loop-file`. Prima si guarda quanto dura la traccia originale, non solo le sue note:
+alcuni giochi tacciono per minuti tra una ripetizione e l'altra, ed è una scelta da mostrare all'utente.
+Verifica senza ascoltare: `SDL_AUDIODRIVER=disk SDL_DISKAUDIOFILE=<file>` registra ciò che esce davvero dal motore.
+
+## Motori senza back buffer
+Alcuni motori disegnano direttamente sullo schermo (`lockScreen`, `copyRectToScreen`). Il Layer compone
+da un back buffer: con `_remaster` attivo se ne crea uno 8 bit grande quanto lo schermo, tutto il disegno
+ci passa e `present()` lo mostra. Senza pacchetto il motore continua come prima.
+
+## Sprite ridisegnati: sagoma, luce, bordi
+Un personaggio ridisegnato non ricalca i pixel originali. Tre meccanismi, accesi dai dati della patch:
+- **sagoma propria** (`gfx/spr/freeform.tsv`): il blitter riceve da `spriteShape()` il fotogramma riempito
+  dove disegna l'immagine HD, quindi maschere, ordine e prospettiva restano quelli del motore. I pixel
+  aggiunti prendono il colore del vicino di riga: servono solo agli effetti di palette;
+- **luce della scena** (`gfx/spr/roomlight.tsv`): nei giochi a 16-32 colori ogni stanza ha la sua palette e i
+  colori del personaggio cambiano di poco da una all'altra. Senza questo file lo sprite HD tornerebbe
+  originale in quasi tutte le stanze; con questo tiene i suoi colori, moltiplicati per la luce media
+  della stanza. Dissolvenze e viste in grigio valgono come sempre;
+- **bordi**: con il quinto argomento di `mark()` i pixel semitrasparenti si fondono con ciò che c'era
+  davvero sotto (un oggetto, un altro sprite), non con il fondale. Senza, si usa il fondale HD.
+
+## Costo per fotogramma
+`compose()` ricompone solo ciò che è cambiato (pixel, sprite, palette, scorrimento) e `present()` copia
+solo quelle righe. `--debuglevel=3` scrive `Remaster: frame composed in <n> ms`. Misura su una macchina
+virtuale a 2 core, 1284x720: 28 ms a fotogramma intero, meno di 1 ms di mediana mentre un personaggio cammina.
+Restano interi i cambi di stanza, le dissolvenze, lo scorrimento e i fotogrammi con testo HD.
 
 ## Doppiaggio parziale (solo alcune parti del gioco)
 
@@ -114,6 +157,7 @@ riga deve comportarsi come senza remaster (clip originale o sottotitolo, nessun 
 | `remaster_aspect` | true se `pixelAspect` != 1 | allungamento verticale per i giochi pensati per pixel non quadrati; false: pixel quadrati (anche la geometria 16:9 si calcola a 1,0) |
 | `remaster_smooth` | true | scorrimento interpolato tra i tick |
 | `remaster_voices` | true | voci registrate |
+| `remaster_music` | true | musica registrata |
 | `remaster_language` | lingua ScummVM | testi/voci da `text/<lang>.tsv`, `voice/<lang>/`; fondali localizzati `gfx/bg/<scena>.<lang>[.wide].png` se presenti |
 | `remaster_dump` | — | cartella dove scrivere `bg/` (chiave scena con `_`), `spr/`, `text.jsonl` per la pipeline |
 

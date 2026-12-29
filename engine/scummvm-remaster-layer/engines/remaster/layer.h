@@ -45,11 +45,11 @@ namespace Remaster {
  *   init     Layer *l = Layer::create(desc); if (!l) initGraphics(w, h);
  *   scene    l->setBackground(name, bg8, rgb, x, y);
  *   palette  l->setPalette(rgb, start, n) instead of the PaletteManager
- *   frame    l->beginScene(bbW, bbH); blitters: slot = l->beginSprite(...); l->mark(...)
+ *   frame    l->beginScene(bbW, bbH); blitters: l->beginSprite(...); l->spriteShape(); l->mark(...)
  *   texts    if (!l->addText(font, x, y, s, color, outline, boxW)) <draw as before>
  *   show     l->present(bb8, scrollX, scrollY); l->pace(tickMs) instead of delayMillis
  *   input    for every polled event: if (l->handleEvent(ev)) continue;
- *            l->warpMouse(x, y) instead of g_system->warpMouse
+ *            l->warpMouse(x, y) instead of g_system->warpMouse, l->setCursor(...) for the cursors
  *   strings  s = l->text(original); l->playVoice(original)
  */
 class Layer {
@@ -87,10 +87,21 @@ public:
 	void beginScene(int bbW, int bbH);
 	/** call before blitting a sprite frame; returns its slot (0: drawn as original) */
 	uint32 beginSprite(const byte *pixels, int w, int h, int pitch, byte transparent);
-	/** call for every pixel the blitter writes: (x, y) in the back buffer, (sx, sy) in the frame */
-	inline void mark(int x, int y, int sx, int sy) {
-		if (_ids && x >= 0 && y >= 0 && x < _idW && y < _idH)
-			_ids[y * _idW + x] = (_slot && sx < 1024 && sy < 1024) ? ((_slot << 20) | (sx << 10) | sy) : 0;
+	/**
+	 * After beginSprite(): the pixels to blit, w x h without padding, for a sprite whose HD picture has
+	 * its own outline (freeform.tsv); nullptr: blit the original frame. Valid until the next beginScene()
+	 */
+	const byte *spriteShape() const { return _comp->slotShape(_slot); }
+	/**
+	 * call for every pixel the blitter writes: (x, y) in the back buffer, (sx, sy) in the frame;
+	 * under: the back buffer pixel about to be overwritten (soft edges blend over it), -1 if not known
+	 */
+	inline void mark(int x, int y, int sx, int sy, int under = -1) {
+		if (!_ids || x < 0 || y < 0 || x >= _idW || y >= _idH)
+			return;
+		uint32 &top = _ids[y * _idW + x];
+		_under[y * _idW + x] = top ? top : (under >= 0 ? Compositor::kUnder | under : 0);
+		top = (_slot && sx < 1024 && sy < 1024) ? ((_slot << 20) | (sx << 10) | sy) : 0;
 	}
 	void endSprite() { _slot = 0; }
 	/** the engine copied plain pixels over an area (no sprite): forget the sprite ids there */
@@ -109,7 +120,20 @@ public:
 	bool handleEvent(Common::Event &ev);
 	/** g_system->warpMouse() with engine screen coordinates */
 	void warpMouse(int x, int y);
+	/** CursorMan.replaceCursor() for an 8-bit cursor of the game, enlarged like the rest of the screen */
+	void setCursor(const byte *pixels, int w, int h, int hotX, int hotY, byte keyColor);
 	bool aspectCorrected() const { return _aspect; }
+
+	// --- music ------------------------------------------------------------
+	/**
+	 * Recorded version of a piece, repeated for ever. The engine keeps playing its own music too and
+	 * silences it while musicReplaced(): so the toggle key changes the music at once, both ways.
+	 */
+	bool playMusic(const Common::String &name);
+	void stopMusic();
+	void pauseMusic(bool pause);
+	/** the recorded piece is the one to hear now (false in classic mode or without a recording) */
+	bool musicReplaced() const;
 
 	// --- texts and voices -------------------------------------------------
 	/** corrected or translated string in the game code page (original in classic mode) */
@@ -133,6 +157,7 @@ private:
 	Common::String _lang;
 
 	uint32 *_ids = nullptr;
+	uint32 *_under = nullptr;
 	int _idW = 0, _idH = 0;
 	uint32 _slot = 0;
 
@@ -144,6 +169,10 @@ private:
 	void show(int scrollX256);
 
 	Audio::SoundHandle _voice;
+	Audio::SoundHandle _music;
+	bool _musicOn;
+	bool _musicPaused = false;
+	void updateMusic();
 
 	// developer dump (remaster_dump=<folder>)
 	Common::String _dumpDir;

@@ -123,13 +123,19 @@ Guida con codice d'esempio: `${CLAUDE_PLUGIN_ROOT}/engine/scummvm-remaster-layer
 | init grafica | `Remaster::Layer::create(desc)`; se `nullptr` → `initGraphics` originale |
 | caricamento fondale/scena | `setBackground(sceneKey, bg8, rgb, x, y)` |
 | inizio frame | `beginScene(bbW, bbH)` |
-| blitter degli sprite | `beginSprite(px, w, h, pitch, trasparente)`, `mark(x, y, sx, sy)` per pixel scritto, `endSprite()` |
+| blitter degli sprite | `beginSprite(px, w, h, pitch, trasparente)`, `spriteShape()` (pixel da disegnare se lo sprite ha la sua sagoma), `mark(x, y, sx, sy, pixelSotto)` prima di scrivere ogni pixel, `endSprite()` |
+| puntatori del gioco | `setCursor(px, w, h, hotX, hotY, trasparente)` |
 | copie non-sprite | `clearArea(x, y, w, h)` |
 | disegno testi | `if (!addText(font, x, y, text(s,...), col, contorno, boxW))` → disegno originale |
 | cambio palette | `setPalette(rgb, start, n)` invece del PaletteManager |
 | presentazione | `present(bb8, scrollX, scrollY)` poi `pace(tickMs)` al posto della `delayMillis` |
 | input | `if (handleEvent(ev)) continue;` per ogni evento (toggle + mouse 16:9/HD) |
 | testi/voci | `text(originale, tipo, luogo, chi parla, boxW)`, `playVoice(originale)` |
+
+**Verifica dell'aggancio** (tre prove, con lo stesso percorso di comandi):
+1. senza pacchetto: fotogrammi identici pixel per pixel a quelli del motore non modificato;
+2. con il pacchetto: stesse stanze e stesse posizioni del personaggio, comando per comando;
+3. `--debuglevel=3`: mediana del tempo di composizione ben sotto il tick del gioco.
 
 ## 3. Toggle originale ↔ remaster in tempo reale
 - Tasto F8 di default, configurabile con `remaster_toggle_key` (F1-F12); se il motore usa

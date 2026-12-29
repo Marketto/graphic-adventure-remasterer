@@ -25,3 +25,6 @@ Provato su due personaggi molto diversi (uno magro, uno massiccio e ingobbito), 
 - **Limiti**: serve un disegno approvato per ogni vista; rotazioni oltre 20-25° dalla vista disegnata mostrano parti che il disegno non ha. Per girarsi, sedersi o prendere oggetti servono altri disegni chiave.
 - **Nel motore**: più fotogrammi dell'originale richiedono un aggancio che scelga il fotogramma HD in base al tempo o alla distanza percorsa. Senza, si usa la versione con gli stessi fotogrammi.
 - **Tempi**: ~2,5 s a fotogramma alti 1300 px su 2 core, quattro direzioni a 24 fotogrammi in circa 4 minuti.
+- **Versione lontana del personaggio** (la figura rimpicciolita, circa 30 pixel): non si ingrandisce, si impasta. Si ricava dai disegni grandi
+  approvati, fotogramma per fotogramma, con `gfx pack-small`: una sola misura e posizione per direzione. Prima si controlla che le due serie
+  abbiano le stesse pose nello stesso ordine. Vale anche se il disegno grande è solo ingrandito.

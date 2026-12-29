@@ -1,0 +1,63 @@
+---
+name: remaster-report
+description: Report interattivo del remaster nello stile del gioco: una pagina per personaggi, ambientazioni, oggetti, musiche, doppiaggio, avvio e motore, creata dopo l'analisi e poi aggiornata cambiando solo i dati. L'utente segnala solo ciò che non va. Usala quando il piano è approvato, a ogni avanzamento da mostrare e quando l'utente chiede a che punto siamo o vuole rivedere tutto insieme.
+---
+
+# Report del remaster
+
+Regole trasversali: `${CLAUDE_PLUGIN_ROOT}/references/regole-comuni.md`.
+
+Una sola pagina per tutto il progetto, sempre allo stesso indirizzo. La pagina è fissa, i dati cambiano. Serve a due cose:
+far vedere a che punto è ogni parte e raccogliere le correzioni con il minimo sforzo dell'utente.
+
+## Quando nasce
+Dopo la Fase 1c dell'orchestratore: analisi finita, piano approvato. Le sezioni seguono ciò che l'utente ha tenuto in
+`remaster.json`; tutto parte "da fare", così si vede subito l'intero lavoro.
+```
+rstool.py report init --title "<titolo del gioco>" --screens <menu1.png> <menu2.png> --theme report/tema.json
+rstool.py report set ambientazioni --goal "<che cosa si farà, in una frase>" --count todo=<n>
+```
+**Stile.** I colori li propone `--screens` dalle schermate dei menu del gioco. Guarda il risultato e correggilo in `tema.json`:
+- `ground` è il fondo, `board` il riquadro delle sezioni, `paper` e `ink` le schede e il testo, `accent` e `second` i dettagli.
+  Il comando rifiuta i contrasti illeggibili.
+- `display` e `body` sono due caratteri di Google Fonts: scegli quello dei titoli guardando le scritte del gioco.
+- `frame` è `line` o `beads` (bordo a perline). `glyphs: true` mette sulle schede un carattere giapponese: solo se il gioco è
+  ambientato lì. Un altro motivo (rivetti, pergamena) si aggiunge al modello come nuovo valore di `frame`.
+
+## Come si aggiorna
+1. Uno script nel repository del gioco trasforma i file in voci `[{id, name, group, state, note, before, after, audio, n}]`.
+   - Una voce è una cosa che l'utente riconosce (una camminata, un ritratto, una stanza), non un fotogramma: i fotogrammi si
+     contano con `n` e se ne mostrano fino a quattro affiancati.
+   - I nomi sono nella lingua dell'utente e dicono che cosa si vede. Mai nomi di file.
+     Prima si leggono le etichette che il gioco dà a quell'oggetto, poi si guarda il disegno: a occhio si sbaglia.
+   - `id` non cambia mai: è l'aggancio delle segnalazioni.
+2. `rstool.py report items <sezione> <voci.json>` aggiunge e aggiorna. Se l'immagine o il suono cambia, la voce prende una nuova
+   revisione, torna "da guardare" e la vecchia segnalazione risulta risposta. Se non cambia, il giudizio resta.
+3. `rstool.py report build` prepara la cartella e dice in `publish` e `remove` quali file sono cambiati: si pubblicano **solo
+   quelli**, sullo stesso artifact privato, con la funzione database attiva. Poi `rstool.py report published`.
+
+## Stati
+| Stato | Quando |
+|---|---|
+| `todo` | non c'è ancora niente |
+| `doing` | c'è qualcosa di provvisorio che verrà sostituito |
+| `enlarged` | è l'originale ingrandito con cura, non ridisegnato: si dichiara sempre |
+| `ready` | finito, aspetta l'occhio dell'utente |
+| `approved` | approvato dall'utente, mai da te |
+| `fix` | segnalato, con la richiesta scritta accanto |
+
+## Segnalazioni
+L'utente tocca "Non va" e, se vuole, sceglie il motivo o scrive una nota. "Ho finito la revisione" approva il resto (`ready` e
+`enlarged`), non ciò che è `todo` o `doing`. Leggi la raccolta `notes` del database e salvala come `[{id, data}]`:
+```
+rstool.py report notes <note.json>
+```
+Restituisce che cosa correggere. Se una segnalazione dipende da una causa comune, correggi la causa in tutte le voci.
+Se il database non è disponibile, l'utente usa "Copia le segnalazioni" e incolla il testo nella chat.
+
+## Prima di pubblicare
+- Guarda un foglio con tutte le immagini nuove: colori di un'altra stanza, bordi, pezzi del disegno accanto. L'utente non deve
+  trovare difetti che si vedono a colpo d'occhio.
+- Apri la pagina a 390 punti di larghezza e prova un confronto e una segnalazione.
+- I materiali sono del gioco: la pagina resta privata.
+- In chat: `rstool.py report table`, più ciò che è cambiato e ciò che non è stato provato.

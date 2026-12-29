@@ -1,0 +1,98 @@
+"""Report of a remaster: sections, revisions, marks of the user, page. Pictures made here."""
+import json
+import os
+import subprocess
+import sys
+
+import pytest
+from PIL import Image
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from remaster_tools import report as r  # noqa: E402
+
+RSTOOL = os.path.join(os.path.dirname(__file__), "..", "rstool.py")
+
+
+def pic(path, color, size=(30, 20)):
+    Image.new("RGB", size, color).save(path)
+    return str(path)
+
+
+@pytest.fixture
+def data(tmp_path):
+    p = str(tmp_path / "report.json")
+    r.init(p, "Prova & <gioco>")
+    return p
+
+
+def test_sections_follow_the_choices(tmp_path):
+    p = str(tmp_path / "a.json")
+    got = r.init(p, "X", {"graphics": {"enabled": True, "parts": ["backgrounds"]}, "audio": {"enabled": True}, "voice": {"enabled": False}})
+    assert got["sections"] == ["ambientazioni", "musiche", "motore"]
+    with pytest.raises(ValueError):
+        r.init(p, "X")
+
+
+def test_theme_is_readable(tmp_path):
+    im = Image.new("RGB", (100, 100), (110, 63, 95))
+    im.paste((47, 97, 48), (0, 0, 100, 30))
+    im.paste((200, 48, 32), (60, 60, 80, 80))
+    im.paste((250, 245, 230), (10, 60, 40, 70))
+    im.save(tmp_path / "s.png")
+    c = r.colors([str(tmp_path / "s.png")])
+    assert len({c["ground"], c["board"], c["accent"]}) == 3
+    r.check_theme({**r.THEME, **c})
+    with pytest.raises(ValueError):
+        r.check_theme({**r.THEME, "paper": r.THEME["ink"]})
+
+
+def test_revisions_answer_the_marks(data, tmp_path):
+    d = r.load(data)
+    a = pic(tmp_path / "a.png", "red")
+    assert r.merge(d, "oggetti", [{"id": "lamp", "name": "Lampada", "after": a}, {"id": "door", "name": "Porta", "after": a}]) == ["lamp", "door"]
+    mark = {"id": "oggetti--lamp", "data": {"bad": True, "tags": ["Colori sbagliati"], "text": "blu", "rev": 1}}
+    got = r.notes(d, [mark, {"id": "review", "data": {"round": 1}}])
+    lamp, door = r.section(d, "oggetti")["items"]
+    assert got["to_fix"][0]["asked"] == "Colori sbagliati · blu" and got["review_closed"]
+    assert (lamp["state"], door["state"], d["round"]) == ("fix", "approved", 2)
+    assert r.merge(d, "oggetti", [{"id": "door", "name": "Porta", "after": a, "state": "ready"}]) == []
+    assert r.section(d, "oggetti")["items"][1]["state"] == "approved"
+    pic(tmp_path / "a.png", "blue")
+    assert r.merge(d, "oggetti", [{"id": "lamp", "name": "Lampada", "after": a}]) == ["lamp"]
+    assert r.section(d, "oggetti")["items"][0]["state"] == "ready"
+    assert r.notes(d, [mark])["to_fix"] == []
+
+
+def test_build_publishes_only_what_changes(data, tmp_path):
+    d = r.load(data)
+    items = [{"id": f"o{k}", "name": f"O {k} </script>", "after": pic(tmp_path / f"{k}.png", (k * 20, 9, 9)), "before": pic(tmp_path / f"b{k}.png", (9, k * 20, 9), (10, 7))} for k in range(9)]
+    r.merge(d, "oggetti", items)
+    r.set_section(d, "secondari", counts={"todo": 30, "approved": 10})
+    r.save(d, data)
+    out = str(tmp_path / "pagina")
+    first = r.build(data, out)
+    assert {"index.html", "data.json"} < set(first["publish"]) and len(first["publish"]) == 4
+    page = open(os.path.join(out, "index.html"), encoding="utf-8").read()
+    assert "@@" not in page and "Prova &amp; &lt;gioco&gt;" in page
+    j = json.load(open(os.path.join(out, "data.json"), encoding="utf-8"))
+    sec = {s["id"]: s for s in j["sections"]}
+    assert sec["secondari"]["percent"] == 25 and sec["oggetti"]["counts"] == {"ready": 9}
+    f, w, h, x, y, cw, ch = sec["oggetti"]["items"][4]["before"]
+    assert (cw, ch) == (10, 7) and Image.open(os.path.join(out, f)).convert("RGB").getpixel((x + 3, y + 3)) == (9, 80, 9)
+    r.published(out)
+    assert r.build(data, out)["publish"] == []
+    r.set_section(d, "secondari", counts={"todo": 20, "approved": 20})
+    r.save(d, data)
+    assert r.build(data, out)["publish"] == ["data.json"]
+
+
+def test_command_line(tmp_path):
+    run = lambda *a: subprocess.run([sys.executable, RSTOOL, "report", *a], cwd=tmp_path, capture_output=True, text=True)  # noqa: E731
+    assert run("init", "--title", "Prova").returncode == 0
+    pic(tmp_path / "x.png", "green")
+    (tmp_path / "i.json").write_text(json.dumps([{"id": "x", "name": "X", "after": "x.png"}]))
+    q = run("items", "oggetti", "i.json")
+    assert q.returncode == 0, q.stderr
+    assert run("set", "musiche", "--goal", "Sei brani", "--count", "approved=5", "ready=1").returncode == 0
+    assert "| Musiche | 98% | 1 da guardare, 5 approvati |" in run("table").stdout
+    assert run("build").returncode == 0 and (tmp_path / "report/pagina/data.json").exists()

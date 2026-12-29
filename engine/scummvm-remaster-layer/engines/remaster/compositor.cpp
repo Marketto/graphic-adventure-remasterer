@@ -116,6 +116,10 @@ Compositor::~Compositor() {
 }
 
 void Compositor::setPalette(const byte *rgb, uint start, uint num) {
+	// colour cycling engines set the whole palette at every tick, changed or not
+	if (start < 256 && _palSet && !memcmp(&_curPal[start * 3], rgb, MIN<uint>(num, 256 - start) * 3))
+		return;
+	_palSet = true;
 	for (uint i = start; i < start + num && i < 256; i++) {
 		_curPal[i * 3] = rgb[(i - start) * 3];
 		_curPal[i * 3 + 1] = rgb[(i - start) * 3 + 1];
@@ -281,11 +285,11 @@ void Compositor::beginScene(int bbW, int bbH) {
 	_texts.clear();
 	if (_idW != bbW || _idH != bbH) {
 		delete[] _ids;
-		_ids = new uint32[bbW * bbH];
+		_ids = new uint32[bbW * bbH * 2];
 		_idW = bbW;
 		_idH = bbH;
 	}
-	memset(_ids, 0, bbW * bbH * sizeof(uint32));
+	memset(_ids, 0, bbW * bbH * 2 * sizeof(uint32));
 }
 
 void Compositor::clearIds(const Common::Rect &r) {
@@ -293,8 +297,10 @@ void Compositor::clearIds(const Common::Rect &r) {
 		return;
 	Common::Rect c(r);
 	c.clip(Common::Rect(_idW, _idH));
-	for (int y = c.top; y < c.bottom; y++)
+	for (int y = c.top; y < c.bottom; y++) {
 		memset(_ids + y * _idW + c.left, 0, c.width() * sizeof(uint32));
+		memset(under() + y * _idW + c.left, 0, c.width() * sizeof(uint32));
+	}
 }
 
 Compositor::Sprite *Compositor::loadSprite(uint32 key, const SpriteEntry &e) {
@@ -328,6 +334,85 @@ Compositor::Sprite *Compositor::loadSprite(uint32 key, const SpriteEntry &e) {
 	return spr;
 }
 
+void Compositor::fillShape(Sprite *spr, const byte *pixels, int pitch, byte transparent) const {
+	const int w = spr->w, h = spr->h, S = _scale;
+	byte any = transparent;
+	for (int i = 0; i < w * h && any == transparent; i++)
+		any = pixels[i / w * pitch + i % w];
+	if (any == transparent)
+		return;
+	spr->shape.resize(w * h);
+	for (int y = 0; y < h; y++) {
+		const byte *row = pixels + y * pitch;
+		for (int x = 0; x < w; x++) {
+			byte &out = spr->shape[y * w + x];
+			out = row[x];
+			if (out != transparent)
+				continue;
+			uint32 a = 0;
+			for (int k = 0; k < S * S; k++)
+				a = MAX(a, spr->px[(y * S + k / S) * w * S + x * S + k % S] >> 24);
+			if (a < 16)
+				continue;
+			// the palette effects follow the nearest pixel of the row
+			out = any;
+			for (int d = 1; d < w; d++) {
+				if (x - d >= 0 && row[x - d] != transparent) {
+					out = row[x - d];
+					break;
+				}
+				if (x + d < w && row[x + d] != transparent) {
+					out = row[x + d];
+					break;
+				}
+			}
+		}
+	}
+}
+
+void Compositor::lightSprite(Sprite *spr) const {
+	// per component: how much brighter the scene's palette has the colours of the sprite
+	const byte *ref = _pack.spritePalette(spr->pal);
+	uint32 light = 0;
+	for (int c = 0; c < 3; c++) {
+		int a = 0, b = 0;
+		for (int i = 0; i < 256; i++) {
+			if (spr->used[i >> 5] & (1u << (i & 31))) {
+				a += ref[i * 3 + c];
+				b += _bgPal[i * 3 + c];
+			}
+		}
+		int f = a ? CLIP(b * 128 / a, 48, 160) : 128;
+		if (ABS(f - 128) < 5)
+			f = 128;
+		light = (light << 8) | f;
+	}
+	if (light == spr->light)
+		return;
+	spr->light = light;
+	if (spr->painted.empty())
+		spr->painted = spr->px;
+	const uint32 lr = light >> 16, lg = (light >> 8) & 0xff, lb = light & 0xff;
+	for (uint i = 0; i < spr->px.size(); i++) {
+		const uint32 p = spr->painted[i];
+		spr->px[i] = (p & 0xff000000) | (MIN<uint32>(255, (((p >> 16) & 0xff) * lr) >> 7) << 16) |
+			(MIN<uint32>(255, (((p >> 8) & 0xff) * lg) >> 7) << 8) | MIN<uint32>(255, ((p & 0xff) * lb) >> 7);
+	}
+}
+
+void Compositor::spriteModes(Slot &sl) const {
+	if (sl.spr->roomLight)
+		lightSprite(sl.spr);
+	// lit by the scene: only what changed since it was entered (fades, gray view) is left to apply
+	computeModes(sl.spr->roomLight ? _bgPal : _pack.spritePalette(sl.spr->pal), sl.mode, sl.factor);
+}
+
+const byte *Compositor::slotShape(uint32 slot) const {
+	if (_classic || !slot || slot >= _slots.size() || _slots[slot].spr->shape.empty())
+		return nullptr;
+	return &_slots[slot].spr->shape[0];
+}
+
 uint32 Compositor::spriteSlot(const byte *pixels, int w, int h, int pitch, byte transparent) {
 	if (!_ids || w <= 0 || h <= 0 || w >= 1024 || h >= 1024)
 		return 0;
@@ -352,13 +437,16 @@ uint32 Compositor::spriteSlot(const byte *pixels, int w, int h, int pitch, byte 
 						if (c != transparent)
 							spr->used[c >> 5] |= 1u << (c & 31);
 					}
+				spr->roomLight = e->roomLight;
+				if (e->freeform)
+					fillShape(spr, pixels, pitch, transparent);
 			}
 		}
 		const byte *ref = spr ? _pack.spritePalette(spr->pal) : nullptr;
 		if (spr && ref) {
 			Slot sl;
 			sl.spr = spr;
-			computeModes(ref, sl.mode, sl.factor);
+			spriteModes(sl);
 			bool ok = true;
 			for (int i = 0; i < 256 && ok; i++)
 				if ((spr->used[i >> 5] & (1u << (i & 31))) && sl.mode[i] == kLowRes)
@@ -468,47 +556,108 @@ void Compositor::drawTexts(int originX) {
 // Composition
 // ---------------------------------------------------------------------------
 
-void Compositor::scaleIndices(const Graphics::Surface &bb, int x0, int y0, int w, int h) {
+void Compositor::scaleRow(const Graphics::Surface &bb, int x0, int y0, int y, int from, int to) {
 	const int S = _scale;
-	_scaledW = w * S;
-	_scaled.resize(_scaledW * h * S);
-	for (int y = 0; y < h; y++) {
-		int sy = y0 + y;
-		const byte *row = (const byte *)bb.getBasePtr(0, sy);
-		const byte *up = (const byte *)bb.getBasePtr(0, MAX(0, sy - 1));
-		const byte *dn = (const byte *)bb.getBasePtr(0, MIN(bb.h - 1, sy + 1));
-		byte *d0 = &_scaled[(y * S) * _scaledW];
-		for (int x = 0; x < w; x++) {
-			int sx = x0 + x;
-			int xl = MAX(0, sx - 1), xr = MIN(bb.w - 1, sx + 1);
-			byte E = row[sx], B = up[sx], D = row[xl], F = row[xr], H = dn[sx];
-			byte *p = d0 + x * S;
-			if (S == 2) {
-				bool c = (B != H && D != F);
-				p[0] = (c && D == B) ? D : E;
-				p[1] = (c && B == F) ? F : E;
-				p[_scaledW] = (c && D == H) ? D : E;
-				p[_scaledW + 1] = (c && H == F) ? F : E;
-			} else if (S == 3) {
-				byte A = up[xl], C = up[xr], G = dn[xl], I = dn[xr];
-				if (B != H && D != F) {
-					p[0] = (D == B) ? D : E;
-					p[1] = ((D == B && E != C) || (B == F && E != A)) ? B : E;
-					p[2] = (B == F) ? F : E;
-					p[_scaledW] = ((D == B && E != G) || (D == H && E != A)) ? D : E;
-					p[_scaledW + 1] = E;
-					p[_scaledW + 2] = ((B == F && E != I) || (H == F && E != C)) ? F : E;
-					p[2 * _scaledW] = (D == H) ? D : E;
-					p[2 * _scaledW + 1] = ((D == H && E != I) || (H == F && E != G)) ? H : E;
-					p[2 * _scaledW + 2] = (H == F) ? F : E;
-				} else {
-					for (int j = 0; j < 3; j++)
-						memset(p + j * _scaledW, E, 3);
-				}
+	int sy = y0 + y;
+	const byte *row = (const byte *)bb.getBasePtr(0, sy);
+	const byte *up = (const byte *)bb.getBasePtr(0, MAX(y0, sy - 1));	// only what is on screen is looked at
+	const byte *dn = (const byte *)bb.getBasePtr(0, MIN(y0 + (int)_redo.size() - 1, sy + 1));
+	byte *d0 = &_scaled[(y * S) * _scaledW];
+	for (int x = from; x < to; x++) {
+		int sx = x0 + x;
+		int xl = MAX(x0, sx - 1), xr = MIN(x0 + _scaledW / S - 1, sx + 1);
+		byte E = row[sx], B = up[sx], D = row[xl], F = row[xr], H = dn[sx];
+		byte *p = d0 + x * S;
+		if (S == 2) {
+			bool c = (B != H && D != F);
+			p[0] = (c && D == B) ? D : E;
+			p[1] = (c && B == F) ? F : E;
+			p[_scaledW] = (c && D == H) ? D : E;
+			p[_scaledW + 1] = (c && H == F) ? F : E;
+		} else if (S == 3) {
+			byte A = up[xl], C = up[xr], G = dn[xl], I = dn[xr];
+			if (B != H && D != F) {
+				p[0] = (D == B) ? D : E;
+				p[1] = ((D == B && E != C) || (B == F && E != A)) ? B : E;
+				p[2] = (B == F) ? F : E;
+				p[_scaledW] = ((D == B && E != G) || (D == H && E != A)) ? D : E;
+				p[_scaledW + 1] = E;
+				p[_scaledW + 2] = ((B == F && E != I) || (H == F && E != C)) ? F : E;
+				p[2 * _scaledW] = (D == H) ? D : E;
+				p[2 * _scaledW + 1] = ((D == H && E != I) || (H == F && E != G)) ? H : E;
+				p[2 * _scaledW + 2] = (H == F) ? F : E;
 			} else {
-				for (int j = 0; j < S; j++)
-					memset(p + j * _scaledW, E, S);
+				for (int j = 0; j < 3; j++)
+					memset(p + j * _scaledW, E, 3);
 			}
+		} else {
+			for (int j = 0; j < S; j++)
+				memset(p + j * _scaledW, E, S);
+		}
+	}
+}
+
+void Compositor::findChanges(const Graphics::Surface &bb, int colMin, int scrollY, int cols, int rows, bool all) {
+	const int n = cols * rows;
+	if ((int)_prevBb.size() != n || (int)_prevIds.size() != n * 2) {
+		_prevBb.resize(n);
+		_prevIds.resize(n * 2);
+		all = true;
+	}
+	// slots are numbered again at every frame: the same id can mean another sprite
+	bool moved = false;
+	Common::Array<bool> same(_slots.size());
+	for (uint i = 1; i < _slots.size(); i++) {
+		same[i] = i < _prevSlots.size() && _prevSlots[i] == _slots[i].spr;
+		moved |= !same[i];
+	}
+	Common::Array<Span> own(rows);
+	for (int y = 0; y < rows; y++) {
+		Span &o = own[y];
+		o.from = cols;
+		o.to = 0;
+		const byte *p = (const byte *)bb.getBasePtr(colMin, scrollY + y);
+		byte *q = &_prevBb[y * cols];
+		if (memcmp(p, q, cols)) {
+			for (int x = 0; x < cols; x++)
+				if (p[x] != q[x]) {
+					o.from = MIN(o.from, x);
+					o.to = x + 1;
+				}
+			memcpy(q, p, cols);
+		}
+		for (int k = 0; k < 2; k++) {
+			static const uint32 none = 0;
+			const bool have = _ids && scrollY + y < _idH && colMin + cols <= _idW;
+			const uint32 *i = have ? _ids + (k * _idH + scrollY + y) * _idW + colMin : &none;
+			uint32 *j = &_prevIds[(k * rows + y) * cols];
+			if (have && !moved && !memcmp(i, j, cols * sizeof(uint32)))
+				continue;
+			for (int x = 0; x < cols; x++) {
+				const uint32 id = have ? i[x] : 0;
+				if (id != j[x] || (id && id < kUnder && !same[id >> 20])) {
+					o.from = MIN(o.from, x);
+					o.to = MAX(o.to, x + 1);
+				}
+				j[x] = id;
+			}
+		}
+	}
+	_prevSlots.resize(_slots.size());
+	for (uint i = 1; i < _slots.size(); i++)
+		_prevSlots[i] = _slots[i].spr;
+
+	// the upscaling looks one pixel around
+	_redo.resize(rows);
+	for (int y = 0; y < rows; y++) {
+		Span &r = _redo[y];
+		r.from = all ? 0 : cols;
+		r.to = all ? cols : 0;
+		for (int k = MAX(0, y - 1); k <= MIN(rows - 1, y + 1) && !all; k++) {
+			if (own[k].from >= own[k].to)
+				continue;
+			r.from = MIN(r.from, MAX(0, own[k].from - 1));
+			r.to = MAX(r.to, MIN(cols, own[k].to + 1));
 		}
 	}
 }
@@ -526,6 +675,25 @@ uint32 Compositor::hdPixel(uint32 argb, byte mode, uint16 factor) const {
 	return _fmt.RGBToColor(r, g, b);
 }
 
+/** the picture of sprite pixel id, sub-pixel (i, j), over out; idx: the 8-bit pixel shown there */
+uint32 Compositor::blendSprite(uint32 out, uint32 id, byte idx, int i, int j) const {
+	const Slot &sl = _slots[id >> 20];
+	const byte m = sl.mode[idx];
+	if (m == kLowRes)
+		return out;
+	const int S = _scale, x = (id >> 10) & 1023, y = id & 1023;
+	const uint32 p = sl.spr->px[(y * S + j) * (sl.spr->w * S) + x * S + i];
+	const int a = p >> 24;
+	if (!a)
+		return out;
+	const uint32 hp = hdPixel(p, m, sl.factor[idx]);
+	if (a >= 255)
+		return hp;
+	byte r, g, b;
+	_fmt.colorToRGB(hp, r, g, b);
+	return blend(_fmt, out, r, g, b, a);
+}
+
 const Graphics::Surface &Compositor::compose(const Graphics::Surface &bb, int scrollX256, int scrollY) {
 	const int S = _scale;
 	const int L = _maxExtL, R = _maxExtR;
@@ -534,10 +702,11 @@ const Graphics::Surface &Compositor::compose(const Graphics::Surface &bb, int sc
 		_frame.free();
 		_frame.create(viewW * S, _screenH * S, _fmt);
 	}
-	_frame.fillRect(Common::Rect(_frame.w, _frame.h), _fmt.RGBToColor(0, 0, 0));
 	const int sx = scrollX256 >> 8;
 
 	if (_classic) {
+		_redoAll = true;	// for the next remastered frame
+		_frame.fillRect(Common::Rect(_frame.w, _frame.h), _fmt.RGBToColor(0, 0, 0));
 		// the original frame, sharp pixels, centred in 4:3
 		for (int y = 0; y < _screenH && scrollY + y < bb.h; y++) {
 			const byte *src = (const byte *)bb.getBasePtr(0, scrollY + y);
@@ -554,10 +723,11 @@ const Graphics::Surface &Compositor::compose(const Graphics::Surface &bb, int sc
 				}
 			}
 		}
-		return finish();
+		return finish(true);
 	}
 
 	if (_modesDirty) {
+		_redoAll = true;
 		computeModes(_bgPal, _mode, _factor);
 		_modesDirty = false;
 		// the side areas have no palette: follow what most background colours do
@@ -577,7 +747,7 @@ const Graphics::Surface &Compositor::compose(const Graphics::Surface &bb, int sc
 			_wideFactor = sum[kGray] / n[kGray];
 		}
 		for (uint i = 1; i < _slots.size(); i++)
-			computeModes(_pack.spritePalette(_slots[i].spr->pal), _slots[i].mode, _slots[i].factor);
+			spriteModes(_slots[i]);
 	}
 
 	// which back buffer column feeds each output column (-1: outside, use the wide picture)
@@ -598,8 +768,22 @@ const Graphics::Surface &Compositor::compose(const Graphics::Surface &bb, int sc
 		}
 	}
 	int rows = MIN(_screenH, bb.h - scrollY);
-	if (colMax >= colMin && rows > 0)
-		scaleIndices(bb, colMin, scrollY, colMax - colMin + 1, rows);
+	const int cols = MAX(0, colMax - colMin + 1);
+	const int key[6] = { viewLeft, sub, scrollY, bb.w, cols, rows };
+	const bool all = _redoAll || !_texts.empty() || memcmp(key, _prevKey, sizeof(key));
+	memcpy(_prevKey, key, sizeof(key));
+	_redoAll = !_texts.empty();		// texts are drawn on the frame: clean it next time
+	if (all)
+		_frame.fillRect(Common::Rect(_frame.w, _frame.h), _fmt.RGBToColor(0, 0, 0));
+	if (cols > 0 && rows > 0) {
+		findChanges(bb, colMin, scrollY, cols, rows, all);
+		_scaledW = cols * S;
+		_scaled.resize(_scaledW * rows * S);
+		for (int y = 0; y < rows; y++)
+			scaleRow(bb, colMin, scrollY, y, _redo[y].from, _redo[y].to);
+	} else {
+		_redo.clear();
+	}
 
 	const bool hasHD = _hdBg.getPixels() != nullptr;
 	const bool hasWide = _wideBg.getPixels() != nullptr;
@@ -607,13 +791,21 @@ const Graphics::Surface &Compositor::compose(const Graphics::Surface &bb, int sc
 
 	for (int Y = 0; Y < rows * S; Y++) {
 		const int y = Y / S, jy = Y % S;
+		int X0 = 0, X1 = _frame.w;
+		if (!all) {
+			if (_redo.empty() || _redo[y].from >= _redo[y].to)
+				continue;
+			X0 = MAX(0, (colMin - viewLeft + _redo[y].from) * S - sub);
+			X1 = MIN<int>(_frame.w, (colMin - viewLeft + _redo[y].to) * S - sub);
+		}
 		const int by = scrollY + y;
 		const byte *bbRow = (const byte *)bb.getBasePtr(0, by);
 		const int bgy = by - _bgY;
 		const byte *ob = (hasHD && bgy >= 0 && bgy < _origBg.h) ? (const byte *)_origBg.getBasePtr(0, bgy) : nullptr;
 		const uint32 *hdRow = ob ? (const uint32 *)_hdBg.getBasePtr(0, bgy * S + jy) : nullptr;
 		const uint32 *idRow = (_ids && by < _idH) ? _ids + by * _idW : nullptr;
-		for (int X = 0; X < _frame.w; X++) {
+		const uint32 *underRow = idRow ? idRow + _idW * _idH : nullptr;
+		for (int X = X0; X < X1; X++) {
 			const int hx = X + sub;
 			const int c = hx / S, j = hx % S;
 			const int col = viewLeft + c;
@@ -638,22 +830,19 @@ const Graphics::Surface &Compositor::compose(const Graphics::Surface &bb, int sc
 				// 1. remastered sprite on top
 				uint32 id = idRow ? idRow[col] : 0;
 				if (id) {
-					const Slot &sl = _slots[id >> 20];
-					byte m = sl.mode[idx];
-					if (m != kLowRes) {
-						int ssx = (id >> 10) & 1023, ssy = id & 1023;
-						uint32 p = sl.spr->px[(ssy * S + jy) * (sl.spr->w * S) + ssx * S + j];
-						int a = p >> 24;
-						if (a) {
-							uint32 hp = hdPixel(p, m, sl.factor[idx]);
-							if (a >= 255) {
-								out = hp;
-							} else {
-								byte r, g, b;
-								_fmt.colorToRGB(hp, r, g, b);
-								out = blend(_fmt, out, r, g, b, a);
-							}
-						}
+					// what shows through its soft edges: the pixel below, not its own upscaled one
+					const uint32 below = underRow[col];
+					const bool plain = below >= kUnder;
+					const byte bidx = plain ? below & 0xff : 0;
+					if (_slots[id >> 20].mode[idx] != kLowRes) {
+						const bool inBg = ob && bgx >= 0 && bgx < hdW && _mode[ob[bgx]] != kLowRes;
+						if (inBg && (!plain || ob[bgx] == bidx))
+							out = hdPixel(hdRow[bgx * S + j], _mode[ob[bgx]], _factor[ob[bgx]]);
+						else if (plain)
+							out = _palPixel[bidx];
+						if (below && !plain)
+							out = blendSprite(out, below, idx, j, jy);
+						out = blendSprite(out, id, idx, j, jy);
 					}
 				}
 			}
@@ -664,7 +853,7 @@ const Graphics::Surface &Compositor::compose(const Graphics::Surface &bb, int sc
 		}
 	}
 	drawTexts((sx - viewLeft) * S - sub);
-	return finish();
+	return finish(all);
 }
 
 void Compositor::setAspect(float pixelAspect) {
@@ -684,26 +873,45 @@ int Compositor::sideExtension(int screenW, int screenH, float pixelAspect, float
 	return MAX(0, side);
 }
 
-const Graphics::Surface &Compositor::finish() {
-	if (!_outH)
-		return _frame;
-	if (_out.w != _frame.w || _out.h != _outH) {
+const Graphics::Surface &Compositor::finish(bool all) {
+	const int S = _scale, h = _outH ? _outH : _frame.h;
+	if (_outH && (_out.w != _frame.w || _out.h != _outH)) {
 		_out.free();
 		_out.create(_frame.w, _outH, _fmt);
+		all = true;
 	}
-	stretchRows(_frame, _out);
+	_changed = Common::Pair<int, int>(0, h);
+	if (!all) {
+		int first = 0, last = _redo.size();
+		while (first < last && _redo[first].from >= _redo[first].to)
+			first++;
+		while (last > first && _redo[last - 1].from >= _redo[last - 1].to)
+			last--;
+		if (first == last)
+			_changed = Common::Pair<int, int>(0, 0);
+		else
+			_changed = Common::Pair<int, int>((int)((int64)first * S * h / _frame.h), (int)(((int64)last * S * h + _frame.h - 1) / _frame.h));
+	}
+	if (!_outH)
+		return _frame;
+	stretchRows(_frame, _out, all);
 	return _out;
 }
 
-void Compositor::stretchRows(const Graphics::Surface &src, Graphics::Surface &dst) const {
+void Compositor::stretchRows(const Graphics::Surface &src, Graphics::Surface &dst, bool all) const {
 	// area filter on rows: output row Y covers the source rows [Y * sh / dh, (Y + 1) * sh / dh),
 	// computed exactly in units of 1/dh; every source row weighs the same in the result
 	const int sh = src.h, dh = dst.h, w = MIN(src.w, dst.w);
 	const bool wide = _fmt.bytesPerPixel == 4;
 	Common::Array<uint32> acc(w * 4);
-	for (int Y = 0; Y < dh; Y++) {
+	for (int Y = _changed.first; Y < _changed.second; Y++) {
 		const int64 lo = (int64)Y * sh, hi = (int64)(Y + 1) * sh;
 		const int r0 = (int)(lo / dh), r1 = (int)MIN<int64>((hi + dh - 1) / dh, sh);
+		bool redo = all;
+		for (int r = r0 / _scale; r <= (r1 - 1) / _scale && r < (int)_redo.size() && !redo; r++)
+			redo = _redo[r].from < _redo[r].to;
+		if (!redo)
+			continue;
 		if (r1 - r0 == 1) {
 			memcpy(dst.getBasePtr(0, Y), src.getBasePtr(0, r0), w * _fmt.bytesPerPixel);
 			continue;

@@ -14,8 +14,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import importlib
 
-_MODULES = ("assets related refpack pose decal walk trainset lighting klein audio audio_midi audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
-            "loading manual plan platforms playthrough progress project qa rawframe recipe release review style regia text theme timing "
+_MODULES = ("assets related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
+            "loading manual plan platforms playthrough progress project qa rawframe recipe release report review style regia text theme timing "
             "transcribe usage video voice voiceref voiceseg widescreen").split()
 
 
@@ -52,10 +52,10 @@ def out(obj):
     print(json.dumps(obj, ensure_ascii=False, indent=2))
 
 
-def _friendly(fn, *args):
+def _friendly(fn, *args, **kw):
     """Expected problems (missing optional dependency, bad input) as a one-line message."""
     try:
-        return fn(*args)
+        return fn(*args, **kw)
     except (RuntimeError, ValueError) as e:
         sys.exit(f"errore: {e}")
 
@@ -365,6 +365,15 @@ def main(argv=None):
     x = sg.add_parser("walk", help="ciclo di camminata in tutte le direzioni dai disegni approvati: un solo movimento 3D, fotogrammi a piacere")
     x.add_argument("spec"); x.add_argument("--out", required=True); x.add_argument("--frames", type=int, default=24)
     x.add_argument("--only", nargs="*", help="solo queste viste"); x.set_defaults(fn=lambda a: out(walk.render(a.spec, a.out, a.frames, a.only)))
+    x = sg.add_parser("pack-frames", help="mette i fotogrammi ridisegnati nel pacchetto al posto degli originali, con sagoma propria e luce della scena")
+    x.add_argument("spec", help="references/fotogrammi.example.json"); x.add_argument("--out", required=True, help="remaster/gfx/spr: l'indice esistente si aggiorna")
+    x.set_defaults(fn=lambda a: out(_friendly(framepack.pack, a.spec, a.out)))
+    x = sg.add_parser("pack-small", help="versione lontana di un personaggio, ricavata dai disegni grandi approvati")
+    x.add_argument("spec", help="JSON {groups: [{name, frames: [{raw, big}]}]}"); x.add_argument("--drawings", required=True, help="cartella dei disegni piccoli")
+    x.add_argument("--out", required=True, help="remaster/gfx/spr"); x.set_defaults(fn=lambda a: out(_friendly(framepack.small, a.spec, a.drawings, a.out)))
+    x = sg.add_parser("pack-fill", help="aggiunge al pacchetto i fotogrammi ingranditi che mancano, senza toccare quelli già presenti")
+    x.add_argument("raw", help="cartella degli originali <chiave>.raw"); x.add_argument("hd", help="cartella degli ingranditi <chiave>.png")
+    x.add_argument("--out", required=True, help="remaster/gfx/spr"); x.set_defaults(fn=lambda a: out(_friendly(framepack.fill, a.raw, a.hd, a.out)))
     x = sg.add_parser("train-set", help="raccoglie le immagini approvate e bocciate nelle revisioni per addestrare un modello su misura")
     x.add_argument("spec"); x.add_argument("--out", required=True); x.add_argument("--size", type=int, default=1024)
     x.set_defaults(fn=lambda a: out(trainset.build(a.spec, a.out, a.size)))
@@ -374,6 +383,11 @@ def main(argv=None):
     x = sg.add_parser("tone", help="riporta i toni lenti dell'originale su un fondale ridisegnato")
     x.add_argument("new"); x.add_argument("ref", help="originale ingrandito"); x.add_argument("--out", required=True)
     x.add_argument("--strength", type=float, default=.7); x.set_defaults(fn=lambda a: out(lighting.tone(a.new, a.ref, a.out, a.strength)))
+    x = sg.add_parser("faithful", help="ridisegno senza libertà: colori e contenuto dell'originale, tratto nuovo solo dove le forme coincidono")
+    x.add_argument("new"); x.add_argument("ref", help="originale ingrandito"); x.add_argument("--out", required=True)
+    x.add_argument("--low", type=float, default=.09, help="differenza sotto cui resta il ridisegno"); x.add_argument("--high", type=float, default=.15, help="differenza sopra cui torna l'originale")
+    x.add_argument("--restore", nargs="*", default=[], metavar="X0,Y0,X1,Y1", help="zone da riprendere dall'originale, in frazioni dell'immagine")
+    x.set_defaults(fn=lambda a: out(lighting.faithful(a.new, a.ref, a.out, a.low, a.high, restore=[[float(v) for v in z.split(",")] for z in a.restore])))
     x = sg.add_parser("match-colors", help="riporta i colori di una posa a quelli della posa approvata, materiale per materiale")
     x.add_argument("new"); x.add_argument("ref"); x.add_argument("--colors", nargs="+", required=True, help="es. '#4a90b6' '#fb803d'")
     x.add_argument("--out", required=True); x.add_argument("--reach", type=float, default=60)
@@ -522,6 +536,10 @@ def main(argv=None):
     x.add_argument("spec", help="JSON: title, items (id, label, note, variants; facoltativi group = titolo sopra la voce, details = testo da aprire, es. un diff)")
     x.add_argument("--out", default="review/scelte.html"); x.add_argument("--title")
     x.set_defaults(fn=lambda a: out(review.choice_page(a.spec, a.out, a.title)))
+    x = sg.add_parser("listen", help="pagina d'ascolto (anche da telefono): più versioni audio, giudizio, difetti e nota per ognuna")
+    x.add_argument("spec", help="JSON: title, intro, round, tags, groups [{id, title, text, versions [{id, label, note, file}]}]")
+    x.add_argument("--out", default="review/ascolto", help="cartella: index.html e audio/")
+    x.set_defaults(fn=lambda a: out(_friendly(review.listen_page, a.spec, a.out)))
 
     s = g.add_parser("text", help="copione, correzioni, traduzioni")
     sg = s.add_subparsers(dest="action", required=True)
@@ -578,6 +596,38 @@ def main(argv=None):
     x.add_argument("--default-rate", type=int, default=11025); x.add_argument("--raw-format", default="u8")
     x.add_argument("--lossless", action="store_true", help="FLAC da livellare poi con normalize + mix")
     x.set_defaults(fn=lambda a: out(audio.sfx_batch(a.dir, a.out, a.rates, a.default_rate, a.raw_format, lossless=a.lossless)))
+    x = sg.add_parser("midi-arrange", help="assegna strumenti e raddoppi alle tracce di un MIDI, senza inventare note")
+    x.add_argument("mid"); x.add_argument("--parts", required=True, help='JSON {traccia: [{"program": gm, "volume", "pan", "octave", "reverb"}]}')
+    x.add_argument("--out", required=True)
+    x.set_defaults(fn=lambda a: out(_friendly(audio_midi.arrange, a.mid, a.out, _json(a.parts))))
+    x = sg.add_parser("notes-heard", help="quante note del MIDI restano riconoscibili in una registrazione (cover di un modello, riarrangiamento)")
+    x.add_argument("mid"); x.add_argument("audio", nargs="+", help="il primo è il riferimento: un rendering del MIDI")
+    x.add_argument("--start", type=float, default=0.0, help="inizio nel MIDI; gli audio partono da li'"); x.add_argument("--duration", type=float, default=30.0)
+    x.add_argument("--limit", type=float, default=0.15, help="calo ammesso per traccia rispetto al riferimento")
+    x.set_defaults(fn=lambda a: out(_friendly(audio_midi.heard, a.mid, a.audio, a.start, a.duration, a.limit)))
+    x = sg.add_parser("restyle", help="ripassata del timbro con ACE-Step 1.5 locale (acestep.cpp), a pezzi, su un brano già reso dalle note")
+    x.add_argument("src"); x.add_argument("--out", required=True); x.add_argument("--caption", required=True, help="strumenti e stile, in inglese")
+    x.add_argument("--engine", required=True, help="programma ace-synth compilato"); x.add_argument("--models", required=True, help="cartella dei pesi GGUF")
+    x.add_argument("--strength", type=float, default=0.75, help="1 = quasi solo timbro, 0.75 predefinito, 0.5 reinterpreta")
+    x.add_argument("--start", type=float, default=0.0); x.add_argument("--duration", type=float); x.add_argument("--chunk", type=float, default=24.0)
+    x.add_argument("--overlap", type=float, default=2.0); x.add_argument("--seed", type=int, default=1234)
+    x.add_argument("--jobs", type=int, default=1, help="pezzi in parallelo: ~4 GB di memoria l'uno")
+    x.add_argument("--work", help="cartella dei pezzi già fatti: un calcolo interrotto riprende da lì")
+    x.add_argument("--mode", choices=("timbre", "cover"), default="timbre", help="timbre = stesso suono ripulito; cover = tiene melodia e accordi, strumenti nuovi")
+    x.add_argument("--bpm", type=int, default=0); x.add_argument("--key", default="", help='tonalità, es. "A minor"')
+    x.set_defaults(fn=lambda a: out(_friendly(audio_restyle.restyle, a.src, a.out, a.caption, a.engine, a.models, a.strength, a.chunk,
+                                              a.overlap, a.seed, a.jobs, a.start, a.duration, a.work, mode=a.mode, bpm=a.bpm, key=a.key)))
+    x = sg.add_parser("band", help="le note di un MIDI suonate da strumenti veri registrati (SFZ): battiti, accenti, batteria, missaggio")
+    x.add_argument("mid"); x.add_argument("spec", help="JSON: strumenti per traccia, tempo, batteria (vedi audio_band.render)"); x.add_argument("--out", required=True)
+    x.add_argument("--sampler", required=True, help="programma sfizz_render"); x.add_argument("--only", nargs="*", help="solo queste parti, per controllarle")
+    x.set_defaults(fn=lambda a: out(_friendly(audio_band.render, a.mid, a.spec, a.out, a.sampler, a.only)))
+    x = sg.add_parser("loop-file", help="brano per il gioco (OGG) che ricomincia senza stacco, con la riga in music/loops.tsv")
+    x.add_argument("src"); x.add_argument("--out", required=True); x.add_argument("--period", type=float, required=True, help="secondi da un inizio al successivo")
+    x.add_argument("--lead", type=float, default=3.0); x.add_argument("--loops", help="loops.tsv del pacchetto"); x.add_argument("--name")
+    x.set_defaults(fn=lambda a: out(_friendly(audio_band.loop_file, a.src, a.out, a.period, a.lead, a.loops, a.name)))
+    x = sg.add_parser("chain", help="brano più lungo da più esecuzioni dello stesso arrangiamento, unite sulla battuta")
+    x.add_argument("sources", nargs="+"); x.add_argument("--out", required=True); x.add_argument("--period", type=float, required=True, help="secondi da un inizio al successivo, battute intere")
+    x.set_defaults(fn=lambda a: out(_friendly(audio_band.chain, a.sources, a.out, a.period)))
     x = sg.add_parser("midi-diagnose", help="musica MIDI dinamica: note e programmi per canale, confronto tra "
                                             "versioni, distribuzione dell'energia per bande")
     x.add_argument("midi", nargs="*", help="uno o più .mid (versioni dello stesso brano per --compare)")
@@ -658,6 +708,9 @@ def main(argv=None):
     x.add_argument("--retake", type=float, default=1.15); x.add_argument("--codepage", default="auto:cp850")
     x.set_defaults(fn=lambda a: out(voice.estimate(a.source, a.dedupe, a.expand, a.retake, a.codepage,
                                                      cpc=a.credits_per_char)))
+    x = sg.add_parser("phrase", help="scrive nel testo per la voce i legami tra parole (it: raddoppiamento, \"più ggrande\")")
+    x.add_argument("text"); x.add_argument("--lang", default="it"); x.add_argument("--skip", nargs="*", default=[], help="nomi e parole straniere")
+    x.set_defaults(fn=lambda a: out(dict(zip(("text", "joined"), _friendly(phrase.join_words, a.text, a.lang, a.skip)))))
     x = sg.add_parser("speaker-audit", help="chi parla davvero (ritratto mostrato, genere/età della voce, copie per "
                       "ogni personaggio giocabile) prima di un lotto")
     x.add_argument("script"); x.add_argument("--cast", required=True); x.add_argument("--voice-dir")
@@ -708,6 +761,29 @@ def main(argv=None):
     x.add_argument("--cache", help="dove scaricare le anteprime (default: previews/ accanto a --out)")
     x.set_defaults(fn=lambda a: out(_friendly(voiceref.match, a.ref, a.candidates, a.top, a.out, a.cache,
                                               a.measured, a.gender, a.age, a.strict)))
+
+    s = g.add_parser("report", help="report del remaster: una pagina nello stile del gioco, poi cambiano solo i dati")
+    sg = s.add_subparsers(dest="action", required=True)
+    rep = lambda x: x.add_argument("--data", default="report/report.json", help="dati del report nel repository del gioco")  # noqa: E731
+    x = sg.add_parser("init", help="dopo l'analisi e le scelte dell'utente: sezioni e aspetto, tutto ancora da fare"); rep(x)
+    x.add_argument("--title", required=True); x.add_argument("--screens", nargs="*", default=[], help="schermate dei menu del gioco, per i colori")
+    x.add_argument("--theme", help="JSON che corregge il tema: ground, board, paper, ink, accent, second, display, body, frame (line|beads), glyphs")
+    x.add_argument("--force", action="store_true")
+    x.set_defaults(fn=lambda a: out(_friendly(report.init, a.data, a.title, project.load(".") if os.path.exists(project.FILE) else None, a.screens, _json(a.theme) if a.theme else None, a.force)))
+    x = sg.add_parser("set", help="obiettivo, nota e conteggi di una sezione"); rep(x)
+    x.add_argument("section"); x.add_argument("--goal"); x.add_argument("--note"); x.add_argument("--title")
+    x.add_argument("--count", nargs="*", metavar="STATO=N", help="cose solo contate, senza immagine: " + ", ".join(("todo", "doing", "enlarged", "ready", "approved", "fix")))
+    x.set_defaults(fn=cmd_report_set)
+    x = sg.add_parser("items", help="aggiunge o aggiorna gli elementi di una sezione da un JSON"); rep(x)
+    x.add_argument("section"); x.add_argument("items", help="[{id, name, group, state, note, before, after, audio, n}], percorsi relativi al JSON")
+    x.set_defaults(fn=cmd_report_items)
+    x = sg.add_parser("notes", help="segnalazioni dell'utente lette dal database della pagina"); rep(x)
+    x.add_argument("notes", help="JSON [{id, data}]"); x.set_defaults(fn=cmd_report_notes)
+    x = sg.add_parser("table", help="avanzamento per la chat"); rep(x); x.set_defaults(fn=lambda a: print(report.table(report.load(a.data))))
+    x = sg.add_parser("build", help="cartella da pubblicare; dice quali file sono cambiati"); rep(x)
+    x.add_argument("--out", default="report/pagina"); x.set_defaults(fn=lambda a: out(_friendly(report.build, a.data, a.out)))
+    x = sg.add_parser("published", help="dopo la pubblicazione: da qui si contano i cambiamenti")
+    x.add_argument("--out", default="report/pagina"); x.set_defaults(fn=lambda a: out(report.published(a.out)))
 
     s = g.add_parser("ui", help="interfaccia del motore nello stile del gioco")
     sg = s.add_subparsers(dest="action", required=True)
@@ -936,6 +1012,36 @@ def cmd_qa_coverage(a):
         out(res)
     else:
         print(qa.coverage_markdown(res, versions))
+
+
+def cmd_report_set(a):
+    data = report.load(a.data)
+    try:
+        counts = {k: int(v) for k, v in (c.split("=") for c in a.count)} if a.count is not None else None
+    except ValueError:
+        sys.exit("--count: scrivere STATO=N, per esempio todo=12")
+    sec = _friendly(report.set_section, data, a.section, a.goal, a.note, counts, a.title)
+    report.save(data, a.data)
+    out({"section": sec["id"], "counts": report.totals(sec), "percent": report.percent(report.totals(sec))})
+
+
+def cmd_report_items(a):
+    data, items = report.load(a.data), _json(a.items)
+    root, here = os.path.dirname(os.path.abspath(a.data)), os.path.dirname(os.path.abspath(a.items))
+    for i in items:
+        for k in ("before", "after", "audio"):
+            if i.get(k):
+                i[k] = os.path.relpath(i[k] if os.path.isabs(i[k]) else os.path.join(here, i[k]), root)
+    changed = _friendly(report.merge, data, a.section, items, root)
+    report.save(data, a.data)
+    out({"changed": len(changed), "ids": changed[:20], "counts": report.totals(report.section(data, a.section))})
+
+
+def cmd_report_notes(a):
+    data = report.load(a.data)
+    r = _friendly(report.notes, data, _json(a.notes))
+    report.save(data, a.data)
+    out(r)
 
 
 def cmd_progress(a):

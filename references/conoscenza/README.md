@@ -17,6 +17,6 @@ Regole trasversali: `../regole-comuni.md`. Se una nota e una skill divergono, la
 | `grafica/` | `01` ambiente · `02` upscaler · `03` sfondi · `04a-d` bande 16:9 (generazione, controlli, classificazione, proporzione dei pixel) | sfondi e 16:9 |
 | | `05` scritte e insegne · `06` sprite · `07` font · `08` sfondi alti · `09` revisione e costi · `10` controlli · `11` oggetti, icone, puntatori, animazioni · `12` riferimenti incrociati (zoom, ritratti, vestiti) · `13` coerenza tra pose · `14` scene ridisegnate e luci · `15` modello su misura (addestramento, pubblicazione) · `16` animazioni con lo scheletro (camminate) | sprite, testi, revisione |
 | `voci-audio/` | `01a` chi parla e casting · `01b` voce di un'opera d'origine · `01c` regia e tempi · `01d` controllo, crediti, lotti · `01e` chi parla davvero (audit) | doppiaggio |
-| | `02` correzione dei testi · `03a` normalizzazione · `03b` musica in blocchi e MIDI dinamica · `03c` manuale e indizi · `03d` effetti sonori e versi · `03e` musica lineare (riorchestrazione, ibrido col CD) · `04` flusso con agenti | testi, audio, organizzazione |
+| | `02` correzione dei testi · `03a` normalizzazione · `03b` musica in blocchi e MIDI dinamica · `03c` manuale e indizi · `03d` effetti sonori e versi · `05` doppiaggio con modelli locali · `03e` musica lineare (riorchestrazione, ibrido col CD) · `04` flusso con agenti | testi, audio, organizzazione |
 
 Ogni cartella ha `errori-da-non-ripetere.md`: leggilo prima di iniziare quell'area.

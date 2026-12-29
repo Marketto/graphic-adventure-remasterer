@@ -89,6 +89,7 @@ Layer::Layer(const Desc &desc, AssetPack *pack, int scale, const Graphics::Pixel
 	_widescreen = confBool("remaster_widescreen", true);
 	_smooth = confBool("remaster_smooth", true);
 	_voices = confBool("remaster_voices", true);
+	_musicOn = confBool("remaster_music", true);
 	_toggleKey = ConfMan.hasKey("remaster_toggle_key") ? CLIP(ConfMan.getInt("remaster_toggle_key"), 1, 12) : 8;
 	memset(_pal, 0, sizeof(_pal));
 
@@ -121,6 +122,7 @@ Layer::Layer(const Desc &desc, AssetPack *pack, int scale, const Graphics::Pixel
 
 Layer::~Layer() {
 	stopVoice();
+	stopMusic();
 	if (_textDump) {
 		_textDump->finalize();
 		delete _textDump;
@@ -136,6 +138,7 @@ void Layer::setClassic(bool c) {
 		show(_scrollTo << 8);
 	if (c)
 		stopVoice();
+	updateMusic();
 }
 
 void Layer::toggle() {
@@ -173,6 +176,7 @@ void Layer::setBackground(const Common::String &scene, const Graphics::Surface &
 void Layer::beginScene(int bbW, int bbH) {
 	_comp->beginScene(bbW, bbH);
 	_ids = _comp->ids();
+	_under = _comp->under();
 	_idW = _comp->idPitch();
 	_idH = bbH;
 	_slot = 0;
@@ -210,8 +214,12 @@ bool Layer::addText(int f, int x, int y, const Common::String &s, byte color, by
 void Layer::show(int scrollX256) {
 	if (!_bb)
 		return;
+	const uint32 start = g_system->getMillis();
 	const Graphics::Surface &out = _comp->compose(*_bb, scrollX256, _scrollY);
-	g_system->copyRectToScreen(out.getPixels(), out.pitch, 0, 0, out.w, out.h);
+	debug(3, "Remaster: frame composed in %u ms", g_system->getMillis() - start);
+	const Common::Pair<int, int> rows = _comp->changedRows();
+	if (rows.first < rows.second)
+		g_system->copyRectToScreen(out.getBasePtr(0, rows.first), out.pitch, 0, rows.first, out.w, rows.second - rows.first);
 	g_system->updateScreen();
 }
 
@@ -282,6 +290,19 @@ void Layer::warpMouse(int x, int y) {
 	g_system->warpMouse(p.x, p.y);
 }
 
+void Layer::setCursor(const byte *pixels, int w, int h, int hotX, int hotY, byte keyColor) {
+	const int S = scale(), ow = w * S;
+	const int oh = MAX<int>(1, (h * _comp->outputHeight() + _desc.screenH / 2) / _desc.screenH);
+	Common::Array<byte> big(ow * oh);
+	for (int y = 0; y < oh; y++) {
+		const byte *row = pixels + y * h / oh * w;
+		for (int x = 0; x < ow; x++)
+			big[y * ow + x] = row[x / S];
+	}
+	const Graphics::PixelFormat clut8 = Graphics::PixelFormat::createFormatCLUT8();
+	CursorMan.replaceCursor(&big[0], ow, oh, hotX * S + S / 2, (hotY * 2 + 1) * oh / (h * 2), keyColor, &clut8);
+}
+
 // ---------------------------------------------------------------------------
 
 Common::String Layer::text(const Common::String &original, const char *kind, const char *location, const char *speaker, int boxW) {
@@ -294,6 +315,47 @@ Common::String Layer::text(const Common::String &original, const char *kind, con
 		return original;
 	Common::U32String u(utf8.c_str(), Common::kUtf8);
 	return u.encode(_desc.codePage);
+}
+
+bool Layer::playMusic(const Common::String &name) {
+	stopMusic();
+	uint32 from, to;
+	Common::String base = _musicOn ? _pack->musicPath(name, from, to) : Common::String();
+	if (base.empty())
+		return false;
+	Audio::SeekableAudioStream *stream = Audio::SeekableAudioStream::openStreamFile(Common::Path(base, '/'));
+	if (!stream) {
+		warning("Remaster: cannot decode %s", base.c_str());
+		return false;
+	}
+	// the opening is heard once, then only from..to repeats
+	const Audio::Timestamp start(from, stream->getRate()), end(to, stream->getRate());
+	Audio::AudioStream *loop;
+	if (start < end && end <= stream->getLength())
+		loop = new Audio::SubLoopingAudioStream(stream, 0, start, end);
+	else
+		loop = Audio::makeLoopingAudioStream(stream, 0);
+	g_system->getMixer()->playStream(Audio::Mixer::kMusicSoundType, &_music, loop);
+	debug(1, "Remaster: music %s, repeats %u-%u ms", name.c_str(), from, to);
+	updateMusic();
+	return true;
+}
+
+void Layer::stopMusic() {
+	g_system->getMixer()->stopHandle(_music);
+}
+
+void Layer::pauseMusic(bool pause) {
+	_musicPaused = pause;
+	updateMusic();
+}
+
+void Layer::updateMusic() {
+	g_system->getMixer()->pauseHandle(_music, _musicPaused || classic());
+}
+
+bool Layer::musicReplaced() const {
+	return !classic() && g_system->getMixer()->isSoundHandleActive(_music);
 }
 
 bool Layer::playVoice(const Common::String &original) {

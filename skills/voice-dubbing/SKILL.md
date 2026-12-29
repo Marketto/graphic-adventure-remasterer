@@ -18,6 +18,9 @@ stabilità, stile e velocità**: va bene per esplorare voci e ascoltare anteprim
 definitivi e lotti veri si fanno con l'API diretta (`rstool.py voice generate`, chiave nei
 segreti d'ambiente), così le impostazioni del cast arrivano davvero.
 
+Alternative locali e gratuite al servizio a pagamento, con il metodo per confrontarle all'ascolto:
+`${CLAUDE_PLUGIN_ROOT}/references/conoscenza/voci-audio/05-doppiaggio-con-modelli-locali.md`.
+
 ## 0. Regole fisse
 - **Una voce per personaggio**, sempre con le stesse impostazioni (`voice/cast.json`),
   coerente con età e genere; una volta approvata non cambia più. Modello: i **personaggi

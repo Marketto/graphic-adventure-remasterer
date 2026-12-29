@@ -30,6 +30,9 @@ Riconosci il formato (`rstool.py audio scan <cartella>`): MIDI generico, formati
   con Demucs come corpo, orchestra sotto, stessa sala, allineamento CD↔MIDI), con verifiche
   numeriche per brano e confronto annunciato a pari livello: leggi
   `${CLAUDE_PLUGIN_ROOT}/references/conoscenza/voci-audio/03e-musica-lineare.md` prima di iniziare.
+- **MIDI senza strumenti** e ripassata con un modello locale: `rstool.py audio midi-arrange` assegna gli
+  strumenti senza inventare note, `rstool.py audio notes-heard` conta quante ne restano dopo il modello
+  (ricetta e soglie in `03e`).
 - **Blocchi con più varianti**: alcuni motori tengono nello stesso blocco di suono più versioni
   (MT-32/General MIDI, AdLib, altoparlante, campioni digitali) e `audio scan` non li vede:
   l'estrazione (adattatore, `rstool.py engine extract`) scrive in `midi/` la variante più vicina

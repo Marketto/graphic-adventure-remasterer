@@ -1,0 +1,11 @@
+{
+  "scale": 3,
+  "freeform": true,
+  "roomlight": true,
+  "groups": [
+    {"name": "destra", "dx": 0, "dy": 0, "frames": [
+      {"raw": "dump/spr/0a1b2c3d.raw", "image": "prova/destra_00.png"},
+      {"raw": "dump/spr/1a2b3c4d.raw", "image": "prova/destra_04.png"}
+    ]}
+  ]
+}

@@ -60,7 +60,7 @@ Variabili: `ANTHROPIC_API_KEY` (o login del CLI), `ELEVENLABS_API_KEY` per il do
 ## Contenuto
 | Cartella | Cosa |
 |---|---|
-| `skills/` | orchestratore + 11 skill (motore, style bible, grafica HD, 16:9, localizzazione, audio, doppiaggio, integrazione nel motore, manuale e aiuti, launcher e cloud, rilascio) |
+| `skills/` | orchestratore + 12 skill (report, motore, style bible, grafica HD, 16:9, localizzazione, audio, doppiaggio, integrazione nel motore, manuale e aiuti, launcher e cloud, rilascio) |
 | `agents/` | 10 subagenti specializzati, tra cui un QA indipendente e un revisore |
 | `commands/remaster.md` | comando `/remaster` |
 | `tools/rstool.py` | pipeline a riga di comando (moduli caricati solo quando servono): **censimento d'uso** prima di ogni lavoro (`usage scan`: usati, solo commentati per la versione extended, mai usati, flag mai impostati; `usage gate` sui lotti a pagamento), progetto (con tetto e registro delle spese e dei pacchetti di lavoro, roadmap con emoji, hook del repository privato), piano (stime di tempi, costi e token, pacchetti per sotto-sessioni, tabella, stato), rilevamento (con avviso sui collegamenti a siti di terze parti), estrazione senza Layer con adattatore e validazione del dump, emulatore di riferimento, misura dei tempi e della velocità delle macchine d'epoca (`engine cadence`, `engine machine-speed`), tempi di caricamento (`engine loading`), fluidità dei controlli, chiavi e copertura degli asset, pacchetto canary, stile, grafica (upscaler Real-ESRGAN su CPU, registro delle licenze dei modelli in `references/modelli.json`, sprite con contorno e inchiostro), filmati, font, proporzione dei pixel (candidata e misurata), 16:9 (classificatore con nomi delle stanze e lati aperti/chiusi, LaMa, quilting, ricette anche in prospettiva, controlli, fal.ai opzionale; bande fino a 20:9 per i telefoni, maschere degli effetti prolungate, sprite tagliati al bordo), gallerie di revisione, pagina di scelta tra varianti (`review choose`) e regressione visiva, maschere degli effetti di scena (`gfx effect-mask`), riferimenti incrociati (`gfx related`, `gfx related-apply`: stessa zona a zoom diversi, per allargare e arricchire i fondali; `gfx ref-pack`, `gfx ref-import`: sprite ridisegnati con ritratti, scheda dei vestiti e stile), testi, audio (gruppi e mix, restauro del parlato originale, brani ed effetti tra i MIDI), registro delle prove (`qa record`, `qa coverage`), pagina di completamento in pixel art (`qa progress`) con il contributo di ogni autore al codice del motore (`qa authors`), numeri senza nome nella patch (`qa magic-numbers`), volume e memoria (`qa audio-level`, `qa leaks`, anche dai log di valgrind), partita completa con lo stesso percorso su remaster, originale emulato e telefono (`play run`, `play variants`, `play compare`), voci (chi parla davvero: `voice speaker-audit`, stima sui testi unici, trascrizione locale, tratti dei parlanti in file lunghi con trascrizione e impronte locali, misure di un parlato di riferimento, misure riusabili delle candidate e classifica delle voci esistenti più simili con controlli su musica, ottava ed età: `voice segments`, `voice reference`, `voice measure`, `voice match`), tema GUI, aiuti, manuale (con OCR dei PDF scansionati), ricette (esempio in `references/recipe.example.json`), rilascio e peso del pacchetto |
@@ -96,10 +96,13 @@ piattaforme video, DeepFilterNet per il restauro del parlato originale.
 ## Stato delle verifiche
 - `tools/`: test automatici su dati sintetici (`python -m pytest tools/tests`), tutti verdi; un
   test controlla anche che skill, agenti e documenti citino solo comandi, opzioni e file esistenti.
-- Remaster Layer: si applica su ScummVM `5d13ee16`, compila, collega, 416/416 test di `make test`
-  verdi (10 nuovi: chiavi, composizione, 16:9/mouse, scorrimento sub-pixel, fondali localizzati,
+- Remaster Layer: si applica su ScummVM `5d13ee16`, compila, collega, 418/418 test di `make test`
+  verdi (12 nuovi: chiavi, composizione, 16:9/mouse, scorrimento sub-pixel, fondali localizzati,
   allungamento per pixel non quadrati: dimensioni e 16:9, righe filtrate, mouse, pixel quadrati
-  invariati).
+  invariati; sagoma, luce e bordi degli sprite; ricomposizione parziale uguale a quella intera).
+- Prova del Layer su un secondo gioco vero (320x200, 32 colori, motore senza back buffer): due stanze
+  con fondali e personaggio HD, 16:9, toggle; senza pacchetto 105 fotogrammi su 105 identici
+  all'originale; ricomposizione parziale identica a quella intera su 589 fotogrammi.
 - Build Linux in modalità release verificata; Windows, macOS, Web e Android da provare al primo
   giro di CI.
 - Prova reale della Fase 1 su un secondo gioco senza Layer: estrazione con adattatore, inventario,

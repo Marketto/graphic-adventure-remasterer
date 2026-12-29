@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from remaster_tools import audio, audio_midi, audio_sf2  # noqa: E402
+from remaster_tools import audio, audio_midi, audio_restyle as ar, audio_sf2  # noqa: E402
 import _cli  # noqa: E402
 
 RSTOOL = os.path.join(os.path.dirname(__file__), "..", "rstool.py")
@@ -256,3 +256,110 @@ def test_backends_library_counts(monkeypatch):
     assert b["fluidsynth_sf3"] is None          # no ldd: unknown, not False
     monkeypatch.setattr(audio, "_libfluidsynth", lambda: None)
     assert audio.backends()["fluidsynth"] is False
+
+
+# ------------------------------------------------------------------ linear music from the notes
+def two_tracks(path):
+    """melody and bass on two tracks, no instrument assigned"""
+    mel = [72, 74, 76, 79, 77, 76, 74, 71] * 2
+    bass = [48, 48, 53, 53, 55, 55, 48, 48] * 2
+    tracks = [[(0, b"\xff\x51\x03\x07\xa1\x20")]]
+    for ch, line in enumerate((mel, bass)):
+        tracks.append([(k * 96 + d, bytes([0x90 | ch, p, v])) for k, p in enumerate(line) for d, v in ((0, 100), (90, 0))])
+    return audio_midi.write_midi(str(path), {"format": 1, "division": 96, "tracks": tracks})
+
+
+def render(path, notes, shift=0):
+    """sine waves for a list of notes"""
+    n = int(22050 * 9)
+    x = np.zeros(n)
+    for _k, a, b, p in notes:
+        i, j = int(a * 22050), int(b * 22050)
+        x[i:j] += np.sin(2 * np.pi * 440 * 2 ** ((p + shift - 69) / 12) * np.arange(j - i) / 22050) * .2
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1), w.setsampwidth(2), w.setframerate(22050)
+        w.writeframes((x * 32767).astype("<i2").tobytes())
+    return str(path)
+
+
+def test_arrange_only_doubles_the_notes(tmp_path):
+    src, dst = two_tracks(tmp_path / "a.mid"), str(tmp_path / "b.mid")
+    parts = {"1": [{"program": 66}, {"program": 59, "octave": 1}], "2": [{"program": 32, "volume": 110}]}
+    r = audio_midi.arrange(src, dst, parts)
+    assert (r["notes"], r["missing"], r["extra"]) == (32, 0, 0)
+    new = audio_midi.note_list(dst)
+    assert len(new) == 48 and {n[3] for n in new} >= {84, 72, 48}
+    programs = {e[1] for t in audio_midi.read_midi(dst)["tracks"] for _, e in t if e[0] & 0xF0 == 0xC0}
+    assert programs == {66, 59, 32}
+    with pytest.raises(ValueError, match="senza note"):
+        audio_midi.arrange(src, dst, {"0": [{"program": 1}]})
+    with pytest.raises(ValueError, match="fuori estensione"):
+        audio_midi.arrange(src, dst, {"1": [{"program": 1, "octave": 5}]})
+
+
+@need_ffmpeg
+def test_notes_heard_tells_a_faithful_version_from_an_invented_one(tmp_path):
+    mid = two_tracks(tmp_path / "a.mid")
+    notes = audio_midi.note_list(mid)
+    ref, same = render(tmp_path / "ref.wav", notes), render(tmp_path / "same.wav", notes)
+    # another bass, a tritone away: the melody is kept
+    other = render(tmp_path / "other.wav", [(k, a, b, p + 6 if k == 2 else p) for k, a, b, p in notes])
+    r = json.loads(_cli.run(["audio", "notes-heard", mid, ref, same, other, "--duration", "8"], check=True).stdout)
+    a, b, c = r["files"]
+    assert a["ok"] and b["ok"] and not c["ok"]
+    assert a["heard"]["1"] > .9 and a["heard"]["2"] > .9
+    assert c["heard"]["2"] < .4 < c["heard"]["1"]
+
+
+@need_ffmpeg
+def test_restyle_joins_chunks_in_time_and_level(tmp_path):
+    assert ar.plan(20) == [(0.0, 20.0)]
+    parts = ar.plan(60, 24, 2)
+    assert parts[0][0] == 0 and parts[-1][0] + 24 == 60 and all(b[0] <= a[0] + 22 for a, b in zip(parts, parts[1:]))
+    with pytest.raises(ValueError):
+        ar.plan(60, 4, 2)
+    notes = audio_midi.note_list(two_tracks(tmp_path / "a.mid"))
+    src = render(tmp_path / "src.wav", notes)
+    seen = []
+
+    def late_and_loud(program, models, piece, dst, seconds, caption, strength, seed, *rest):
+        x = ar._read(piece, np)
+        seen.append(strength)
+        ar._write(dst, np.concatenate([np.zeros((int(.05 * ar.RATE), 2)), x * 1.7]), np)
+        return dst
+    r = ar.restyle(src, str(tmp_path / "out.wav"), "sax", "x", "y", chunk=4, overlap=.5, run=late_and_loud)
+    assert r["chunks"] == 3 and seen == [.75] * 3 and all(abs(m - 50) <= 5 for m in r["moved_ms"])
+    keep = str(tmp_path / "pezzi")
+    for times in (3, 0):        # the second run finds everything done
+        seen.clear()
+        assert ar.restyle(src, str(tmp_path / "again.wav"), "sax", "x", "y", chunk=4, overlap=.5, work=keep, run=late_and_loud)["chunks"] == 3
+        assert len(seen) == times
+    a, b = ar._read(src, np), ar._read(r["written"], np)
+    assert len(a) == len(b)
+    assert abs(20 * np.log10(np.sqrt((b ** 2).mean() / (a ** 2).mean()))) < .5
+    assert audio_midi.heard(str(tmp_path / "a.mid"), [src, r["written"]], duration=8)["files"][1]["ok"]
+
+
+def test_cover_mode_drops_the_timbre_reference(tmp_path, monkeypatch):
+    seen = []
+
+    def fake(cmd, **kw):
+        seen.append((cmd, json.load(open(os.path.join(kw["cwd"], "out.json")))))
+        open(os.path.join(kw["cwd"], "out0.mp3"), "w").close()
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+    monkeypatch.setattr(ar.subprocess, "run", fake)
+    ar.ace_step("x", "y", "s.wav", str(tmp_path / "out.wav"), 4, "sax", .7, 1)
+    ar.ace_step("x", "y", "s.wav", str(tmp_path / "out.wav"), 4, "sax", .7, 1, "cover", 120, "A minor")
+    (c1, r1), (c2, r2) = seen
+    assert "--ref-audio" in c1 and r1["task_type"] == "cover-nofsq" and "bpm" not in r1
+    assert "--ref-audio" not in c2 and r2["task_type"] == "cover-nofsq" and (r2["bpm"], r2["keyscale"]) == (120, "A minor")
+
+
+def test_restyle_command_line_reaches_the_engine(tmp_path):
+    """the command itself, with an engine that does not exist: it must fail there, not in the arguments"""
+    src = str(tmp_path / "a.wav")
+    ar._write(src, np.zeros((ar.RATE, 2), np.float32), np)
+    r = subprocess.run([sys.executable, RSTOOL, "audio", "restyle", src, "--out", str(tmp_path / "o.wav"), "--caption", "x", "--engine",
+                        str(tmp_path / "none"), "--models", str(tmp_path), "--mode", "cover", "--bpm", "120", "--key", "A minor"],
+                       capture_output=True, text=True)
+    assert r.returncode and "TypeError" not in r.stderr and "none" in r.stderr + r.stdout
