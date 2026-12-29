@@ -138,10 +138,20 @@ def fill(raw_dir, hd_dir, out_dir, scale=3, replace=None):
     return {"added": len(added), "replaced": len(replaced), "indexed": len(entries), "without_picture": missing, "wrong_size_or_key": wrong}
 
 
+def _closest(raw, names, at):
+    ims = [Image.open(at(n)).convert("RGBA") for n in names]
+    if len(ims) == 1:
+        return ims[0]
+    from .posecard import _fit
+    o = raw.rgba().convert("RGBA")
+    return max(ims, key=lambda i: _fit(o, i, None)[0])
+
+
 def small(spec_path, folder, out_dir, k=3):
     """the far-away version of a character, taken frame for frame from the big approved drawings: enlarging a figure thirty
     pixels high only gives blots. spec: {groups: [{name, frames: [{raw, big}]}]}, the same pose in both.
-    One size and one position per group, so the figure does not jump. Writes the pictures in `folder`, then packs them."""
+    One size and one position per group, so the figure does not jump. With "each": true every frame has its own (somebody who walks away and
+    shrinks at every step). `big` may be a list: the drawing whose silhouette agrees best is taken (which foot is in front). Writes the pictures in `folder`, then packs them."""
     base = os.path.dirname(os.path.abspath(spec_path))
     with open(spec_path, encoding="utf-8") as f:
         spec = json.load(f)
@@ -150,14 +160,17 @@ def small(spec_path, folder, out_dir, k=3):
     done = []
     for g in spec["groups"]:
         raws = [rawframe.read_raw(at(fr["raw"])) for fr in g["frames"]]
-        bigs = [Image.open(at(fr["big"])).convert("RGBA") for fr in g["frames"]]
+        bigs = [_closest(r, fr["big"] if isinstance(fr["big"], list) else [fr["big"]], at) for fr, r in zip(g["frames"], raws)]
         a = np.array([_marks(r.pixels != r.transparent, 1) for r in raws])
         b = np.array([_marks(np.asarray(i.getchannel("A")) > 127, 1) for i in bigs])
         s = float(np.median(a[:, 1] - a[:, 0]) / np.median(b[:, 1] - b[:, 0])) * k * g.get("scale", 1)
         tx = float(np.median(a[:, 2] * k - b[:, 2] * s))
         ty = float(np.median(a[:, 1] * k - b[:, 1] * s))
         frames = []
-        for fr, r, im in zip(g["frames"], raws, bigs):
+        for i, (fr, r, im) in enumerate(zip(g["frames"], raws, bigs)):
+            if g.get("each"):
+                s = float((a[i, 1] - a[i, 0]) / (b[i, 1] - b[i, 0])) * k * g.get("scale", 1)
+                tx, ty = float(a[i, 2] * k - b[i, 2] * s), float(a[i, 1] * k - b[i, 1] * s)
             z = 4                                   # drawn four times larger, then averaged: thin lines stay even
             p = np.asarray(im).astype(np.float32)
             p[..., :3] *= p[..., 3:] / 255

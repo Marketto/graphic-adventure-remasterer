@@ -269,3 +269,29 @@ def test_small_version_comes_from_the_big_drawings(tmp_path):
     assert g["cut_at_the_border"] == [] and abs(g["feet_off"]) < .5
     im = Image.open(next((tmp_path / "o").glob("*.png")))
     assert im.size == (48, 96) and im.getbbox()[1] in (5, 6, 7) and im.getpixel(((im.getbbox()[0] + im.getbbox()[2]) // 2, 50)) == (200, 40, 30, 255)
+
+
+def test_small_version_of_somebody_who_walks_away(tmp_path):
+    """every frame smaller than the one before, and the foot in front chosen by the silhouette"""
+    from remaster_tools import framepack, rawframe
+
+    def man(k, right):
+        im = Image.new("RGBA", (48 * k, 64 * k))
+        d = ImageDraw.Draw(im)
+        d.rectangle([20 * k, 2 * k, 28 * k - 1, 44 * k - 1], fill=(200, 40, 30, 255))
+        d.rectangle([(26 if right else 12) * k, 44 * k, (36 if right else 22) * k - 1, 62 * k - 1], fill=(200, 40, 30, 255))
+        return im
+    man(10, False).save(tmp_path / "l.png")
+    man(10, True).save(tmp_path / "r.png")
+    frames = []
+    for n, z in enumerate((1., .75, .5)):
+        a = np.asarray(man(1, n % 2 == 1).resize((round(48 * z), round(64 * z)), Image.NEAREST).getchannel("A")) > 127
+        rawframe.write_raw(str(tmp_path / f"{n}.raw"), rawframe.RawFrame(a.shape[1], a.shape[0], 0, bytes(range(256)) * 3, (a * 9).astype(np.uint8)))
+        frames.append({"raw": f"{n}.raw", "big": ["l.png", "r.png"]})
+    (tmp_path / "s.json").write_text(json.dumps({"groups": [{"name": "away", "each": True, "frames": frames}]}))
+    framepack.small(str(tmp_path / "s.json"), str(tmp_path / "d"), str(tmp_path / "o"))
+    for n in range(3):
+        r = rawframe.read_raw(str(tmp_path / f"{n}.raw"))
+        got = np.asarray(Image.open(tmp_path / "o" / f"{r.key}.png").getchannel("A").resize((r.w, r.h), Image.BOX)) > 127
+        want = r.pixels > 0
+        assert (got & want).sum() / (got | want).sum() > .85

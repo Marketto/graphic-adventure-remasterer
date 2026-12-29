@@ -28,3 +28,6 @@ Provato su due personaggi molto diversi (uno magro, uno massiccio e ingobbito), 
 - **Versione lontana del personaggio** (la figura rimpicciolita, circa 30 pixel): non si ingrandisce, si impasta. Si ricava dai disegni grandi
   approvati, fotogramma per fotogramma, con `gfx pack-small`: una sola misura e posizione per direzione. Prima si controlla che le due serie
   abbiano le stesse pose nello stesso ordine. Vale anche se il disegno grande è solo ingrandito.
+- **Chi si allontana rimpicciolendo a ogni passo** (`gfx pack-small`, gruppo con `"each": true`): misura e posizione si leggono fotogramma per fotogramma. In `big` si può dare un elenco di disegni:
+  viene preso quello con la sagoma più vicina: utile quando i disegni sono ben diversi. Con pose simili la sola sagoma ripete sempre la stessa: allora l'ordine si scrive, un piede e poi l'altro. Per una camminata alla stessa distanza resta una misura sola per gruppo, altrimenti la figura trema.
+- **Travestimenti e cambi d'abito**: stesse pose, altra identità. Si riparte dalle viste approvate e si cambiano solo testa e vestito, con la scheda di identità nuova; braccia, gambe e movimento restano quelli.
