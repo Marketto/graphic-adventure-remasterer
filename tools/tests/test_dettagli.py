@@ -174,6 +174,7 @@ def test_identity_comes_first_and_colours_are_checked(tmp_path):
     posecard.command("identity", c, out=tmp_path / "id.png")
     assert Image.open(tmp_path / "id.png").size[0] % 16 == 0
     assert list(posecard.command("audit", c)["poses"]["a"]["colours_off"]) == ["skin"]
-    r = posecard.command("recolour", c, [str(tmp_path / "pale.png")], out=tmp_path / "fixed.png")
+    r = posecard.command("recolour", c, [str(tmp_path / "pale.png")], out=tmp_path / "fixed.png", marks=["90,90,5,#301010"])
     assert r["distance_after"]["skin"] < 4 and r["distance_after"]["suit"] < 4
+    assert Image.open(tmp_path / "fixed.png").getpixel((90, 90))[:3] == (48, 16, 16)
     assert max(Image.open(tmp_path / "fixed.png").getpixel((32, 150))[:3]) < 60                      # ink stays ink

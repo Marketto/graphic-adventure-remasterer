@@ -29,6 +29,9 @@
 - **Non fidarsi di un ingrandimento perché "nel complesso è bello":** pupille, puntini e rivetti spariscono in silenzio. `gfx details` prima di guardare.
 - **Non fidarsi solo dei numeri dopo la riparazione:** una scritta illeggibile può avere i colori medi giusti. Volti e scritte si guardano.
 - **Non descrivere una scena senza luogo ed epoca:** nelle bande compaiono palazzi di un'altra parte del mondo.
-- **Non dare i primi piani al modello solo per il primo foglio:** dalla posa dopo spariscono neo, trucco, unghie, anello. Vanno insieme a ogni posa in cui si vedono.
+- **Non partire dal solo ritratto:** al primo tentativo mancavano neo, trucco, unghie, anello, e tutte le pose dopo li hanno persi. Il modello principale si completa e si controlla prima di farne altre.
 - **Non lasciare che sia il modello a scegliere i colori:** schiarisce la pelle e cambia i vestiti. Misurato: 35 punti di distanza (Lab) su pelle e vestito, scesi sotto 3 con `recolour`.
 - **Non scambiare un tre quarti per un profilo:** se nell'originale si vedono due occhi o la mano lontana, il profilo netto è un'altra posa.
+- **Non mettere tre primi piani in una sola immagine di riferimento per una posa:** il modello li ridisegna accanto alla figura e aggiunge mani. Il quadro intero serve per il modello principale; per le altre pose bastano il modello approvato, che i segni li ha già, e al massimo un volto. Nella richiesta: "una sola figura, nessun riquadro".
+- **Non specchiare anelli, bracciali, cicatrici:** nella scheda si scrive "la SUA mano destra" e si controlla in ogni vista, spalle comprese.
+- **Non aspettarsi un neo dal modello:** ne disegna tre o nessuno. Si toglie il di più e si mette con `gfx pose-card recolour --mark x,y,diametro,#colore`.

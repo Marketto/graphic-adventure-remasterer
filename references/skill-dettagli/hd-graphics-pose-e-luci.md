@@ -15,7 +15,7 @@ La procedura, uguale per ogni personaggio, comparse comprese:
 2. **Scheda di identità**: volto, trucco, capelli, segni distintivi, vestiti, accessori e i colori misurati sull'originale.
 3. **Scheda di posa**: per ogni posa cosa fanno braccia, mani, testa, bocca, gambe; cosa tiene; cosa non si vede.
 4. **Modello principale HD**: fronte, lato e spalle, con i primi piani come riferimento. Si mostra all'utente prima di continuare.
-5. **Altre pose**: ognuna dal modello approvato **e** dai primi piani, mai dal solo modello.
+5. **Altre pose**: ognuna dal modello approvato, che porta già volto, trucco, segni e accessori; se un dettaglio si perde si aggiunge **un** primo piano, mai il quadro intero.
 6. **Colori**: ogni materiale riportato al tono dell'originale.
 7. **Controllo**: sagoma, mani, volto, segni e colori con l'originale accanto.
 8. **Animazione** con lo scheletro, con le stesse fasi dell'originale.
@@ -36,7 +36,7 @@ La procedura, uguale per ogni personaggio, comparse comprese:
 ### Misure e comandi
 1. **Rapporti**: `gfx heights <riferimento.raw> <altri.raw>`, stessa posa ferma. Il rapporto fissa la scala HD di ciascuno.
 2. **Fronte e profilo in un foglio solo**, con il quadro dei primi piani come secondo riferimento. L'utente approva: il fronte diventa la posa di riferimento.
-3. **Ogni posa nuova**: guida con le misure del fronte → `gfx redraw` con il fronte **e i primi piani** come riferimenti.
+3. **Ogni posa nuova**: guida con le misure del fronte → `gfx redraw` con il fronte approvato come riferimento (più un solo primo piano se serve).
 4. **Misura**: segna le articolazioni in `pose.json` (`references/pose.example.json`) e lancia `gfx pose-check`. Guarda i segmenti, non l'altezza totale.
 5. **Correggi**: `gfx pose-fit --pose <nome>` con un poligono per segmento; mani e scarpe restano rigide. Poi una passata di `gfx redraw` per le giunture.
 6. **Colori**: `gfx match-colors <posa> <fronte> --colors ...`, un colore per materiale.

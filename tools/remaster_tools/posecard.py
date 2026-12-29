@@ -183,7 +183,8 @@ def _materials(card, im):
     lab, ref = _lab(a[..., :3]), _lab(np.array([t for _, t in tones]))
     d = np.stack([np.linalg.norm((lab - r) * (.6, 1, 1), axis=-1) for r in ref], -1)         # light and shade count less than hue
     who = np.array([i for i, _ in tones])[d.argmin(-1)]
-    who[(d.min(-1) > 38) | (a[..., 3] < 200) | (lab[..., 0] < 12)] = -1
+    ink = (lab[..., 0] < 14) & (np.hypot(lab[..., 1], lab[..., 2]) < 12) | (lab[..., 0] < 4)          # a dark red lock of hair is not ink
+    who[(d.min(-1) > 38) | (a[..., 3] < 200) | ink] = -1
     return names, {n: np.array(tones[next(k for k, t in enumerate(tones) if t[0] == i)][1], np.float32) for i, n in enumerate(names)}, a, lab, who
 
 
@@ -198,8 +199,9 @@ def colours(card, im):
     return res
 
 
-def recolour(card, src, out):
-    """every material brought to the middle tone it has in the game; light, shade and ink lines stay as drawn"""
+def recolour(card, src, out, marks=()):
+    """every material brought to the middle tone it has in the game; light, shade and ink lines stay as drawn.
+    marks: [x, y, diameter, colour] in the pixels of the drawing"""
     if lacking_identity(card):
         raise ValueError(f"scheda di identità incompleta: {', '.join(lacking_identity(card))}")
     im = Image.open(src)
@@ -216,6 +218,13 @@ def recolour(card, src, out):
         weight += g
     a[..., :3] += add / np.maximum(1, weight)[..., None]
     r = Image.fromarray(a.clip(0, 255).round().astype(np.uint8))
+    for x, y, size, colour in marks:                        # points too small for the model: a mole, a stud, a scar
+        c = [int(colour.lstrip("#")[k:k + 2], 16) for k in (0, 2, 4)]
+        yy, xx = np.mgrid[:r.height, :r.width]
+        k = np.clip(size / 2 + .5 - np.hypot(xx - x, yy - y), 0, 1)[..., None]
+        v = np.asarray(r).astype(np.float32)
+        v[..., :3] = v[..., :3] * (1 - k) + np.array(c) * k
+        r = Image.fromarray(v.round().astype(np.uint8))
     (r if im.mode == "RGBA" else r.convert("RGB")).save(out)
     return {"out": out, "distance_before": before, "distance_after": colours(card, r)}
 
@@ -306,7 +315,7 @@ def confirm(path, ids, by):
     return {"confirmed": ids}
 
 
-def command(action, path, ids=(), out=None, by=None):
+def command(action, path, ids=(), out=None, by=None, marks=()):
     """the steps from the command line: read the original, ask the model, check the drawing, say who has looked"""
     if action == "confirm":
         if not ids or not by:
@@ -320,7 +329,7 @@ def command(action, path, ids=(), out=None, by=None):
     if action == "recolour":
         if len(ids) != 1:
             raise ValueError("recolour: serve un disegno, --out per il risultato")
-        return recolour(card, ids[0], out)
+        return recolour(card, ids[0], out, [(float(x), float(y), float(d), c) for x, y, d, c in (m.split(",") for m in marks or ())])
     if ids:
         for i in ids:
             _pose(card, i)

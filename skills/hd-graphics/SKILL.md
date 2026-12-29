@@ -91,7 +91,7 @@ motore che l'HD sia stato caricato: un'edizione con dimensioni diverse lo fa sca
   `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/hd-graphics-pose-e-luci.md`. Le pose si confrontano per segmenti tra le
   articolazioni, mai per altezza totale.
 - **Scheda di identità, prima di tutto** (`gfx pose-card identity`): volto, trucco, capelli, segni, vestiti e colori letti dove il gioco li mostra più grandi (ritratti, menu,
-  schermate intere). Va al modello con **ogni** posa. `recolour` riporta ogni materiale al colore dell'originale; `audit` boccia i colori lontani.
+  schermate intere). Guida il modello principale; le altre pose partono da quello. `recolour` riporta ogni materiale al colore dell'originale; `audit` boccia i colori lontani.
 - **Scheda di posa, obbligatoria per ogni posa ridisegnata**: `gfx pose-card read` (si guarda l'originale ingrandito e si scrive cosa fanno mani,
   braccia, testa, bocca, gambe, cosa tiene, cosa non si vede), `prompt` (rifiuta le schede incomplete), `audit` (sagoma e dettagli, originale accanto),
   `confirm`. Senza conferma sull'ultimo disegno la posa non è finita. I dieci passi, uguali per ogni personaggio, sono in `skill-dettagli/hd-graphics-pose-e-luci.md`.
