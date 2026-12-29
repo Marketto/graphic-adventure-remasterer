@@ -5,6 +5,7 @@ stay the same in every frame, and the cycle can have as many frames as wanted. T
 angles in the plane of the step, turn of shoulders and pelvis, bend of the spine, weight. Side views fold the limbs in
 the picture plane; front and back views project the same angles in depth (foreshortening, size, shade, overlap).
 Specs: references/camminata.example.json (drawings) and references/passo.example.json (motion)."""
+import functools
 import json
 import os
 
@@ -183,7 +184,9 @@ def _angles(pts):
 
 
 class Profile:
-    """facing right. image: the approved drawing; body: the same without arms and legs (belt included)"""
+    """facing right, sharp profile or three quarters. image: the approved drawing; body: the same without arms and legs (belt included).
+    three quarters: `far_hip` is where the other leg starts; `far_arm`, `far_leg` are drawings of their own when the two sides differ (a ring,
+    a bangle, a glove, a tattoo). They fall back to the near ones."""
 
     def __init__(self, spec, base, motion):
         self.m, self.s = motion, spec
@@ -192,10 +195,13 @@ class Profile:
         self.u = u = spec["height"] / REF
         self.body = _open(os.path.join(base, spec["body"]))
         self.part = {}
-        for k in ("leg", "arm"):
+        for k in ("leg", "arm", "far_leg", "far_arm"):
+            if k not in spec:
+                self.part[k] = self.part[k[4:]]
+                continue
             ln, an = _angles(spec[k]["joints"])
             near = _open(os.path.join(base, spec[k]["image"])) if "image" in spec[k] else img * _mask(img.shape, spec[k]["mask"])[..., None]
-            before = [0 if k == "leg" else an[0]]                          # above the hip the pelvis does not follow the thigh
+            before = [0 if k.endswith("leg") else an[0]]                          # above the hip the pelvis does not follow the thigh
             line = axis(spec[k]["joints"][0], ln, [*before, *an, an[-1]], 70 * u, 120 * u, 17 * u)
             yy, xx = np.where(near[::4, ::4, 3] > .1)                         # how far the drawing goes from its bone
             far = cKDTree(line[1]).query(np.stack([xx, yy], 1) * 4.)[0].max() if len(xx) else 0
@@ -210,14 +216,15 @@ class Profile:
             self.mark = (f, _mask(f.shape, mk["mark"], .3))
 
     def _leg(self, t, side):
-        _, ln, an, src, _ = self.part["leg"]
+        k = "leg" if side > 0 or "far_leg" not in self.s else "far_leg"
+        _, ln, an, src, _ = self.part[k]
         a, b, f = self.m.leg(t)
         v = (self.m.leg(t + .008)[1] - self.m.leg(t - .008)[1]) / .096
         lag = np.clip(-v * .13, -8, 8) * self.s["leg"].get("loose", 1)      # wide hems and heavy cloth arrive late
-        x, y = self.s["leg"]["joints"][0]
+        x, y = self.s["leg"]["joints"][0] if side > 0 else self.s.get("far_hip", self.s[k]["joints"][0])
         dx = side * self.s.get("hip_half", 34 * self.u) * np.sin(np.radians(self.m.pelvis(t if side > 0 else t - .5)))
         cut = .32 * ln[1]
-        return axis((x + dx, y), [ln[0], ln[1] - cut, cut], [0, a, b - .3 * lag, b + lag, an[-1] + f - self.s["leg"].get("foot_angle", 0)],
+        return axis((x + dx, y), [ln[0], ln[1] - cut, cut], [0, a, b - .3 * lag, b + lag, an[-1] + f - self.s[k].get("foot_angle", self.s["leg"].get("foot_angle", 0))],
                     70 * self.u, 120 * self.u, 17 * self.u)
 
     def _ground(self, line):
@@ -246,19 +253,19 @@ class Profile:
 
     def frame(self, t, mirror=False):
         m, s, u = self.m, self.s, self.u
-        near_leg, near_arm = self.part["leg"][0], self.part["arm"][0]
         field = self._spine(t)
         turn = s.get("shoulder_half", 46 * u) * np.sin(np.radians(m.shoulders(t))) * .7
         out = np.zeros(self.shape, np.float32)
         shade = np.array([s.get("far_shade", .8)] * 3 + [1], np.float32)
         lim = []
-        for joint, dx, phase in ((s["arm"].get("pivot", s["arm"]["joints"][0]), -turn, t), (s["far_shoulder"], turn * .7, t + .5)):
+        for k, joint, dx, phase in (("arm", s["arm"].get("pivot", s["arm"]["joints"][0]), -turn, t), ("far_arm", s["far_shoulder"], turn * .7, t + .5)):
             x, y = joint[0] + dx, joint[1]
             at = (x + field[1][int(y)], y + field[0][int(y)] * (x - field[2]))
             a = m.arm_angles(phase)
-            lim.append(ribbon(near_arm, self.part["arm"][3], axis(at, self.part["arm"][1], [a[0], *a[:2], a[2]], 70 * u, 120 * u, 17 * u), self.part["arm"][4]))
-        for layer in (lim[1] * shade, ribbon(near_leg, self.part["leg"][3], self._leg(t + .5, -1), self.part["leg"][4]) * shade,
-                      ribbon(near_leg, self.part["leg"][3], self._leg(t, 1), self.part["leg"][4])):
+            part = self.part[k]
+            lim.append(ribbon(part[0], part[3], axis(at, part[1], [a[0], *a[:2], a[2]], 70 * u, 120 * u, 17 * u), part[4]))
+        far, near = self.part["far_leg"], self.part["leg"]
+        for layer in (lim[1] * shade, ribbon(far[0], far[3], self._leg(t + .5, -1), far[4]) * shade, ribbon(near[0], near[3], self._leg(t, 1), near[4])):
             out = _over(out, layer)
         body = self.body
         if s.get("mark"):
@@ -432,7 +439,8 @@ def load(spec):
         if "mirror" in v:
             views[name] = lambda t: prof.frame(t, True)
         elif "body" in v:
-            views[name] = prof.frame
+            own = prof if v is side else Profile(v, base, m)
+            views[name] = functools.partial(own.frame, mirror=v.get("faces") == "left")       # a drawing of its own, prepared facing right
         else:
             f = Facing(v, base, m, prof.low)
             f.low_height = side["height"]

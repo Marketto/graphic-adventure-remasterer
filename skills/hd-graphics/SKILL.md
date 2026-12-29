@@ -90,9 +90,11 @@ motore che l'HD sia stato caricato: un'edizione con dimensioni diverse lo fa sca
   `gfx decal` (scritte, loghi, tatuaggi e altri dettagli proiettati in 3D su qualsiasi parte del corpo o dei vestiti), `gfx match-colors`. Procedura:
   `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/hd-graphics-pose-e-luci.md`. Le pose si confrontano per segmenti tra le
   articolazioni, mai per altezza totale.
+- **Scheda di identità, prima di tutto** (`gfx pose-card identity`): volto, trucco, capelli, segni, vestiti e colori letti dove il gioco li mostra più grandi (ritratti, menu,
+  schermate intere). Guida il modello principale; le altre pose partono da quello. `recolour` riporta ogni materiale al colore dell'originale; `audit` boccia i colori lontani.
 - **Scheda di posa, obbligatoria per ogni posa ridisegnata**: `gfx pose-card read` (si guarda l'originale ingrandito e si scrive cosa fanno mani,
   braccia, testa, bocca, gambe, cosa tiene, cosa non si vede), `prompt` (rifiuta le schede incomplete), `audit` (sagoma e dettagli, originale accanto),
-  `confirm`. Senza conferma sull'ultimo disegno la posa non è finita. Vale per protagonisti e secondari: **stessa procedura per tutti**.
+  `confirm`. Senza conferma sull'ultimo disegno la posa non è finita. I dieci passi, uguali per ogni personaggio, sono in `skill-dettagli/hd-graphics-pose-e-luci.md`.
 - **Dopo ogni ingrandimento** `gfx details <originali> <ingranditi> --out … --sheet …`: rimette occhi, puntini, rivetti e fili persi, elenca ciò
   che va ridisegnato. Il foglio si guarda, volti e scritte per primi (`conoscenza/grafica/10-controlli-di-qualita.md`).
 - **Camminate e altre animazioni ridisegnate**: non si genera ogni fotogramma. `gfx walk` piega lungo le ossa i disegni approvati, con

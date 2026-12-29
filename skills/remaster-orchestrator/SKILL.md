@@ -184,7 +184,7 @@ Subagente `build-engineer` con skill `engine-integration`, un pacchetto alla vol
 
 **La ricetta è una sola per ogni tipo di materiale**, scritta nei passaggi del report prima di cominciare (`report set <sezione> --steps`):
 - *stanze*: ridisegno → 16:9 → colori e contenuto → luci → prova nel gioco (`conoscenza/grafica/14-scene-ridisegnate-e-luci.md`);
-- *personaggi*, protagonisti e secondari allo stesso modo: scheda di posa → viste insieme con il ritratto → pose → scheletro → colori e luce → prova nel gioco
+- *personaggi*, protagonisti e secondari allo stesso modo: primi piani → scheda di identità → scheda di posa → modello principale HD → altre pose → colori → controllo → scheletro → versioni derivate → prova nel gioco
   (`skill-dettagli/hd-graphics-pose-e-luci.md`). Le viste ferme si mostrano all'utente **prima** di animarle;
 - *scritte* (etichette, azioni, sottotitoli): font HD → proposta di leggibilità (font, colori, bordo, stacco dallo sfondo, spazio tra lettere e tra righe) → scelta
   dell'utente → prova nel gioco (`conoscenza/grafica/17-leggibilita-delle-scritte.md`). La proposta parte dall'agente: è gratuita e l'utente può tenere "com'è ora";

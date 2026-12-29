@@ -1,6 +1,46 @@
 {
  "figure": "a thin man with a grey hat and a long brown coat, always the same words",
  "scale": 3,
+ "identity": {
+  "close_ups": [
+   {
+    "file": "originals/portrait.png",
+    "shows": "face, eyes, hat band"
+   },
+   {
+    "file": "originals/cutscene-2.png",
+    "box": [
+     80,
+     40,
+     150,
+     120
+    ],
+    "shows": "right hand with a glove and a ring"
+   }
+  ],
+  "marks": [
+   "short grey beard",
+   "a thin scar on the left cheek",
+   "a black leather glove on the right hand only"
+  ],
+  "materials": {
+   "skin": [
+    "#c88860",
+    "#e8b890",
+    "#985838"
+   ],
+   "coat": [
+    "#6a4a2a",
+    "#8a6a40",
+    "#4a3018"
+   ],
+   "hat": [
+    "#707078",
+    "#90909a",
+    "#484850"
+   ]
+  }
+ },
  "poses": [
   {
    "id": "push-1",

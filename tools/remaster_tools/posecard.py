@@ -4,8 +4,13 @@ hands on the hips hang down, an arm hidden behind the body appears.
 
 card.json (private repository of the game):
 {"figure": "who it is, always the same words", "scale": 3, "colors": {"pelle": "#d08050", ...},
+  "identity": {"close_ups": [{"file": "portrait.raw|png", "box": [x0, y0, x1, y1], "shows": "face, make-up, earrings"}, ...],
+              "marks": ["small beauty mark under the left corner of the mouth", "red nails", ...],
+              "materials": {"skin": ["#mid", "#light", "#shadow"], "hair": [...], "dress": [...]}},
  "poses": [{"id": "jump-1", "original": "x.raw|png", "drawing": "y.png", "view": "...", "arms": "...", "hands": "...", "head": "...",
             "mouth": "...", "legs": "...", "holds": "...", "hidden": "...", "look_at": {"mano": [x, y]}, "accept": "why a difference is wanted"}]}
+`identity`: who the character is, read where the game shows it larger than in the sprite (portraits, close-ups, full-screen pictures,
+menus). It is the same for every pose; the first colour of a material is its middle tone.
 Texts are in the language the model reads best; paths are relative to the card. `look_at`: points of the original to enlarge."""
 import hashlib
 import json
@@ -39,6 +44,11 @@ def lacking(pose):
     return [k for k in NEEDED if not str(pose.get(k, "")).strip()]
 
 
+def lacking_identity(card):
+    who = card.get("identity") or {}
+    return [k for k in ("close_ups", "marks", "materials") if not who.get(k)]
+
+
 def _pose(card, pid):
     p = next((p for p in card["poses"] if p["id"] == pid), None)
     if p is None:
@@ -59,7 +69,11 @@ def prompt(card, pid, style="1990s comic style, clean ink outlines, painted shad
     p = _pose(card, pid)
     if lacking(p):
         raise ValueError(f"{pid}: scheda incompleta ({', '.join(lacking(p))}): prima si guarda l'originale ingrandito (gfx pose-card read)")
-    return (f"Redraw the figure of image 1 cleanly: {card['figure']}. The other images show the same character: same face, clothes, proportions. "
+    if lacking_identity(card):
+        raise ValueError(f"scheda di identità incompleta ({', '.join(lacking_identity(card))}): prima si cercano ritratti, primi piani e schermate intere del personaggio")
+    marks = "; ".join(card["identity"]["marks"])
+    return (f"Redraw the figure of image 1 cleanly: {card['figure']}. Always present, where visible in this view: {marks}. "
+            "Skin, hair, make-up and clothes keep exactly the colours of image 1. The other images show the same character: same face, clothes, proportions. "
             + " ".join(f"{TITLE[k]}: {str(p[k]).rstrip('.')}." for k in NEEDED)
             + " Keep exactly the same pose, silhouette, size and position of image 1; hands exactly as described. " + style)
 
@@ -128,6 +142,93 @@ def _lumps(mask):
     return [(int(s), round(x), round(y)) for s, (y, x) in sorted(zip(size, mid), reverse=True)]
 
 
+def identity(card, out, height=384):
+    """the close-ups of the character side by side, enlarged: the reference that goes to the model with every pose where they are seen"""
+    if lacking_identity(card):
+        raise ValueError(f"scheda di identità incompleta: {', '.join(lacking_identity(card))}")
+    ims = []
+    for c in card["identity"]["close_ups"]:
+        im = _open(card, c["file"])
+        if c.get("box"):
+            im = im.crop(c["box"])
+        flat = Image.new("RGB", im.size, GREY)
+        flat.paste(im, (0, 0), im)
+        ims.append(flat.resize((max(1, round(flat.width * height / flat.height)), height), Image.LANCZOS))
+    o = Image.new("RGB", (-(-sum(i.width for i in ims) // 16) * 16, height), GREY)
+    x = 0
+    for i in ims:
+        o.paste(i, (x, 0))
+        x += i.width
+    o.save(out)
+    return {"written": out, "shows": [c.get("shows", "") for c in card["identity"]["close_ups"]]}
+
+
+OFF = 16                    # distance in Lab from the middle tone of the original: beyond it a skin or a dress is another colour
+
+
+def _lab(rgb):
+    v = np.asarray(rgb, np.float32) / 255
+    v = np.where(v > .04045, ((v + .055) / 1.055) ** 2.4, v / 12.92)
+    xyz = v @ np.array([[.4124, .2126, .0193], [.3576, .7152, .1192], [.1805, .0722, .9505]], np.float32) / np.array([.9505, 1, 1.089], np.float32)
+    f = np.where(xyz > .008856, np.cbrt(xyz), 7.787 * xyz + 16 / 116)
+    return np.stack([116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])], -1)
+
+
+def _materials(card, im):
+    """which material each pixel belongs to (-1: ink lines, background, small things of another colour)"""
+    mats = card["identity"]["materials"]
+    names = list(mats)
+    tones = [(i, [int(c.lstrip("#")[k:k + 2], 16) for k in (0, 2, 4)]) for i, n in enumerate(names) for c in mats[n]]
+    a = np.asarray(im.convert("RGBA")).astype(np.float32)
+    lab, ref = _lab(a[..., :3]), _lab(np.array([t for _, t in tones]))
+    d = np.stack([np.linalg.norm((lab - r) * (.6, 1, 1), axis=-1) for r in ref], -1)         # light and shade count less than hue
+    who = np.array([i for i, _ in tones])[d.argmin(-1)]
+    ink = (lab[..., 0] < 14) & (np.hypot(lab[..., 1], lab[..., 2]) < 12) | (lab[..., 0] < 4)          # a dark red lock of hair is not ink
+    who[(d.min(-1) > 38) | (a[..., 3] < 200) | ink] = -1
+    return names, {n: np.array(tones[next(k for k, t in enumerate(tones) if t[0] == i)][1], np.float32) for i, n in enumerate(names)}, a, lab, who
+
+
+def colours(card, im):
+    """{material: distance of its usual colour from the original one}, for the materials that are in the picture"""
+    names, mid, a, lab, who = _materials(card, im)
+    res = {}
+    for i, n in enumerate(names):
+        m = who == i
+        if m.sum() >= max(30, .004 * (who >= 0).sum()):
+            res[n] = round(float(np.linalg.norm(np.median(lab[m], 0) - _lab(mid[n]))), 1)
+    return res
+
+
+def recolour(card, src, out, marks=()):
+    """every material brought to the middle tone it has in the game; light, shade and ink lines stay as drawn.
+    marks: [x, y, diameter, colour] in the pixels of the drawing"""
+    if lacking_identity(card):
+        raise ValueError(f"scheda di identità incompleta: {', '.join(lacking_identity(card))}")
+    im = Image.open(src)
+    names, mid, a, lab, who = _materials(card, im)
+    before, lum = colours(card, im), np.array([.3, .59, .11], np.float32)
+    add, weight = np.zeros_like(a[..., :3]), np.zeros(who.shape, np.float32)
+    for i, n in enumerate(names):
+        if n not in before:
+            continue
+        m = who == i
+        p = np.median(a[m][:, :3], 0)
+        g = ndi.gaussian_filter(ndi.median_filter(m.astype(np.float32), 5), 1)
+        add += (g * np.clip(a[..., :3] @ lum / max(float(p @ lum), 1), 0, 1.15))[..., None] * (mid[n] - p)
+        weight += g
+    a[..., :3] += add / np.maximum(1, weight)[..., None]
+    r = Image.fromarray(a.clip(0, 255).round().astype(np.uint8))
+    for x, y, size, colour in marks:                        # points too small for the model: a mole, a stud, a scar
+        c = [int(colour.lstrip("#")[k:k + 2], 16) for k in (0, 2, 4)]
+        yy, xx = np.mgrid[:r.height, :r.width]
+        k = np.clip(size / 2 + .5 - np.hypot(xx - x, yy - y), 0, 1)[..., None]
+        v = np.asarray(r).astype(np.float32)
+        v[..., :3] = v[..., :3] * (1 - k) + np.array(c) * k
+        r = Image.fromarray(v.round().astype(np.uint8))
+    (r if im.mode == "RGBA" else r.convert("RGB")).save(out)
+    return {"out": out, "distance_before": before, "distance_after": colours(card, r)}
+
+
 def _digest(path):
     with open(path, "rb") as f:
         return hashlib.sha1(f.read()).hexdigest()[:12]
@@ -162,7 +263,8 @@ def audit(card, out=None, lump=LUMP):
             return k >= lump or k >= FINE and any(max(abs(i - px), abs(j - py)) <= REACH for px, py in marks)
         sticks, miss = ([(k, i - pad, j - pad) for k, i, j in _lumps(v) if big_enough(k, i - pad, j - pad)] for v in (extra, less))
         r.update(agree=round(float(iou), 3), sticks_out=sticks, missing=miss, confirmed=(p.get("confirmed") or {}).get("drawing") == _digest(path))
-        r["ok"] = not r["lacking"] and r["confirmed"] and (not r["sticks_out"] and not r["missing"] or bool(p.get("accept")))
+        r["colours_off"] = {k: v for k, v in colours(card, n).items() if v > OFF} if not lacking_identity(card) else None
+        r["ok"] = not r["lacking"] and r["colours_off"] == {} and r["confirmed"] and (not r["sticks_out"] and not r["missing"] or bool(p.get("accept")))
         res[p["id"]] = r
         if out:
             rows.append(_row(p, big, n, s, x + pad, y + pad, extra, less, r))
@@ -213,13 +315,21 @@ def confirm(path, ids, by):
     return {"confirmed": ids}
 
 
-def command(action, path, ids=(), out=None, by=None):
-    """the four steps from the command line: read the original, ask the model, check the drawing, say who has looked"""
+def command(action, path, ids=(), out=None, by=None, marks=()):
+    """the steps from the command line: read the original, ask the model, check the drawing, say who has looked"""
     if action == "confirm":
         if not ids or not by:
             raise ValueError("confirm: servono le pose guardate e --by")
         return confirm(path, ids, by)
     card = load(path)
+    if action in ("identity", "recolour") and not out:
+        raise ValueError(f"{action}: serve --out")
+    if action == "identity":
+        return identity(card, out)
+    if action == "recolour":
+        if len(ids) != 1:
+            raise ValueError("recolour: serve un disegno, --out per il risultato")
+        return recolour(card, ids[0], out, [(float(x), float(y), float(d), c) for x, y, d, c in (m.split(",") for m in marks or ())])
     if ids:
         for i in ids:
             _pose(card, i)
