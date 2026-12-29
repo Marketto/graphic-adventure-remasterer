@@ -401,6 +401,26 @@ def sfz_from_recordings(folder, out, reach=3, release=.4, pattern=r"([A-Ga-g][#b
     return {"written": out, "octave_shift": shift, "used": len(good), "left_out": [f[0] for f in found if f not in good], "keys": [keys[0], keys[-1]]}
 
 
+def chain(sources, out, period):
+    """One long piece from several takes of the same arrangement: each starts exactly `period` seconds after the one before,
+    over the ring of its last chord. period: the bar after the last one, on the beat (see `audio loop-file`)."""
+    import numpy as np
+    takes = [_read(s, np) for s in sources]
+    ref = float(np.sqrt((takes[0][:round(period * RATE)] ** 2).mean()))
+    y = np.zeros((round(period * (len(takes) - 1) * RATE) + max(map(len, takes)), 2), np.float32)
+    for k, x in enumerate(takes):
+        rms = float(np.sqrt((x[:round(period * RATE)] ** 2).mean()))
+        i = round(k * period * RATE)
+        y[i:i + len(x)] += x * (ref / rms if rms else 1)            # no step in volume between the takes
+    peak = float(np.abs(y).max())
+    if peak > .98:
+        y *= .98 / peak
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(RATE), "-ac", "2", "-i", "-", "-c:a", "pcm_s24le", out],
+                   input=y.astype("<f4").tobytes(), check=True)
+    return {"written": out, "takes": len(takes), "period": round(period * len(takes), 4), "seconds": round(len(y) / RATE, 2)}
+
+
 def loop_file(src, out, period, lead=3.0, loops=None, name=None, quality=6):
     """Game music that repeats without a seam. period: seconds from one start to the next (whole bars, or the length of
     the original track, silence included). Written: the piece up to `period`, then its first `lead` seconds again with the

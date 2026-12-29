@@ -92,6 +92,10 @@ dice cosa si riusa.
   - Gli accordi tenuti oltre il cambio del basso stonano: `hold_beats` li chiude sulla battuta.
   - Le frasi veloci agganciate a una griglia larga si accavallano: `slots` e `tighten` si regolano per parte.
   - Prima di cambiare le note si contano questi tre casi nel brano.
+- **Lungo silenzio prima della ripetizione** (tracce originali fatte così): è una scelta dell'utente. Per suonare di continuo il
+  periodo è un numero intero di battute, quella dopo l'ultima suonata: l'accordo finale sfuma sotto la ripresa. Si misura il
+  battito sull'audio finito, non sul MIDI, e si controlla che inizio e ripresa cadano sullo stesso tempo.
+  Se il giro è corto, `audio chain` alterna più esecuzioni già approvate dello stesso brano.
 - **Lotti** nell'ordine del gioco, raggruppati per carattere. Stima: 0,5-1 h per brano.
 - **Interruttore nel motore**: Remastered (brano rimasterizzato → CD → MIDI) / Originale (CD → MIDI), con effetto immediato.
 - **Licenze**: ogni campione CC BY va nei crediti del pacchetto.

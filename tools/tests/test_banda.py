@@ -116,3 +116,17 @@ def test_a_grace_note_follows_its_main_note():
     assert main[0] == 2.5 or main[0] == 2.0
     assert abs((main[0] - grace[0]) - .08) < 1e-6      # still 40 ms before it
     assert abs(lone[0] - 6.1) < 1e-6                   # nothing to follow: left where it was played
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg assente")
+def test_chain_joins_takes_on_the_bar(tmp_path):
+    np = pytest.importorskip("numpy")
+    for name, amp in (("a", .4), ("b", .2)):
+        x = np.zeros(3 * b.RATE)
+        x[:2 * b.RATE] = amp * np.sin(np.arange(2 * b.RATE) * .05)
+        with wave.open(str(tmp_path / (name + ".wav")), "wb") as w:
+            w.setnchannels(1), w.setsampwidth(2), w.setframerate(b.RATE), w.writeframes((x * 32767).astype("<i2").tobytes())
+    r = b.chain([str(tmp_path / "a.wav"), str(tmp_path / "b.wav")], str(tmp_path / "o.wav"), 2.0)
+    y = b._read(r["written"], np)[:, 0]
+    assert r["period"] == 4.0 and len(y) == 5 * b.RATE
+    assert abs(np.abs(y[:b.RATE]).max() - np.abs(y[2 * b.RATE:3 * b.RATE]).max()) < .01
