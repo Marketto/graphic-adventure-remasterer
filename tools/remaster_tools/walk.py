@@ -31,13 +31,27 @@ def _over(base, top):
 
 
 def _sample(img, x, y):
-    return np.dstack([ndi.map_coordinates(img[..., c], [y, x], order=1, mode="constant") for c in range(img.shape[2])])
+    """bilinear reading; where the layer is empty nothing is computed"""
+    out = np.zeros((*np.broadcast_shapes(x.shape, y.shape), img.shape[2]), img.dtype)
+    full = img.any(2)
+    r, c = np.nonzero(full.any(1))[0], np.nonzero(full.any(0))[0]
+    if not len(r):
+        return out
+    x, y = np.broadcast_to(x, out.shape[:2]), np.broadcast_to(y, out.shape[:2])
+    k = (x > c[0] - 1) & (x < c[-1] + 1) & (y > r[0] - 1) & (y < r[-1] + 1)
+    at = [y[k], x[k]]
+    for i in range(img.shape[2]):
+        out[..., i][k] = ndi.map_coordinates(img[..., i], at, order=1, mode="constant")
+    return out
 
 
 class Motion:
     """t in turns: 0 = open step, this leg in front. Angles in degrees from straight down, positive forward."""
 
     def __init__(self, spec):
+        odd = {"follow", "flex"} & set(spec)
+        if odd:
+            raise ValueError(f"{', '.join(sorted(odd))}: va in ogni vista, non nel movimento (sono pixel di quel disegno)")
         self.k = np.asarray(spec["legs"], float)                          # thigh, shin, foot at equal intervals from t = 0
         n = len(self.k)
         self.leg_at = CubicSpline(np.arange(n + 1) / n, np.vstack([self.k, self.k[:1]]), bc_type="periodic")
@@ -226,6 +240,9 @@ class Profile:
             res.append((x + dx[row], y + th[row] * (x - cx) - float(self.low(t))))
         return np.array(res)
 
+    def _thighs(self, t):
+        return np.tan(np.radians([self.m.leg(t)[0], self.m.leg(t + .5)[0]]))
+
     def _leg(self, t, side):
         k = "leg" if side > 0 or "far_leg" not in self.s else "far_leg"
         _, ln, an, src, _ = self.part[k]
@@ -272,7 +289,7 @@ class Profile:
         m, s, u = self.m, self.s, self.u
         field = self._spine(t)
         turn = s.get("shoulder_half", 46 * u) * np.sin(np.radians(m.shoulders(t))) * .7
-        back, body, front = self.follow.layers(t, np.tan(np.radians([m.leg(t)[0], m.leg(t + .5)[0]])))
+        back, loose, body, front = self.follow.layers(t, self._thighs(t))
         out = np.zeros(self.shape, np.float32) if back is None else self._bent(back, field)
         shade = np.array([s.get("far_shade", .8)] * 3 + [1], np.float32)
         lim = []
@@ -285,6 +302,8 @@ class Profile:
         far, near = self.part["far_leg"], self.part["leg"]
         for layer in (lim[1] * shade, ribbon(far[0], far[3], self._leg(t + .5, -1), far[4]) * shade, ribbon(near[0], near[3], self._leg(t, 1), near[4])):
             out = _over(out, layer)
+        if loose is not None:
+            out = _over(out, self._bent(loose, field))
         if s.get("mark"):
             body = self._marked(body, 80 - m.shoulders(t), mirror)
         if s.get("head"):
@@ -315,6 +334,8 @@ class Facing:
         self.m, self.s, self.low, self.low_height = motion, spec, low, low_height
         img = _open(os.path.join(base, spec["image"]))
         self.shape, self.u = img.shape, spec["height"] / REF
+        if spec.get("flex") and max(spec["flex"])[0] < spec["ground"]:               # whatever the hips do, the feet stay on the ground
+            self.s = {**spec, "flex": [*spec["flex"], [spec["ground"], 0, 0]]}
         self.d = 1 if spec["facing"] == "front" else -1
         h, w = img.shape[:2]
         self.y, self.x = np.mgrid[0:h, 0:w].astype(float)
@@ -334,7 +355,7 @@ class Facing:
         near = ndi.uniform_filter(paint, (k, k, 0))
         low_mask = [q.get("name", "?") for q in spec.get("follow", []) if "mask" in q and max(v for _, v in q["mask"]) > spec["crotch"] + 2]
         if low_mask:
-            raise ValueError(f"{', '.join(low_mask)}: di fronte e di spalle il corpo finisce al cavallo ({spec['crotch']}): per una gonna lunga serve un disegno a parte (image)")
+            raise ValueError(f"{', '.join(low_mask)}: di fronte e di spalle il corpo finisce al cavallo ({spec['crotch']}): per una gonna lunga serve un disegno a parte (image) con behind: false")
         self.follow = follow.Follow(self.body, spec.get("follow", []), base).drive(self._path)
         self.under = np.dstack([near[..., :3] / np.maximum(near[..., 3:], .01) * .88 * e, e])  # cloth behind the armpit, never a hole
 
@@ -434,10 +455,12 @@ class Facing:
             ahead = np.clip((np.sin(np.radians(a)) + np.sin(np.radians(b))) * .8, -1, 1)
             pull = np.array([0, 4, 20, 27] if ahead > 0 and self.d > 0 else [0, 4, 15, 20] if ahead > 0 else [0, 4, 7, 8]) * u
             arms.append((self.d * ahead, self._limb(k, [a, b, h], np.asarray(s[k]["joints"], float)[:, 0] - side * pull * ahead, float(self.d * ahead < 0))[0]))
-        back, body, front = self.follow.layers(t)
+        back, loose, body, front = self.follow.layers(t)
         out = np.zeros(self.shape, np.float32) if back is None else self._torso(back, t)
         for z, o in [q for q in arms if q[0] < 0] + sorted(legs, key=lambda q: q[0]):
             out = _over(out, o)
+        if loose is not None:
+            out = _over(out, self._torso(loose, t))
         out = _over(_over(out, self.under), self._torso(self._head(body, front, t), t))
         for z, o in [q for q in arms if q[0] >= 0]:
             out = _over(out, o)
@@ -507,5 +530,5 @@ def render(spec, out, frames=24, only=None):
         rows[name] = {"frames": frames, "size": [pics[0].shape[1], pics[0].shape[0]], "cut_at_the_border": cut}
         view = getattr(fn, "func", fn)
         if getattr(view, "__self__", None) is not None and view.__self__.follow.r:
-            rows[name]["moves"] = view.__self__.follow.amounts()
+            rows[name]["moves"] = view.__self__.follow.amounts(getattr(view.__self__, "_thighs", None))
     return {"out": out, "views": rows}

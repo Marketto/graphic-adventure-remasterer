@@ -184,3 +184,51 @@ def test_what_cannot_work_from_the_front_is_refused(tmp_path):
     long = {**HAIR, "mask": [[46, 60], [74, 60], [74, 130], [46, 130]], "root": [[46, 60], [74, 60]], "length": 70}
     with pytest.raises(ValueError, match="cavallo"):
         _walk(tmp_path, {"follow": [long]})
+
+
+def test_a_big_belly_opens_no_thread(tmp_path):
+    a = np.zeros((420, 420, 4), np.float32)
+    a[20:400, 20:400] = (120, 60, 30, 1)
+    t = np.linspace(0, 2 * np.pi, 40)
+    belly = {"name": "belly", "kind": "soft", "mask": [[210 + 150 * np.cos(v), 210 + 150 * np.sin(v)] for v in t], "gain": 3, "most": 13}
+    f = follow.Follow(a, [belly]).drive(lambda x, y: SWAY)
+    assert min(f.at(v)[25:395, 25:395, 3].min() for v in T[::8]) > .99
+
+
+def test_mistakes_are_said():
+    a = _img(_lock)
+    for bad, word in (({**HAIR, "dampng": 9}, "dampng"), ({**HAIR, "behind": "legs"}, "behind")):
+        with pytest.raises(ValueError, match=word):
+            follow.Follow(a, [bad])
+    with pytest.raises(ValueError, match="nome"):
+        follow.Follow(a, [HAIR, HAIR])
+
+
+def test_overlapping_regions_leave_no_hole():
+    a = _img(_lock)
+    front = {**HAIR, "name": "front", "mask": [[40, 40], [64, 40], [64, 100], [40, 100]], "root": [[40, 40], [64, 40]], "length": 60, "swing": 3}
+    f = follow.Follow(a, [front, {**HAIR, "behind": True}]).drive(lambda x, y: SWAY)
+    assert min(f.at(v)[45:80, 44:62, 3].min() for v in T[::8]) > .9
+
+
+def test_the_report_counts_the_skirt():
+    a = _img(lambda d: d.rectangle([40, 40, 80, 100], fill=(30, 120, 40, 255)))
+    skirt = {"name": "skirt", "mask": [[38, 40], [82, 40], [82, 102], [38, 102]], "root": [[40, 40], [80, 40]], "length": 60, "legs": 1, "gain": 0}
+    f = follow.Follow(a, [skirt], opening=.3).drive(lambda x, y: SWAY)
+    assert f.amounts(lambda t: (.3 * np.cos(2 * np.pi * t), -.3 * np.cos(2 * np.pi * t)))["skirt"] > 10
+
+
+def test_shoes_stay_on_the_ground_from_the_front(tmp_path):
+    feet = lambda o: np.where((o[140:, :, 3] > .5) & (o[140:, :, :3].max(2) < 60))[1].mean()  # noqa: E731
+    bare, hips = (_walk(tmp_path, c)["front"][1] for c in ({}, {"flex": [[84, 9, 0]]}))
+    assert max(abs(feet(bare(t)) - feet(hips(t))) for t in (0, .3, .5)) < 1.5
+    from remaster_tools import walk
+    with pytest.raises(ValueError, match="vista"):
+        walk.Motion({"legs": [[0, 0, 0]] * 6, "flex": [[1, 2, 3]]})
+
+
+def test_loose_hair_goes_over_the_far_arm(tmp_path):
+    hair = {"name": "hair", "image": "c.png", "root": [[30, 32], [90, 32]], "length": 100}
+    count = lambda o: ((o[..., 2] > 100) & (o[..., 0] < 100) & (o[..., 3] > .5)).sum()  # noqa: E731
+    behind, over = (_walk(tmp_path, {"follow": [{**hair, "behind": b}]})["right"][1](1 / 3) for b in (True, "body"))
+    assert count(over) < .7 * count(behind)

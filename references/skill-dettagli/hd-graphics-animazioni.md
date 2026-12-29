@@ -20,17 +20,30 @@ Prima servono i disegni approvati di profilo, fronte e spalle, con le stesse mis
 3b. **Ciò che il corpo si trascina dietro** (`follow` nella vista, oppure `gfx follow` per le pose senza scheletro; esempio `references/seguito.example.json`). Obbligatorio per ogni personaggio:
    si fa l'elenco di capelli, ciuffi, code, gonne, mantelli, giacche aperte, sciarpe, pance, guance, e per ognuno si decide se si muove e quanto.
    - Il movimento **non si disegna**: è una molla tirata dal corpo, quindi arriva tardi, va oltre e torna, e il ciclo si chiude da solo.
+   - Le voci di una zona:
+
+     | Voce | Che cos'è |
+     |---|---|
+     | `name`, `mask` oppure `image` | nome (unico) e contorno nel disegno, oppure un disegno a parte grande quanto il corpo |
+     | `root`, `length` | i due estremi della riga a cui è attaccata; quanti pixel dalla riga alla punta |
+     | `swing`, `damping` | oscillazioni proprie per ciclo (lungo e pesante < 1,5, corto > 2,5); smorzamento (0,2 capelli, 0,45 stoffa) |
+     | `gain`, `most`, `drag`, `late`, `bend` | forza (1 = fisica pura, 3-4 per farla vedere), limite in pixel, scia fissa, ritardo della punta (parte di ciclo), curva dalla radice alla punta |
+     | `behind` | `true` dietro a tutto (mantello), `"body"` dietro al busto ma sopra gambe e braccio lontano (capelli lunghi sciolti), `false` davanti |
+     | `tones` | colori da prendere (`in`) e da lasciare (`out`) dentro una maschera approssimativa |
+     | `legs` | solo di lato: apertura dell'orlo |
+
+     `flex` è un elenco di `[altezza, pixel, ritardo in cicli]`. `follow` e `flex` stanno in **ogni vista**, in pixel di quel disegno; mai nel movimento.
    - Capelli lunghi, mantelli, code: un **disegno a parte** (`image`), completato dove il corpo li copriva e tolto dal disegno del corpo. Ritagliarli con una maschera lascia frammenti di spalla.
    - Ciuffi, orli, frange: una `mask`. Se accanto c'è un braccio, la maschera si ferma prima della sua linea nera.
-   - Gonna di lato: `legs`, l'orlo si apre con le cosce. Pancia, guance, maglione largo: `kind: soft`, si muovono dentro il contorno.
+   - Gonna di lato: `legs`, l'orlo si apre con le cosce. Gonna lunga di fronte: `image` con `behind: false`. Pancia, guance, maglione largo: `kind: soft`, si muovono dentro il contorno.
    - `flex`: bacino, vita, petto e testa vanno di lato in istanti diversi. È la S che toglie l'effetto "manico di scopa". I piedi restano fermi.
-   - Valori di partenza, per una figura alta 1250 pixel: capelli lunghi `swing` 1,5, `damping` 0,2, `most` 40; ciuffo 2,8 / 0,2 / 8; orlo 2,6 / 0,45 / 9; pancia 2,3 / 0,25 / 13; bacino 6-13.
+   - Valori di partenza, per una figura alta 1250 pixel: `swing` / `damping` / `most`: capelli lunghi 1,5 / 0,2 / 40; ciuffo 2,8 / 0,2 / 8; orlo 2,6 / 0,45 / 9; pancia 2,3 / 0,25 / 13; bacino 6-13.
      Chi è magro e rigido si muove poco, chi è pesante di più e più tardi: il carattere viene prima della fisica.
-   - Il rapporto di `gfx walk` scrive in `moves` quanto si sposta ogni zona: diviso per la riduzione dello sprite deve restare almeno un pixel, o non si vede.
+   - Il rapporto di `gfx walk` scrive in `moves` quanto si sposta ogni zona, da un estremo all'altro: diviso per la riduzione dello sprite deve restare almeno un pixel, o non si vede.
 4. **Prova veloce**: `rstool.py gfx walk camminata.json --out prova --frames 6`. Guarda le pose affiancate e ingrandite: buchi all'ascella e al cavallo,
    suola, mani tagliate (`cut_at_the_border`).
 5. **Ciclo**: `--frames 24`, poi la pagina di confronto con originale, HD con gli stessi fotogrammi e HD fluido, con rallentatore.
-6. **Correggi il movimento, non i fotogrammi**: rigido → aumenta `delay`, `bounce`, `turn`, `flex`; molle → riduci; capelli e stoffa di gomma → più `damping`, meno `most`. Una modifica a `passo.json` vale per tutte le direzioni.
+6. **Correggi il movimento, non i fotogrammi**: rigido → aumenta `delay`, `bounce`, `turn`, `flex`; molle → riduci; capelli e stoffa di gomma → più `damping`, meno `most`. Una modifica a `passo.json` vale per tutte le direzioni; `flex` e `follow` si cambiano vista per vista.
 7. Dopo l'approvazione, **nel gioco**: `rstool.py gfx pack-frames fotogrammi.json --out remaster/gfx/spr` (`references/fotogrammi.example.json`) mette ogni
    disegno al posto del suo fotogramma originale, con sagoma propria e luce della scena. Servono tutte le pose, anche quelle ferme. Gli scarti `head_off` e
    `feet_off` si correggono per gruppo (`dx`, `dy`), mai fotogramma per fotogramma: allineando ogni piede il personaggio salta a ogni passo. Poi si prova

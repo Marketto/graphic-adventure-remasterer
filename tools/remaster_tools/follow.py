@@ -10,7 +10,8 @@ A region of a drawing, in its own pixels:
   gain     1 = what physics gives. drag: pixels the tip stays behind because of the walk (negative = to the left), added to the swing
   late     part of a cycle the tip arrives after the root (0.12): the wave that runs along a lock
   most     the swing never takes the tip farther than this many pixels (default: a quarter of the length)
-  behind   true: drawn behind the whole figure, legs and far arm included
+  bend     how the movement grows from root to tip: 1 straight, 1.5 (default) as a lock of hair, 2 only the tip
+  behind   true: drawn behind the whole figure, legs and far arm included. "body": behind the trunk but over legs and far arm (long loose hair)
   image    a drawing of its own, completed where the body covered it (long hair, a cloak): no `mask`, always behind unless `behind` is false, and the
            body drawing must not contain it. For anything big that goes behind the shoulders this is the clean way; a mask is for small things
   legs     for a skirt seen from the side: how much the hem opens with the thighs (0..1); `length` from the hip to the hem
@@ -56,6 +57,9 @@ def _by_tone(img, mask, tones):
     return out
 
 
+KEYS = {"name", "kind", "mask", "root", "length", "swing", "damping", "gain", "drag", "late", "most", "behind", "image", "legs", "tones", "bend"}
+
+
 class Region:
     """opening: the largest tangent of a thigh, None where there is no side view of the legs"""
 
@@ -66,6 +70,8 @@ class Region:
         no = lambda why: ValueError(f"{self.name}: {why}")  # noqa: E731
         if self.kind not in ("hang", "soft"):
             raise no(f"kind sconosciuto {self.kind!r} (hang, soft)")
+        if set(spec) - KEYS:
+            raise no(f"voci sconosciute: {', '.join(sorted(set(spec) - KEYS))}")
         need = (*(() if spec.get("image") else ("mask",)), *(("root", "length") if self.kind == "hang" else ()))
         if any(k not in spec for k in need):
             raise no(f"mancano {', '.join(k for k in need if k not in spec)}")
@@ -80,7 +86,9 @@ class Region:
         self.own = _open(os.path.join(base, spec["image"])) if spec.get("image") else None
         if self.own is not None and self.own.shape != img.shape:
             raise no("il disegno a parte deve avere la misura del corpo")
-        self.back = bool(spec.get("behind", self.own is not None))
+        self.back = spec.get("behind", self.own is not None)
+        if self.back not in (True, False, "body"):
+            raise no('behind: true, false o "body"')
         m = _mask((h, w), spec["mask"], .8) if self.own is None else self.own[..., 3]
         if spec.get("tones") and self.own is None:
             m = _by_tone(img, m, spec["tones"])
@@ -108,8 +116,8 @@ class Region:
         k = int(np.ceil(self.reach)) + 3
         ys, xs = np.nonzero(m > .01)
         self.box = np.s_[max(0, ys.min() - k):ys.max() + k + 1, max(0, xs.min() - k):xs.max() + k + 1]
-        self.x, self.y, self.span = x[self.box], y[self.box], (xs.min(), xs.max())
-        self.free, self.weight, self.m = self.free[self.box], self.weight[self.box], m
+        self.x, self.y, self.span = x[self.box].copy(), y[self.box].copy(), (xs.min(), xs.max())
+        self.free, self.weight, self.m = self.free[self.box].copy(), self.weight[self.box].copy(), m
         self.move = np.zeros((N, 2))
         self.img = self.fill = self.under = self.home = None                       # all cut to the box
 
@@ -136,7 +144,10 @@ class Region:
         """a layer of the box seen after the displacement"""
         from .walk import _sample
         oy, ox = self.box[0].start, self.box[1].start
-        return _sample(layer, self.x - ox - d[0], self.y - oy - d[1])
+        px, py = self.x - ox - d[0], self.y - oy - d[1]
+        if self.kind == "soft":                                                    # inside the body there is no outside to read from
+            px, py = px.clip(0, layer.shape[1] - 1), py.clip(0, layer.shape[0] - 1)
+        return _sample(layer, px, py)
 
 
 class Follow:
@@ -144,13 +155,17 @@ class Follow:
 
     def __init__(self, img, specs, base=".", opening=None):
         self.r = [Region(s, img, base, opening) for s in specs]
+        names = [r.name for r in self.r]
+        if len(set(names)) != len(names):
+            raise ValueError(f"follow: ogni zona vuole un nome suo ({', '.join(names)})")
+        self.r.sort(key=lambda r: not r.back)                                    # what goes behind is taken out first: no hole where two regions overlap
         solid, taken, keep = img[..., 3] > .5, np.zeros(img.shape[:2], np.float32), np.ones(img.shape[:2], np.float32)
         depth = ndi.distance_transform_edt(solid) if self.r else None
         for r in self.r:
             if r.kind == "soft":
                 continue
             if r.own is not None:
-                r.img, r.own = r.own[r.box], None
+                r.img, r.own = r.own[r.box].copy(), None
                 continue
             m = np.where((r.m > .02) & (depth < 2), 1, r.m)                      # a mask flush with the drawing takes its whole edge
             m = np.minimum(m, 1 - taken)
@@ -166,12 +181,12 @@ class Follow:
                 colour = img[tuple(idx)] / np.maximum(img[tuple(idx)][..., 3:], .01) * .85
                 colour[..., 3] = 1
                 full = np.where(solid[..., None], img, img * m[..., None]) * (own | (m > .01) & ~solid)[..., None]
-                r.img, r.fill, r.under = full[r.box], (colour * near[..., None])[r.box], (full * inner[..., None])[r.box]
-                r.home = ndi.binary_dilation(own, iterations=1)[r.box]
+                r.img, r.fill, r.under = full[r.box].copy(), (colour * near[..., None])[r.box].copy(), (full * inner[..., None])[r.box].copy()
+                r.home = ndi.binary_dilation(own, iterations=1)[r.box].copy()
             else:
                 body = ndi.distance_transform_edt(~(solid & (m < .5))) <= r.reach + 2      # beside the body the still drawing fills the gap
                 keep *= 1 - m * (1 - np.maximum(inner, body))
-                r.img = (img * m[..., None])[r.box]
+                r.img = (img * m[..., None])[r.box].copy()
         self.rest = img * keep[..., None]
         for r in self.r:
             if r.home is not None:
@@ -184,14 +199,19 @@ class Follow:
             r.drive(path)
         return self
 
-    def amounts(self):
-        """how far each region goes, in pixels of the drawing: below one pixel of the finished sprite nobody sees it"""
-        return {r.name: round(float(np.hypot(*np.ptp(r.move, 0))), 1) for r in self.r}
+    def amounts(self, thighs=None):
+        """how far the freest point of each region goes from one end of its swing to the other, in pixels of the drawing (skirt opening
+        included, `drag` not: it does not move). thighs(t): the two tangents. Below one pixel of the finished sprite nobody sees it"""
+        res = {}
+        for r in self.r:
+            d = np.array([[v.ravel()[::7] for v in r.shift(t, thighs(t) if thighs else None)] for t in np.arange(0, 1, 1 / 24)])
+            res[r.name] = round(float(np.hypot(*np.ptp(d, 0)).max()), 1)
+        return res
 
     def layers(self, t, thighs=None):
-        """(what goes behind the figure or None, the body, what goes in front or None)"""
+        """(behind the whole figure, behind the trunk only, the body, in front); None where there is nothing"""
         from .walk import _over
-        back = front = None
+        out = {True: None, "body": None, False: None}
         body = self.rest
         for r in self.r:
             d = r.shift(t, thighs)
@@ -200,26 +220,26 @@ class Follow:
                 body[r.box] = r.pull(body[r.box], d)
                 continue
             o = r.pull(r.img, d)
-            if r.back:
-                back = np.zeros(self.shape, np.float32) if back is None else back
-                if r.fill is not None:
-                    o = _over(r.under, _over(r.pull(r.fill, d) * r.home, o))
-                back[r.box] = _over(back[r.box], o)
-            else:
-                front = np.zeros(self.shape, np.float32) if front is None else front
-                front[r.box] = _over(front[r.box], o)
-        return back, body, front
+            if r.fill is not None:
+                o = _over(r.under, _over(r.pull(r.fill, d) * r.home, o))
+            if out[r.back] is None:
+                out[r.back] = np.zeros(self.shape, np.float32)
+            out[r.back][r.box] = _over(out[r.back][r.box], o)
+        return out[True], out["body"], body, out[False]
 
     def at(self, t, thighs=None):
         """the whole drawing at the instant t"""
         from .walk import _over
-        back, body, front = self.layers(t, thighs)
-        out = body if back is None else _over(back, body)
-        return out if front is None else _over(out, front)
+        res = None
+        for v in self.layers(t, thighs):
+            if v is not None:
+                res = v if res is None else _over(res, v)
+        return res
 
 
 def flex(rows, h, t):
-    """a body that is not a stick: sideways shift of every row. rows: [[height, pixels, delay], ...]; hips, waist, chest and head at different
+    """a body that is not a stick: sideways shift of every row. rows: [[height, pixels, delay in cycles], ...], still beyond the lowest one if
+    that says 0; hips, waist, chest and head at different
     instants make the S that runs up a walking body"""
     if not rows:
         return np.zeros(h)
@@ -230,7 +250,7 @@ def flex(rows, h, t):
 def still(spec_path, out):
     """for drawings that no skeleton moves (two poses for a front walk, a figure that stands and breathes):
     {"path": {"x": [pixels, phase, times], "y": [...]}, "follow": [regions], "flex": [...], "frames": [{"image", "t", "out"}, ...]}
-    `path` is how the body goes in one cycle; a frame may have its own `follow`"""
+    `path` is how the body goes in one cycle: [pixels, instant of the peak, times per cycle]. End `flex` with [height of the feet, 0, 0]. A frame may have its own `follow`"""
     import json
 
     from PIL import Image
