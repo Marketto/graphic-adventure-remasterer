@@ -28,11 +28,15 @@ rstool.py report set ambientazioni --goal "<che cosa si farà, in una frase>" --
 1. Uno script nel repository del gioco trasforma i file in voci `[{id, name, group, state, note, before, after, audio, n}]`.
    - Una voce è una cosa che l'utente riconosce (una camminata, un ritratto, una stanza), non un fotogramma: i fotogrammi si
      contano con `n` e se ne mostrano fino a quattro affiancati.
+   - `made`: che cosa è stato fatto a quell'immagine o a quel suono, in parole ("Ridisegnato", "Ingrandito ×3", "Allargata in 16:9"). La pagina lo scrive su
+     ogni voce e lo conta per sezione. Solo ciò che è vero per **quella** versione: un'immagine nuova riparte senza.
+   - `before` sempre, se esiste un originale: sulla scheda compare il cursore Originale ↔ Nuovo.
    - I nomi sono nella lingua dell'utente e dicono che cosa si vede. Mai nomi di file.
      Prima si leggono le etichette che il gioco dà a quell'oggetto, poi si guarda il disegno: a occhio si sbaglia.
    - `id` non cambia mai: è l'aggancio delle segnalazioni.
 2. `rstool.py report items <sezione> <voci.json>` aggiunge e aggiorna. Se l'immagine o il suono cambia, la voce prende una nuova
    revisione, torna "da guardare" e la vecchia segnalazione risulta risposta. Se non cambia, il giudizio resta.
+   Una voce che non serve più si toglie con `rstool.py report remove <sezione> <id>`.
 3. `rstool.py report build` prepara la cartella e dice in `publish` e `remove` quali file sono cambiati: si pubblicano **solo
    quelli**, sullo stesso artifact privato, con la funzione database attiva. Poi `rstool.py report published`.
 
@@ -46,9 +50,16 @@ rstool.py report set ambientazioni --goal "<che cosa si farà, in una frase>" --
 | `approved` | approvato dall'utente, mai da te |
 | `fix` | segnalato, con la richiesta scritta accanto |
 
+**Passaggi obbligatori.** `report set <sezione> --steps "Ridisegno" "16:9" "Colori" "Luci" "Nel gioco"` fissa la ricetta; ogni voce porta in `done` quelli fatti.
+Un'immagine nuova riparte da zero: i passaggi si dichiarano di nuovo. Se ne manca uno la voce resta `doing`, la pagina scrive quale, e la chiusura della revisione non la approva. Si fissano prima di mostrare la prima
+voce. Aggiunti dopo, riaprono anche le voci approvate: va detto all'utente.
+
+Per i personaggi: `--steps "Ridisegno" "Viste coerenti" "Posa fedele" "Colori e luce" "Nel gioco"`; "Posa fedele" si dichiara solo con `gfx pose-card audit` in ordine.
+
 ## Segnalazioni
 L'utente tocca "Non va" e, se vuole, sceglie il motivo o scrive una nota. "Ho finito la revisione" approva il resto (`ready` e
-`enlarged`), non ciò che è `todo` o `doing`. Leggi la raccolta `notes` del database e salvala come `[{id, data}]`:
+`enlarged`), ma solo ciò che la pagina ha mostrato, in quella revisione: `still_to_look_at` elenca le voci che aspettano ancora.
+Ciò che è `todo` o `doing` non si approva mai così. Leggi la raccolta `notes` del database e salvala come `[{id, data}]`:
 ```
 rstool.py report notes <note.json>
 ```

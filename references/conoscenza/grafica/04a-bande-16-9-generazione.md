@@ -1,9 +1,19 @@
-# Bande 16:9: generazione (LaMa, quilting, Gemini, fal.ai)
-**Regola.** Si parte sempre dalle tecniche locali collaudate (LaMa a 1x e quilting qui sotto, ricette
-locali e indice di nitidezza in `04b-bande-16-9-controlli-e-ricette.md`) e l'outpainting a pagamento
-(fal.ai, qui sotto) si usa **solo se l'utente lo sceglie**, chiedendolo
-dopo l'analisi, con preventivo e approvazione per ogni lotto. In pratica fal.ai è
-stato scelto per molte stanze, ma resta un'opzione, non il default.
+# Bande 16:9: generazione
+**Regola.** Prima il modello locale che continua la scena (qui sotto); LaMa a 1x, quilting e ricette (`04b-bande-16-9-controlli-e-ricette.md`)
+per bande strette, rette da prolungare o macchine senza quel modello. L'outpainting a pagamento (fal.ai) **non si propone**: si usa se
+l'utente lo chiede, con preventivo e approvazione per ogni lotto.
+
+## Modello locale che continua la scena (prima scelta, gratis)
+Un modello che modifica immagini seguendo istruzioni (FLUX.2 klein 4B, Apache-2.0) riceve la scena al suo posto su una pagina larga, con il
+resto in grigio (`widescreen canvas`), e la dipinge fino ai bordi. `widescreen merge` tiene al centro il disegno approvato e prende dal modello solo la
+parte nuova, con spostamento e colori corretti sulla zona che le due immagini hanno in comune. Su CPU a 2 core: ~4 minuti a 1088x512. Provato finora su 8 stanze di un gioco (strade, interni, un parco, riquadri su nero).
+- **Stanze a riquadro su nero** (`--vignette`): si dipinge anche sopra e sotto; soffitti, pareti e pavimenti seguono la prospettiva.
+- **Descrizione**: che cosa c'è fuori dal bordo, lato per lato, con le parole di ciò che si vede già ("la stessa parete liscia"). Se manca, il modello
+  inventa un altro materiale; se è troppo lunga ridisegna anche il centro (`try_again`, con il motivo in `why`): in quel caso si dice meno. `same_scene` confronta i contorni: 0,64-0,95 nelle prime sette stanze, circa 0 con un'altra scena. Vale la regola di sempre: ciò che si nomina compare.
+- **Luogo ed epoca** degli edifici che continuano la strada vanno detti ("palazzi moderni di una città giapponese, cemento e vetro"): senza, il modello
+  aggiunge case generiche di un altro paese, ben disegnate e fuori posto.
+- **Da guardare**: scritte nuove senza senso, porte e persone inventate, pareti laterali che chiudono una sala larga. Si rifà con una frase più precisa.
+- LaMa, quilting e ricette restano per bande strette e rette da prolungare; i servizi a pagamento solo se l'utente li chiede.
 
 **Proporzione dei pixel.** Gli esempi qui usano pixel quadrati (es. 640x400: 36 px per lato)
 perché quell'arte non era pensata per pixel allungati. La correzione dell'aspetto si fa solo

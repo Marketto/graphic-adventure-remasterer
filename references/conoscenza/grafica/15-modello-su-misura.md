@@ -19,19 +19,25 @@ Stato: metodo di raccolta provato, addestramento **ancora da provare**. I numeri
 
 ## Addestramento
 - **Maestro e allievo**: un modello grande con più riferimenti crea poche immagini coerenti da far approvare; un LoRA le insegna al modello che si userà su tutto il gioco.
-- Base consigliata: FLUX.2 klein **base** 4B (Apache-2.0, non distillata, fatta per l'addestramento). Per la sola inferenza la scheda indica ~13 GB di memoria video; l'addestramento va provato sulla scheda disponibile. Alternativa leggera: un derivato di SD 1.5, con le condizioni OpenRAIL da riportare.
-- **Scheda grafica**: con 3 GB di memoria video l'addestramento non è praticabile. Si usa una GPU online, gratuita o a noleggio con preventivo approvato; il materiale del gioco va solo su spazi privati.
+- Base consigliata: FLUX.2 klein **base** 4B (Apache-2.0, non distillata, fatta per l'addestramento). Requisiti dichiarati dagli autori per il LoRA: scheda da **12 GB** e 32 GB di RAM (docs.bfl.ai, letto il 29/12/2026). Si allena sulla base e si usa sulla versione veloce a 4 passi, la stessa dei ridisegni. Alternativa leggera: un derivato di SD 1.5, con le condizioni OpenRAIL da riportare.
+- **Scheda grafica**: con 3 GB di memoria video l'addestramento non è praticabile. Si usa una GPU online, gratuita o a noleggio con preventivo approvato; il materiale del gioco va solo su una macchina che l'utente controlla, mai su un deposito di modelli.
 - Due LoRA separati: **stile** (inchiostro, luci, livello di dettaglio) e **personaggio**. Lo stile può servire ad altri giochi, il personaggio no.
 - Si tiene solo se batte il modello di partenza su scene mai viste, con gli stessi controlli (segmenti, colori, giudizio dell'utente).
 
+- **Quando**: dopo che l'utente ha approvato stanze passate per **tutta** la ricetta. Allenare su stanze senza luci insegna proprio il difetto.
+- **Scheda**: `gfx model-card <cartella> --name … --out README.md` scrive la scheda, dice se il materiale basta e se si può pubblicare.
+- **Modelli usati**: `rstool.py models list` (scelti e scartati, con il motivo) e `models updates` (cosa è cambiato alla fonte, licenze prima).
+
 ## Pubblicazione
+**Un deposito di modelli vale come un repository pubblico**: niente dati personali, niente materiale o nomi protetti da diritto d'autore, anche se è
+segnato privato. Prima di scriverci qualcosa si spiega all'utente che cosa, dove e perché, e si aspetta il suo ok.
 Un LoRA addestrato su un gioco può riprodurne personaggi e sfondi: va trattato come un asset derivato, non come codice.
 
 | Cosa | Dove |
 |---|---|
-| LoRA del personaggio, dati di addestramento, immagini approvate | deposito **privato** (Hugging Face privato o repository privato del gioco) |
-| LoRA di stile addestrato anche su materiale del gioco | privato, finché non si verifica che non ne riproduca il contenuto e che la licenza del gioco lo consenta |
-| LoRA di stile addestrato solo su immagini proprie o libere | pubblicabile, con licenza e scheda |
+| LoRA del personaggio, dati di addestramento, immagini approvate | repository privato del gioco e computer dell'utente; **mai su Hugging Face, nemmeno in un deposito privato** |
+| LoRA di stile addestrato anche su materiale del gioco | come sopra: deriva dal gioco |
+| LoRA di stile addestrato solo su immagini proprie o libere | pubblicabile con licenza e scheda, dopo l'ok esplicito dell'utente sull'elenco dei file |
 | Pesi del modello di base | mai ricaricati: si indica la fonte |
 
 - Prima di pubblicare: licenza della base (`../../modelli.json`), licenza di **ogni** immagine usata, prova di memorizzazione (prompt generici e nomi del gioco non devono far uscire personaggi o scene), scheda con dati, limiti e usi vietati.

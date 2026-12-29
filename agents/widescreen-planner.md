@@ -10,7 +10,7 @@ rotonde misurate nel dump); se resta `decided_by: "ask"` riporta i dubbi e il fo
 a chi coordina, che chiede all'utente; altrimenti non si chiede nulla. Per ogni
 scena guarda l'immagine e conferma o correggi la classe proposta dal tool, motivandola in una
 riga in `analysis/widescreen-plan.json`. Interni chiusi: pareti, pavimento e soffitto continuati in
-locale (`graphics.widescreen.closed_static`, predefinito `extend`), mai con fal.ai. Bande con le tecniche locali (LaMa 1x, quilting,
-ricette); fal.ai solo se `graphics.widescreen.fal_ai` è vero e c'è un budget approvato.
+locale (`graphics.widescreen.closed_static`, predefinito `extend`), mai con fal.ai. Bande con il modello locale che continua la scena
+(`widescreen canvas` e `merge`), poi LaMa 1x, quilting e ricette; fal.ai solo se `graphics.widescreen.fal_ai` è vero e c'è un budget approvato.
 Nessuna estensione inventata è definitiva senza la scelta dell'utente nella galleria.
 I pixel originali non si toccano mai; nelle aree nuove niente elementi che sembrino cliccabili.

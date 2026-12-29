@@ -51,12 +51,13 @@ def test_revisions_answer_the_marks(data, tmp_path):
     a = pic(tmp_path / "a.png", "red")
     assert r.merge(d, "oggetti", [{"id": "lamp", "name": "Lampada", "after": a}, {"id": "door", "name": "Porta", "after": a}]) == ["lamp", "door"]
     mark = {"id": "oggetti--lamp", "data": {"bad": True, "tags": ["Colori sbagliati"], "text": "blu", "rev": 1}}
-    got = r.notes(d, [mark, {"id": "review", "data": {"round": 1}}])
+    got = r.notes(d, [mark, {"id": "review", "data": {"round": 1, "seen": {"oggetti--lamp": 1, "oggetti--door": 1}}}])
     lamp, door = r.section(d, "oggetti")["items"]
     assert got["to_fix"][0]["asked"] == "Colori sbagliati · blu" and got["review_closed"]
     assert (lamp["state"], door["state"], d["round"]) == ("fix", "approved", 2)
     assert r.merge(d, "oggetti", [{"id": "door", "name": "Porta", "after": a, "state": "ready"}]) == []
-    assert r.section(d, "oggetti")["items"][1]["state"] == "approved"
+    assert [i["id"] for i in r.section(d, "oggetti")["items"]] == ["door", "lamp"]
+    assert r.section(d, "oggetti")["items"][0]["state"] == "approved"
     pic(tmp_path / "a.png", "blue")
     assert r.merge(d, "oggetti", [{"id": "lamp", "name": "Lampada", "after": a}]) == ["lamp"]
     assert r.section(d, "oggetti")["items"][0]["state"] == "ready"
@@ -96,3 +97,72 @@ def test_command_line(tmp_path):
     assert run("set", "musiche", "--goal", "Sei brani", "--count", "approved=5", "ready=1").returncode == 0
     assert "| Musiche | 98% | 1 da guardare, 5 approvati |" in run("table").stdout
     assert run("build").returncode == 0 and (tmp_path / "report/pagina/data.json").exists()
+
+
+def test_an_item_that_skipped_a_step_is_not_finished(data, tmp_path):
+    d = r.load(data)
+    a = pic(tmp_path / "a.png", "red")
+    r.merge(d, "ambientazioni", [{"id": "hall", "name": "Atrio", "after": a}])
+    r.notes(d, [{"id": "review", "data": {"round": 1, "seen": {"ambientazioni--hall": 1}}}])
+    hall = r.section(d, "ambientazioni")["items"][0]
+    assert hall["state"] == "approved"
+    r.set_section(d, "ambientazioni", steps=["ridisegno", "luci"])
+    assert hall["state"] == "doing"                                     # approved before the recipe was complete: open again
+    r.merge(d, "ambientazioni", [{"id": "hall", "name": "Atrio", "after": a, "done": ["ridisegno"]}])
+    r.notes(d, [{"id": "review", "data": {"round": 2, "seen": {"ambientazioni--hall": 1}}}])
+    assert r.section(d, "ambientazioni")["items"][0]["state"] == "doing"
+    pic(tmp_path / "a.png", "blue")
+    r.merge(d, "ambientazioni", [{"id": "hall", "name": "Atrio", "after": a, "done": ["ridisegno", "luci"]}])
+    assert r.section(d, "ambientazioni")["items"][0]["state"] == "ready"
+    with pytest.raises(ValueError):
+        r.merge(d, "ambientazioni", [{"id": "hall", "name": "Atrio", "after": a, "done": ["magia"]}])
+
+
+def test_only_what_the_page_has_shown_is_approved(data, tmp_path):
+    d = r.load(data)
+    a, b = pic(tmp_path / "a.png", "red"), pic(tmp_path / "b.png", "green")
+    r.merge(d, "oggetti", [{"id": "lamp", "name": "Lampada", "after": a}, {"id": "door", "name": "Porta", "after": b}, {"id": "box", "name": "Scatola", "after": b}])
+    pic(tmp_path / "a.png", "blue")                                     # changed after the user has closed the review
+    r.merge(d, "oggetti", [{"id": "lamp", "name": "Lampada", "after": a}])
+    got = r.notes(d, [{"id": "review", "data": {"round": 1, "seen": {"oggetti--lamp": 1, "oggetti--door": 1}}}])
+    assert {i["id"]: i["state"] for i in r.section(d, "oggetti")["items"]} == {"lamp": "ready", "door": "approved", "box": "ready"}
+    assert sorted(got["still_to_look_at"]) == ["oggetti--box", "oggetti--lamp"]
+
+
+def test_a_mark_can_be_taken_back_and_a_new_picture_forgets_it(data, tmp_path):
+    d = r.load(data)
+    a = pic(tmp_path / "a.png", "red")
+    r.merge(d, "oggetti", [{"id": "lamp", "name": "Lampada", "after": a}])
+    mark = lambda bad, rev: [{"id": "oggetti--lamp", "data": {"bad": bad, "text": "blu", "rev": rev}}]  # noqa: E731
+    lamp = lambda: r.section(d, "oggetti")["items"][0]  # noqa: E731
+    r.notes(d, mark(True, 1))
+    assert lamp()["state"] == "fix"
+    r.notes(d, mark(False, 1))
+    assert lamp()["state"] == "ready" and "asked" not in lamp()
+    r.notes(d, mark(True, 1))
+    pic(tmp_path / "a.png", "blue")
+    r.merge(d, "oggetti", [{"id": "lamp", "name": "Lampada", "after": a}])
+    assert "asked" not in lamp()
+    r.remove(d, "oggetti", ["lamp"])
+    r.merge(d, "oggetti", [{"id": "lamp", "name": "Lampada", "after": a}])
+    assert lamp()["rev"] == 3                                           # an old mark cannot fit it again
+
+
+def test_steps_follow_the_picture(data, tmp_path):
+    d = r.load(data)
+    a = pic(tmp_path / "a.png", "red")
+    r.set_section(d, "ambientazioni", steps=["ridisegno", "luci"])
+    hall = lambda **k: (r.merge(d, "ambientazioni", [{"id": "hall", "name": "Atrio", "after": a, **k}]), r.section(d, "ambientazioni")["items"][0])[1]  # noqa: E731
+    assert hall(done=["ridisegno"])["state"] == "doing"
+    assert r.load(r.build((r.save(d, data), data)[1], str(tmp_path / "out"))["folder"] + "/data.json")["sections"][2]["items"][0]["missing"] == ["luci"]
+    assert hall(done=["ridisegno", "luci"])["state"] == "ready"         # the last step, on the same picture
+    pic(tmp_path / "a.png", "blue")
+    assert hall()["state"] == "doing"                                   # another picture: every step again
+    r.set_section(d, "ambientazioni", steps=["disegno"])
+    assert hall(name="Sala")["state"] == "doing"
+    r.set_section(d, "ambientazioni", steps=[])
+    assert r.section(d, "ambientazioni")["items"][0]["state"] == "ready"
+
+
+def test_one_hundred_means_everything():
+    assert r.percent({"approved": 299, "ready": 1}) == 99 and r.percent({"approved": 300}) == 100

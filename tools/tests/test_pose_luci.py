@@ -187,3 +187,17 @@ def test_faithful_keeps_strokes_and_undoes_inventions(tmp_path):
     assert o[:, 2:9].max() < 8
     assert o[60, 100].sum() < ref[60, 100].sum() - 60          # the stroke is there
     assert abs(o[50, 100] - ref[50, 100]).max() < 25           # on the colour of the original
+
+
+def test_haze_beams_and_the_brake_on_pale_walls():
+    img = np.full((120, 240, 3), 200, np.float32)
+    s = {"ambient": [.8] * 3, "vignette": 0, "glow": 1}
+    base = lighting.relight(img, s)
+    haze = lighting.relight(img, {**s, "haze": {"strength": .5, "color": [0, 0, 255], "to": .5}})
+    assert haze[2, 120, 0] < base[2, 120, 0] - 20 and abs(haze[100, 120, 0] - base[100, 120, 0]) < 2
+    beam = lighting.relight(img * .3, {**s, "beams": [{"from": [1, 0, .05], "to": [1, 1, .1], "color": [255, 255, 255], "strength": .3}]})
+    dark = lighting.relight(img * .3, s)
+    assert beam[60, 120, 0] > dark[60, 120, 0] + 15 and abs(beam[60, 20, 0] - dark[60, 20, 0]) < 2
+    lamp = {**s, "lamps": [{"x": 1, "y": .5, "radius": .5, "color": [255, 220, 160], "strength": 1}]}
+    burnt, held = lighting.relight(img, lamp), lighting.relight(img, {**lamp, "knee": .75})
+    assert burnt[60, 120].max() > 250 > held[60, 120].max() > held[60, 5].max()

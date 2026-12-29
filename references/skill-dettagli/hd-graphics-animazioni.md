@@ -23,3 +23,7 @@ Prima servono i disegni approvati di profilo, fronte e spalle, con le stesse mis
 
 Vale anche per altre azioni che usano gli stessi disegni (salutare, indicare, correre): cambia il file del movimento. Per azioni con altri punti di vista
 serve prima un disegno chiave approvato.
+
+## Dal ciclo ai fotogrammi del gioco
+`gfx walk … --frames 24`, poi `gfx walk-match <fasi> <originali .raw in ordine> --out <cartella>` per **ogni** direzione: il gioco può partire da un piede diverso a destra e a
+sinistra. Mai prendere le fasi a passi regolari dalla prima. Si guarda un foglio originale sopra, scelto sotto: stesso piede avanti.

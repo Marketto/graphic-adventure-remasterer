@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import importlib
 
-_MODULES = ("assets related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
+_MODULES = ("assets details posecard walkmatch outpaint related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
             "loading manual plan platforms playthrough progress project qa rawframe recipe release report review style regia text theme timing "
             "transcribe usage video voice voiceref voiceseg widescreen").split()
 
@@ -371,23 +371,49 @@ def main(argv=None):
     x = sg.add_parser("pack-small", help="versione lontana di un personaggio, ricavata dai disegni grandi approvati")
     x.add_argument("spec", help="JSON {groups: [{name, frames: [{raw, big}]}]}"); x.add_argument("--drawings", required=True, help="cartella dei disegni piccoli")
     x.add_argument("--out", required=True, help="remaster/gfx/spr"); x.set_defaults(fn=lambda a: out(_friendly(framepack.small, a.spec, a.drawings, a.out)))
+    x = sg.add_parser("walk-match", help="quale fase di `gfx walk` è ciascun fotogramma originale della camminata: stesso piede avanti, stesso passo")
+    x.add_argument("phases", help="cartella delle fasi (gfx walk --frames 24)")
+    x.add_argument("originals", nargs="+", help="fotogrammi .raw nell'ordine del passo, senza quello fermo")
+    x.add_argument("--out", help="cartella dove copiare le fasi scelte")
+    x.set_defaults(fn=lambda a: out(_friendly(walkmatch.match, a.originals, a.phases, a.out)))
     x = sg.add_parser("pack-fill", help="aggiunge al pacchetto i fotogrammi ingranditi che mancano, senza toccare quelli già presenti")
     x.add_argument("raw", help="cartella degli originali <chiave>.raw"); x.add_argument("hd", help="cartella degli ingranditi <chiave>.png")
-    x.add_argument("--out", required=True, help="remaster/gfx/spr"); x.set_defaults(fn=lambda a: out(_friendly(framepack.fill, a.raw, a.hd, a.out)))
+    x.add_argument("--out", required=True, help="remaster/gfx/spr"); x.add_argument("--replace", help="cartella degli ingranditi di prima: quelli rimasti tali e quali nel pacchetto lasciano il posto ai nuovi (dopo gfx details)")
+    x.set_defaults(fn=lambda a: out(_friendly(framepack.fill, a.raw, a.hd, a.out, replace=a.replace)))
     x = sg.add_parser("train-set", help="raccoglie le immagini approvate e bocciate nelle revisioni per addestrare un modello su misura")
     x.add_argument("spec"); x.add_argument("--out", required=True); x.add_argument("--size", type=int, default=1024)
     x.set_defaults(fn=lambda a: out(trainset.build(a.spec, a.out, a.size)))
+    x = sg.add_parser("model-card", help="scheda per Hugging Face del modello da addestrare, dai dati di `train-set`; dice se bastano")
+    x.add_argument("folder", help="cartella scritta da train-set"); x.add_argument("--subject", default="stile"); x.add_argument("--name", required=True)
+    x.add_argument("--out", required=True); x.add_argument("--base", default="FLUX.2 klein base 4B"); x.add_argument("--licence", help="solo con immagini proprie o libere")
+    x.add_argument("--no-real-people", action="store_true", help="dichiarazione dell'autore: nelle immagini non c'è nessuna persona reale")
+    x.set_defaults(fn=lambda a: out(_friendly(trainset.card, a.folder, a.subject, a.out, a.name, a.base, a.licence, a.no_real_people)))
+    x = sg.add_parser("details", help="dettagli persi nell'ingrandimento (occhi, puntini, rivetti, scritte): controlla e, con --out, rimette quelli dell'originale")
+    x.add_argument("originals", help="cartella degli originali, .raw o .png")
+    x.add_argument("enlarged", help="cartella degli ingrandimenti .png, stessi nomi")
+    x.add_argument("--out", help="cartella dei corretti (può essere quella degli ingrandimenti)")
+    x.add_argument("--sheet", help="foglio originale | ingrandito | corretto dei casi peggiori")
+    x.add_argument("--report", help="elenco completo in JSON")
+    x.set_defaults(fn=lambda a: out(_friendly(details.run, a.originals, a.enlarged, a.out, a.sheet, a.report)))
+    x = sg.add_parser("pose-card", help="scheda di posa: cosa fanno mani, braccia, testa nell'originale, prima e dopo il ridisegno")
+    x.add_argument("action", choices=["read", "prompt", "audit", "confirm"])
+    x.add_argument("card", help="scheda JSON del personaggio")
+    x.add_argument("ids", nargs="*", help="pose (vuoto = tutte, dove ha senso)")
+    x.add_argument("--out", help="read e audit: foglio da guardare")
+    x.add_argument("--by", help="confirm: chi ha guardato")
+    x.set_defaults(fn=lambda a: out(_friendly(posecard.command, a.action, a.card, a.ids, a.out, a.by)))
     x = sg.add_parser("relight", help="luci, riflessi e ombre calcolati dalle maschere del gioco")
     x.add_argument("src"); x.add_argument("spec"); x.add_argument("--out", required=True)
-    x.set_defaults(fn=lambda a: out(lighting.apply(a.src, a.spec, a.out)))
+    x.set_defaults(fn=lambda a: out(_friendly(lighting.apply, a.src, a.spec, a.out)))
     x = sg.add_parser("tone", help="riporta i toni lenti dell'originale su un fondale ridisegnato")
     x.add_argument("new"); x.add_argument("ref", help="originale ingrandito"); x.add_argument("--out", required=True)
     x.add_argument("--strength", type=float, default=.7); x.set_defaults(fn=lambda a: out(lighting.tone(a.new, a.ref, a.out, a.strength)))
     x = sg.add_parser("faithful", help="ridisegno senza libertà: colori e contenuto dell'originale, tratto nuovo solo dove le forme coincidono")
     x.add_argument("new"); x.add_argument("ref", help="originale ingrandito"); x.add_argument("--out", required=True)
     x.add_argument("--low", type=float, default=.09, help="differenza sotto cui resta il ridisegno"); x.add_argument("--high", type=float, default=.15, help="differenza sopra cui torna l'originale")
+    x.add_argument("--sigma", type=float, default=.0075, help="quanto sono lenti i colori ripresi, in frazione della larghezza: .02 non lascia bordi chiari")
     x.add_argument("--restore", nargs="*", default=[], metavar="X0,Y0,X1,Y1", help="zone da riprendere dall'originale, in frazioni dell'immagine")
-    x.set_defaults(fn=lambda a: out(lighting.faithful(a.new, a.ref, a.out, a.low, a.high, restore=[[float(v) for v in z.split(",")] for z in a.restore])))
+    x.set_defaults(fn=lambda a: out(_friendly(lighting.faithful, a.new, a.ref, a.out, a.low, a.high, a.sigma, restore=[[float(v) for v in z.split(",")] for z in a.restore])))
     x = sg.add_parser("match-colors", help="riporta i colori di una posa a quelli della posa approvata, materiale per materiale")
     x.add_argument("new"); x.add_argument("ref"); x.add_argument("--colors", nargs="+", required=True, help="es. '#4a90b6' '#fb803d'")
     x.add_argument("--out", required=True); x.add_argument("--reach", type=float, default=60)
@@ -464,6 +490,16 @@ def main(argv=None):
     x.add_argument("--screen-h", type=int, required=True); x.add_argument("--playfield-h", type=int, required=True)
     x.add_argument("--par", type=float, default=1.0)
     x.set_defaults(fn=lambda a: out(widescreen.bar_check(a.captures, a.screen_w, a.screen_h, a.playfield_h, a.par)))
+    x = sg.add_parser("canvas", help="pagina larga da dare al modello locale: la scena al suo posto, in grigio ciò che manca")
+    x.add_argument("src"); x.add_argument("--out", required=True); x.add_argument("--side", type=int, required=True, help="pixel per lato, alla scala dell'immagine")
+    x.add_argument("--size", help="LxA a cui lavora il modello, multipli di 16"); x.add_argument("--vignette", action="store_true", help="stanza a riquadro su nero: si dipinge anche il nero")
+    x.set_defaults(fn=lambda a: out(_friendly(outpaint.canvas, a.src, a.out, a.side, [int(v) for v in a.size.split("x")] if a.size else None, a.vignette)))
+    x = sg.add_parser("merge", help="scena larga: al centro il disegno approvato, attorno solo la parte nuova con i colori accordati")
+    x.add_argument("src"); x.add_argument("painted", help="risposta del modello"); x.add_argument("--out", required=True)
+    x.add_argument("--side", type=int, required=True); x.add_argument("--vignette", action="store_true")
+    x.add_argument("--erase", nargs="*", default=[], metavar="X0,Y0,X1,Y1", help="piccole cose inventate da togliere, in frazioni della scena larga")
+    x.add_argument("--original", help="originale ingrandito: scrive anche <out>.ref.png, il riferimento largo per `gfx faithful`")
+    x.set_defaults(fn=lambda a: out(_friendly(outpaint.merge, a.src, a.painted, a.out, a.side, a.vignette, erase=[[float(v) for v in z.split(",")] for z in a.erase], original=a.original)))
     x = sg.add_parser("extend", help="varianti delle bande: LaMa 1x, LaMa+quilting, ricette, (fal.ai solo se approvato), bordi")
     x.add_argument("plan"); x.add_argument("--hd", required=True); x.add_argument("--out", default="review/widescreen")
     x.add_argument("--scale", type=int, default=None, help="default: graphics.scale del progetto, altrimenti 3"); x.add_argument("--recipe")
@@ -762,6 +798,11 @@ def main(argv=None):
     x.set_defaults(fn=lambda a: out(_friendly(voiceref.match, a.ref, a.candidates, a.top, a.out, a.cache,
                                               a.measured, a.gender, a.age, a.strict)))
 
+    s = g.add_parser("models", help="modelli locali: giudizi, licenze, aggiornamenti su Hugging Face")
+    sg = s.add_subparsers(dest="action", required=True)
+    x = sg.add_parser("list", help="scelti, di riserva, scartati, esclusi"); x.set_defaults(fn=lambda a: print(modelli.table()))
+    x = sg.add_parser("updates", help="che cosa è cambiato dalla revisione controllata (non scarica niente)"); x.set_defaults(fn=lambda a: out(modelli.updates()))
+
     s = g.add_parser("report", help="report del remaster: una pagina nello stile del gioco, poi cambiano solo i dati")
     sg = s.add_subparsers(dest="action", required=True)
     rep = lambda x: x.add_argument("--data", default="report/report.json", help="dati del report nel repository del gioco")  # noqa: E731
@@ -773,10 +814,13 @@ def main(argv=None):
     x = sg.add_parser("set", help="obiettivo, nota e conteggi di una sezione"); rep(x)
     x.add_argument("section"); x.add_argument("--goal"); x.add_argument("--note"); x.add_argument("--title")
     x.add_argument("--count", nargs="*", metavar="STATO=N", help="cose solo contate, senza immagine: " + ", ".join(("todo", "doing", "enlarged", "ready", "approved", "fix")))
+    x.add_argument("--steps", nargs="*", help="passaggi obbligatori: una voce a cui ne manca uno (campo `done`) resta in corso")
     x.set_defaults(fn=cmd_report_set)
     x = sg.add_parser("items", help="aggiunge o aggiorna gli elementi di una sezione da un JSON"); rep(x)
-    x.add_argument("section"); x.add_argument("items", help="[{id, name, group, state, note, before, after, audio, n}], percorsi relativi al JSON")
+    x.add_argument("section"); x.add_argument("items", help="[{id, name, group, state, note, before, after, audio, n, done [passaggi fatti]}], percorsi relativi al JSON")
     x.set_defaults(fn=cmd_report_items)
+    x = sg.add_parser("remove", help="toglie voci che non fanno più parte della sezione"); rep(x)
+    x.add_argument("section"); x.add_argument("ids", nargs="+"); x.set_defaults(fn=cmd_report_remove)
     x = sg.add_parser("notes", help="segnalazioni dell'utente lette dal database della pagina"); rep(x)
     x.add_argument("notes", help="JSON [{id, data}]"); x.set_defaults(fn=cmd_report_notes)
     x = sg.add_parser("table", help="avanzamento per la chat"); rep(x); x.set_defaults(fn=lambda a: print(report.table(report.load(a.data))))
@@ -931,6 +975,10 @@ def main(argv=None):
         if name == "variants":
             x.add_argument("--jobs", type=int, default=2, help="partite insieme")
         x.set_defaults(fn=cmd_play)
+    x = sg.add_parser("coverage", help="stanze del gioco in cui nessuna partita è mai entrata")
+    x.add_argument("folders", nargs="+", help="cartelle --out di partite giocate"); x.add_argument("--places", required=True, help="un nome di stanza per riga")
+    x.add_argument("--key", default="LOC", help="chiave dello stato con la stanza")
+    x.set_defaults(fn=lambda a: out(_friendly(playthrough.coverage, a.folders, open(a.places, encoding="utf-8").read().split(), a.key)))
     x = sg.add_parser("compare", help="stato passo per passo: originale contro remaster")
     x.add_argument("original"); x.add_argument("remaster")
     x.add_argument("--keys", help="chiavi dello stato, separate da virgola (default: quelle in comune)")
@@ -1020,7 +1068,7 @@ def cmd_report_set(a):
         counts = {k: int(v) for k, v in (c.split("=") for c in a.count)} if a.count is not None else None
     except ValueError:
         sys.exit("--count: scrivere STATO=N, per esempio todo=12")
-    sec = _friendly(report.set_section, data, a.section, a.goal, a.note, counts, a.title)
+    sec = _friendly(report.set_section, data, a.section, a.goal, a.note, counts, a.title, a.steps)
     report.save(data, a.data)
     out({"section": sec["id"], "counts": report.totals(sec), "percent": report.percent(report.totals(sec))})
 
@@ -1035,6 +1083,13 @@ def cmd_report_items(a):
     changed = _friendly(report.merge, data, a.section, items, root)
     report.save(data, a.data)
     out({"changed": len(changed), "ids": changed[:20], "counts": report.totals(report.section(data, a.section))})
+
+
+def cmd_report_remove(a):
+    data = report.load(a.data)
+    n = _friendly(report.remove, data, a.section, a.ids)
+    report.save(data, a.data)
+    out({"removed": n})
 
 
 def cmd_report_notes(a):

@@ -46,8 +46,31 @@ def relight(img, spec, floor=None, near=None, mid=None):
             sh = _blur(ndi.shift(m, (off * k, off * k / 2), order=1), 13 * k)
             light *= 1 - (np.clip(sh - m, 0, 1) * amount)[..., None]
     f = f * light * (1 - .22 * near)[..., None]
+    haze = spec.get("haze")                                               # distance: {strength, color, to: height where it ends}
+    if haze:
+        if haze.get("to", .5) <= 0:
+            raise ValueError("haze: to deve essere maggiore di 0")
+        far = np.clip(1 - yy / haze.get("to", .5), 0, 1)[..., None] * haze["strength"]
+        f = f * (1 - far) + np.array(haze.get("color", [184, 214, 242]), np.float32) / 255 * far
+    for b in spec.get("beams", []):                                       # a shaft of light: from (x, y, half width) to (x, y, half width)
+        (x0, y0, r0), (x1, y1, r1) = b["from"], b["to"]
+        n = (x1 - x0) ** 2 + (y1 - y0) ** 2
+        if not n:
+            raise ValueError("beams: from e to sono lo stesso punto")
+        t = ((xx - x0) * (x1 - x0) + (yy - y0) * (y1 - y0)) / n
+        off = np.abs((xx - x0) * (y1 - y0) - (yy - y0) * (x1 - x0)) / n ** .5
+        m = ((t > 0) & (t < 1) & (off < r0 + (r1 - r0) * t)) * (1 - .6 * t.clip(0, 1))
+        f = f + _blur(m.astype(np.float32), 12 * k)[..., None] * np.array(b["color"], np.float32) / 255 * b["strength"]
+    knee = spec.get("knee")                                               # pale walls: lamps brighten them without burning the drawing
+    roll = lambda v: np.where(v > knee, knee + (1 - knee) * (1 - np.exp(-(np.maximum(v, knee) - knee) / (1 - knee))), v)  # noqa: E731
+    if knee:
+        top = f.max(2, keepdims=True)
+        f = f * roll(top) / np.maximum(top, 1e-4)
     glow = np.clip(f.max(2) - .72, 0, 1)[..., None] * f * 2.2
     f = f + (_blur(glow, 9 * k) * .35 + _blur(glow, 34 * k) * .55) * spec.get("glow", 1)
+    if knee:
+        top = f.max(2, keepdims=True)
+        f = f * roll(top) / np.maximum(top, 1e-4)
     d = np.hypot((xx * h - w / 2) / (w / 2), (yy - .5) * 2)
     f = np.clip(f * (1 - spec.get("vignette", .2) * np.clip(d - .55, 0, 1))[..., None], 0, None)
     return (f * (1 + f * .12) / (1 + f * .28) * 1.08).clip(0, 1) * 255
@@ -110,6 +133,16 @@ def regions(new, ref, colors, out, reach=60):
     return {"out": out, "moved": moved}
 
 
+def boxes(v, w, h, name):
+    """fractions -> pixel slices. A box outside the picture, or in pixels, would silently do nothing"""
+    res = []
+    for q in v:
+        if len(q) != 4 or not (0 <= q[0] < q[2] <= 1 and 0 <= q[1] < q[3] <= 1):
+            raise ValueError(f"{name}: riquadro non valido {list(q)} (x0, y0, x1, y1 da 0 a 1, x0 < x1 e y0 < y1)")
+        res.append((slice(int(q[1] * h), max(int(q[1] * h) + 1, round(q[3] * h))), slice(int(q[0] * w), max(int(q[0] * w) + 1, round(q[2] * w)))))
+    return res
+
+
 def faithful(new, ref, out, low=.09, high=.15, sigma=.0075, restore=()):
     """A redraw that changes nothing: colours and content of the enlarged original, strokes and texture of the redraw only
     where the shapes agree. Models repaint signs, faces on posters, small objects, and add people in dark doorways.
@@ -134,8 +167,8 @@ def faithful(new, ref, out, low=.09, high=.15, sigma=.0075, restore=()):
     m = np.maximum(m, _blur(black.astype(np.float32), w / 960))
     if restore:
         z = np.zeros((h, w), np.float32)
-        for x0, y0, x1, y1 in restore:
-            z[round(y0 * h):round(y1 * h), round(x0 * w):round(x1 * w)] = 1
+        for q in boxes(restore, w, h, "restore"):
+            z[q] = 1
         m = np.maximum(m, _blur(z, w / 320))
     m = m[..., None]
     o = t * (1 - m) + r * m

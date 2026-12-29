@@ -18,7 +18,7 @@ Valgono per tutte le skill e gli agenti. Le skill le richiamano con una riga e n
    - Prima del commit: `git status` per i file cancellati non voluti (gli hook di `project hooks` bloccano le cancellazioni grandi).
    - La roadmap con emoji (`project roadmap`) si aggiorna nella stessa PR.
    - A "come va?" si risponde con una tabella: voce, stato, avanzamento, tempo stimato.
-8. **Dati del gioco privati.** Originali e derivati (sprite, testi, voci, script) solo nel repository privato del gioco. Mai su pagine pubbliche, artifact pubblici, gist o release pubbliche.
+8. **Dati del gioco privati.** Originali e derivati (sprite, testi, voci, script) solo nel repository privato del gioco. Mai su pagine pubbliche, artifact pubblici, gist o release pubbliche, né su depositi di modelli (Hugging Face), nemmeno privati: lì si scrive solo dopo aver spiegato che cosa e con l'ok esplicito.
 9. **L'utente può essere al telefono.** Messaggi brevi, pagine leggere che si aprono su mobile, una domanda alla volta.
 10. **Agenti.** Un agente per area indipendente, ciascuno con un budget di token (sotto i 200k). Chi coordina integra, documenta e chiude. Gli agenti non committano da soli.
    - **A tappe.** Ogni turno rilegge tutto il contesto, quindi un agente lungo costa molto più di due corti. A circa 120 turni o al budget di token scrive un file di consegne (`references/templates/consegne.md`) e chiude; il lavoro riparte con un agente nuovo che ha quel file come istruzioni.
@@ -41,3 +41,5 @@ Valgono per tutte le skill e gli agenti. Le skill le richiamano con una riga e n
     `remaster-report`); ogni avanzamento ne cambia i dati, non la pagina. Ciò che è solo ingrandito si chiama "ingrandito".
 18. **I colori di un disegno sono quelli della stanza in cui si vede.** Se uno stesso disegno compare in più stanze, si usa la
     tavolozza di quella normale, non di una schermata speciale citata per prima, e si guarda un foglio di tutti i disegni.
+19. **Prima si guarda l'originale, poi si disegna, poi si riconfronta.** Mani, occhi, bocca, oggetti tenuti, scritte: si annotano prima e si
+    controllano dopo, con l'originale accanto. Un difetto segnalato dall'utente diventa un controllo automatico e si ripassa **tutto** il già fatto.

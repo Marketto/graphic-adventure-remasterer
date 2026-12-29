@@ -50,6 +50,10 @@ Prima di inventare un dettaglio, cerca dove il gioco lo mostra già:
 3. scheda di ogni personaggio (volto, capi, materiali, colori, segni distintivi).
 
 ## 1. Fondali
+**Due livelli, da dire all'utente.** *Ingrandito*: i punti qui sotto. *Rifatto*: ridisegno, 16:9, colori, luci e prova nel gioco, la ricetta di
+`${CLAUDE_PLUGIN_ROOT}/references/conoscenza/grafica/14-scene-ridisegnate-e-luci.md`. Se l'utente ha scelto il secondo, ogni stanza fa **tutti** i passi prima di
+essere mostrata come finita (skill `remaster-report`, passaggi obbligatori).
+
 Dettagli e misure: `${CLAUDE_PLUGIN_ROOT}/references/conoscenza/grafica/02-upscaler-modelli-provati-e-scelta.md` e `03-pipeline-degli-sfondi.md`.
 `rstool.py gfx bg <dump>/bg --out remaster/gfx/bg --scale 3 --format jpg [--model ~/modelli/RealESRGAN_x4plus_anime_6B.pth] [--recipe analysis/style-recipes.json]`
 1. Conversione dell'originale con **la stessa palette che usa il motore** (altrimenti il test
@@ -66,8 +70,9 @@ Dettagli e misure: `${CLAUDE_PLUGIN_ROOT}/references/conoscenza/grafica/02-upsca
    (`--no-resume` per rifarla); il modello usato è scritto in `<scena>.jpg.json`.
 6. Le bande 16:9 si ingrandiscono **con lo stesso modello** dei fondali:
    `rstool.py widescreen extend ... --model <stesso file>` (o la stessa `REMASTER_MODEL_BG`).
-7. **Facoltativo, dopo una prova approvata**: scena ridisegnata per intero (`gfx redraw`), toni dell'originale (`gfx tone`) e luci
-   calcolate dalle maschere del gioco (`gfx relight`): stessa procedura, sezione "Scena".
+7. **Facoltativo, dopo una prova approvata**: scena ridisegnata per intero (`gfx redraw`), 16:9, colori
+   dell'originale (`gfx faithful`), luci (`gfx relight`) e prova nel gioco, in quest'ordine:
+   `${CLAUDE_PLUGIN_ROOT}/references/conoscenza/grafica/14-scene-ridisegnate-e-luci.md`. Una scena a cui manca un passo non è finita.
 Controlli automatici (`rstool.py gfx check`): stessa composizione (SSIM sul ridotto ≥ 0.85),
 nessuna deriva cromatica (ΔE medio ≤ 6), nessuna scritta inventata. Verifica sempre nel log del
 motore che l'HD sia stato caricato: un'edizione con dimensioni diverse lo fa scartare in silenzio.
@@ -85,6 +90,11 @@ motore che l'HD sia stato caricato: un'edizione con dimensioni diverse lo fa sca
   `gfx decal` (scritte, loghi, tatuaggi e altri dettagli proiettati in 3D su qualsiasi parte del corpo o dei vestiti), `gfx match-colors`. Procedura:
   `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/hd-graphics-pose-e-luci.md`. Le pose si confrontano per segmenti tra le
   articolazioni, mai per altezza totale.
+- **Scheda di posa, obbligatoria per ogni posa ridisegnata**: `gfx pose-card read` (si guarda l'originale ingrandito e si scrive cosa fanno mani,
+  braccia, testa, bocca, gambe, cosa tiene, cosa non si vede), `prompt` (rifiuta le schede incomplete), `audit` (sagoma e dettagli, originale accanto),
+  `confirm`. Senza conferma sull'ultimo disegno la posa non è finita. Vale per protagonisti e secondari: **stessa procedura per tutti**.
+- **Dopo ogni ingrandimento** `gfx details <originali> <ingranditi> --out … --sheet …`: rimette occhi, puntini, rivetti e fili persi, elenca ciò
+  che va ridisegnato. Il foglio si guarda, volti e scritte per primi (`conoscenza/grafica/10-controlli-di-qualita.md`).
 - **Camminate e altre animazioni ridisegnate**: non si genera ogni fotogramma. `gfx walk` piega lungo le ossa i disegni approvati, con
   **un solo movimento 3D per tutte le direzioni**, a quanti fotogrammi servono. Procedura:
   `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/hd-graphics-animazioni.md`; misure e lezioni: `conoscenza/grafica/16-animazioni-con-lo-scheletro.md`.

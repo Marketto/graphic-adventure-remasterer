@@ -182,6 +182,13 @@ Subagente `build-engineer` con skill `engine-integration`, un pacchetto alla vol
   → provini dei personaggi nuovi → regia → stima dei crediti → **cancello**: approvazione →
   generazione → verifica. Prima il doppiaggio dell'intro come prova, da far ascoltare.
 
+**La ricetta è una sola per ogni tipo di materiale**, scritta nei passaggi del report prima di cominciare (`report set <sezione> --steps`):
+- *stanze*: ridisegno → 16:9 → colori e contenuto → luci → prova nel gioco (`conoscenza/grafica/14-scene-ridisegnate-e-luci.md`);
+- *personaggi*, protagonisti e secondari allo stesso modo: scheda di posa → viste insieme con il ritratto → pose → scheletro → colori e luce → prova nel gioco
+  (`skill-dettagli/hd-graphics-pose-e-luci.md`). Le viste ferme si mostrano all'utente **prima** di animarle;
+- *ciò che resta ingrandito*: `gfx details` e un'occhiata al foglio. Si chiama "ingrandito", mai "finito".
+Chi salta un passaggio per fare prima consegna due qualità diverse nello stesso gioco, e l'utente se ne accorge subito.
+
 Ogni lotto finito entra nel report (`report items`, `report build`) e si ripubblicano solo i file cambiati.
 Manda all'utente un confronto originale/HD appena il primo fondale è pronto, per correggere
 la direzione presto.
@@ -199,7 +206,7 @@ web (`release budget`) fanno parte della QA. Gli esiti stanno nel registro (`qa 
 rilascio `qa coverage` dice cosa non è ancora provato, versione per versione.
 Partita completa automatica con lo stesso percorso sul remaster e, dove si può emulare, sull'originale
 (`play run`, `play compare`), varianti fuori percorso (`play variants`), volume e memoria (`qa audio-level`,
-`qa leaks`), screenshot affiancati, test del toggle in ogni
+`qa leaks`), screenshot affiancati, foto di ogni stanza guardate una per una, test del toggle in ogni
 schermata tipo, salva/carica in ogni parte, controllo testi (troncamenti, glifi mancanti),
 sincronia voci, fluidità di mouse e tasti (`engine controls`), menu nel tema del gioco, manuale
 e aiuti (H avanza e non torna indietro), prova di avvio su ogni piattaforma prodotta. Il verificatore non deve essere

@@ -229,6 +229,30 @@ public:
 			TS_ASSERT_EQUALS(px(out, 2, 0), kCentre);
 			TS_ASSERT_EQUALS(px(out, 9, 3), kCentre);
 			TS_ASSERT_EQUALS(px(out, 11, 3), kSide);
+			// a grayscale view: the scene uses one colour of 256, the side areas must not listen to the others
+			const byte grey[3] = { 100, 100, 100 };
+			TS_ASSERT(!(pal[27] == pal[28] && pal[28] == pal[29]));
+			comp.setPalette(grey, 9, 1);
+			const Graphics::Surface &g = comp.compose(bg, 0, 0);
+			const uint32 side = px(g, 0, 0);
+			TS_ASSERT_EQUALS((side >> 16) & 0xff, side & 0xff);
+			TS_ASSERT_DIFFERS(side, kSide);
+			// most of the scene is almost grey: the coloured part still decides
+			byte dull[768];
+			memcpy(dull, pal, sizeof(dull));
+			dull[60] = 104;
+			dull[61] = dull[62] = 100;
+			comp.setPalette(dull, 0, 256);
+			memset(bg.getPixels(), 20, 5);
+			comp.setBackground("a", bg, dull, 0, 0, true);
+			comp.beginScene(4, 2);
+			comp.setPalette(grey, 9, 1);
+			comp.setPalette(grey, 20, 1);
+			const uint32 side2 = px(comp.compose(bg, 0, 0), 0, 0);
+			TS_ASSERT_EQUALS((side2 >> 16) & 0xff, side2 & 0xff);
+			TS_ASSERT_DIFFERS(side2, kSide);
+			memset(bg.getPixels(), 9, 8);
+			comp.setPalette(pal, 0, 256);
 			comp.setBackground("b", bg, pal, 0, 0, true);
 			comp.setBackground("a", bg, pal, 0, 0, true);
 			comp.setBackground("c", bg, pal, 0, 0, true);
