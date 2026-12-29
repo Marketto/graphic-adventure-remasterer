@@ -8,5 +8,5 @@
 - **Menu e aiuti**: il font del gioco (anche convertito in TTF a pixel dall'atlante) va bene per titoli e pulsanti; i testi lunghi vogliono un font leggibile con tutti gli accenti, con dimensione minima legata alla scala della GUI.
 - **Il motore intercetta le stringhe invece di disegnarle** e le ridisegna dagli atlanti, centrate nel riquadro della riga originale. Se sono troppo larghe le comprime fino al 70%. Colori e dissolvenze vengono dalla palette corrente.
 - **Alfabeti stilizzati:** si genera l'atlante sostituendo i glifi con le forme equivalenti dello stile, mantenendo eventuali tratti tagliati intenzionali.
-- **Sottotitoli:** si usa un font più leggibile, chiaro con contorno nero, separato da quello dei fumetti.
+- **Sottotitoli:** si usa un font più leggibile, chiaro con contorno nero, separato da quello dei fumetti. È il punto di partenza: stile e spaziatura definitivi si propongono con `17-leggibilita-delle-scritte.md`.
 - **Accenti:** con il font HD, l'apostrofo usato al posto dell'accento (`e'`) diventa la lettera accentata. Per le lettere che mancano nel set si usa un codice privato.

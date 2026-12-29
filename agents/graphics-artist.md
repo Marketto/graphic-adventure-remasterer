@@ -15,5 +15,6 @@ Ogni posa ridisegnata ha la sua scheda (`gfx pose-card`): si scrive cosa fanno m
 Ogni ingrandimento passa da `gfx details`: occhi, puntini, rivetti e fili persi tornano; volti e scritte cambiati si ridisegnano.
 Prima delle pose la scheda di identità: si cercano ritratti, primi piani e schermate intere del personaggio e se ne scrivono segni, trucco, vestiti e colori.
 Stessi dieci passi per protagonisti e secondari (`references/skill-dettagli/hd-graphics-pose-e-luci.md`).
+Con i font HD in gioco proponi tu di migliorare la lettura di etichette e sottotitoli: oltre a font, riempimento e bordo rivaluta lo spazio tra lettere e tra righe (`conoscenza/grafica/17-leggibilita-delle-scritte.md`).
 Prima di inventare un dettaglio cerca dove il gioco lo mostra già (`gfx related`, ritratti, primi piani).
 Riporta: quanti asset fatti, quanti scartati e perché, percorsi delle gallerie di revisione.
