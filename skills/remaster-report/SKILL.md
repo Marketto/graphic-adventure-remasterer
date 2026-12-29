@@ -29,6 +29,7 @@ rstool.py report set ambientazioni --goal "<che cosa si farà, in una frase>" --
    - Una voce è una cosa che l'utente riconosce (una camminata, un ritratto, una stanza), non un fotogramma: i fotogrammi si
      contano con `n` e se ne mostrano fino a quattro affiancati.
    - I nomi sono nella lingua dell'utente e dicono che cosa si vede. Mai nomi di file.
+     Prima si leggono le etichette che il gioco dà a quell'oggetto, poi si guarda il disegno: a occhio si sbaglia.
    - `id` non cambia mai: è l'aggancio delle segnalazioni.
 2. `rstool.py report items <sezione> <voci.json>` aggiunge e aggiorna. Se l'immagine o il suono cambia, la voce prende una nuova
    revisione, torna "da guardare" e la vecchia segnalazione risulta risposta. Se non cambia, il giudizio resta.

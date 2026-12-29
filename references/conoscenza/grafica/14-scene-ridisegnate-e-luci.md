@@ -14,3 +14,5 @@
 - **Tempi su CPU a 2 core, 8 GB**: scena 1120x528 ~4 min, posa 432x688 ~2,5 min, foglio 768x640 ~4 min con due riferimenti. Due modelli insieme esauriscono la memoria.
 - **Disegno nitido nel pacchetto ma sgranato in gioco**: la stanza ha una tavolozza un po' diversa da quella con cui il disegno è stato
   registrato e il Layer torna all'originale. Va dichiarato in `roomlight.tsv`; `gfx pack-fill` lo fa per tutti i fotogrammi che aggiunge.
+- **La descrizione data al modello è un ordine**: se nomina una cosa che nella scena non c'è, il modello la disegna, e bene. Si scrive
+  solo ciò che si vede con certezza o che il gioco nomina (etichette, commento della stanza); nel dubbio parole neutre, "stone shape".
