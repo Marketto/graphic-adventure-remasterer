@@ -42,6 +42,11 @@ scrive il Layer o l'adattatore del repository privato.
 OFL scelto confrontando 2–3 candidati con il font bitmap; sottotitoli più leggibili dello stesso
 stile, chiari con contorno nero, in basso con fascia scura (posizione originale come opzione).
 
+**Leggibilità di etichette e sottotitoli (passo obbligatorio)**: a font fatto l'agente propone di migliorarla, rivalutando insieme font, colore di
+riempimento e bordo, ombra o fascia, spazio tra lettere, tra parole e tra righe. Prima la spaziatura a parità di colore, poi lo stile; varianti su schermate
+vere, chiare e scure, anche alla misura del telefono. Procedura e valori di partenza:
+`${CLAUDE_PLUGIN_ROOT}/references/conoscenza/grafica/17-leggibilita-delle-scritte.md`.
+
 **Menu, tema GUI e finestra degli aiuti**: il font del gioco solo per titoli e pulsanti; per i testi
 lunghi un font leggibile con tutti gli accenti delle lingue; dimensione minima che segue la scala
 della GUI (mai più piccola del font del tema a quella scala).

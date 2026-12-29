@@ -139,6 +139,9 @@ varianti proposte accanto all'originale: `${CLAUDE_PLUGIN_ROOT}/references/conos
 
 ## 4. Font e testi
 Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/hd-graphics-font-e-testi.md` per i font e i testi HD.
+**Proposta di leggibilità, sempre e senza che l'utente la chieda**: con i font HD in gioco, per etichette, azioni e sottotitoli si rivalutano font,
+riempimento, bordo, stacco dallo sfondo, **spazio tra lettere, tra parole e tra righe**, e si propongono 2-3 varianti su schermate vere accanto a "com'è ora":
+`${CLAUDE_PLUGIN_ROOT}/references/conoscenza/grafica/17-leggibilita-delle-scritte.md`. I font non sono finiti finché l'utente non ha scelto.
 
 ## 5. Filmati
 Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/hd-graphics-filmati.md` per i filmati.
