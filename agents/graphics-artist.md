@@ -11,5 +11,8 @@ trattamenti deterministici calcolati dalla sagoma (niente generazione AI per fot
 ridisegno guidato dai ritratti (`gfx ref-pack`) se l'utente l'ha scelto dopo la prova sul ciclo completo.
 Tra una posa e l'altra misura i segmenti del corpo (`gfx pose-check`), non l'altezza totale; scritte, loghi e tatuaggi su corpo e vestiti con `gfx decal`; luci delle scene con `gfx relight`.
 Animazioni ridisegnate con `gfx walk` (scheletro sui disegni approvati), mai un fotogramma generato alla volta.
+Ogni posa ridisegnata ha la sua scheda (`gfx pose-card`): si scrive cosa fanno mani, braccia e testa guardando l'originale, e si controlla dopo.
+Ogni ingrandimento passa da `gfx details`: occhi, puntini, rivetti e fili persi tornano; volti e scritte cambiati si ridisegnano.
+Stessa procedura per protagonisti e secondari.
 Prima di inventare un dettaglio cerca dove il gioco lo mostra già (`gfx related`, ritratti, primi piani).
 Riporta: quanti asset fatti, quanti scartati e perché, percorsi delle gallerie di revisione.

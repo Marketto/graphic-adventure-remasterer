@@ -41,3 +41,5 @@ Valgono per tutte le skill e gli agenti. Le skill le richiamano con una riga e n
     `remaster-report`); ogni avanzamento ne cambia i dati, non la pagina. Ciò che è solo ingrandito si chiama "ingrandito".
 18. **I colori di un disegno sono quelli della stanza in cui si vede.** Se uno stesso disegno compare in più stanze, si usa la
     tavolozza di quella normale, non di una schermata speciale citata per prima, e si guarda un foglio di tutti i disegni.
+19. **Prima si guarda l'originale, poi si disegna, poi si riconfronta.** Mani, occhi, bocca, oggetti tenuti, scritte: si annotano prima e si
+    controllano dopo, con l'originale accanto. Un difetto segnalato dall'utente diventa un controllo automatico e si ripassa **tutto** il già fatto.

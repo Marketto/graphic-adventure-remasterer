@@ -24,3 +24,8 @@
 - **Non muovere tutto nello stesso istante e non lasciare il busto rigido:** la camminata sembra di legno, anche con molti fotogrammi.
 - **Non specchiare un personaggio con una scritta addosso:** la vista opposta va proiettata di nuovo dal disegno di fronte.
 - **Non animare solo il corpo:** se nell'originale il personaggio si guarda intorno, sbatte le palpebre o muove la bocca, un volto fermo gli toglie il carattere.
+- **Non chiedere una posa al modello senza dire cosa fanno le mani:** un pugno è diventato un dito puntato. Serve la scheda di posa.
+- **Non usare una procedura più corta per alcuni personaggi:** accanto a quelli ridisegnati, gli ingranditi sembrano di un altro gioco.
+- **Non fidarsi di un ingrandimento perché "nel complesso è bello":** pupille, puntini e rivetti spariscono in silenzio. `gfx details` prima di guardare.
+- **Non fidarsi solo dei numeri dopo la riparazione:** una scritta illeggibile può avere i colori medi giusti. Volti e scritte si guardano.
+- **Non descrivere una scena senza luogo ed epoca:** nelle bande compaiono palazzi di un'altra parte del mondo.

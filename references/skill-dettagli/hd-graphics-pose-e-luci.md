@@ -10,6 +10,9 @@ Tutto gira in locale e gratis. Le immagini del gioco restano nel repository priv
 - La prima volta crea copie dei pesi a 8 bit (~8 GB su disco). Mai insieme a un altro modello.
 
 ## Personaggio
+Vale per **ogni** personaggio del gioco, comparse comprese: cambia solo quante pose servono.
+0. **Scheda di posa** (`references/scheda-posa.example.json`): `gfx pose-card read scheda.json --out foglio.png`, si guarda l'originale ingrandito e si scrive cosa fanno
+   braccia, mani, testa, bocca, gambe, cosa tiene, cosa non si vede. In `look_at` i punti da ingrandire (mani, volto). `gfx pose-card prompt` ne ricava la richiesta per il modello.
 1. **Rapporti**: `gfx heights <riferimento.raw> <altri.raw>`, stessa posa ferma. Il rapporto fissa la scala HD di ciascuno.
 2. **Fronte e profilo in un foglio solo**, con il ritratto come secondo riferimento. L'utente approva: il fronte diventa la posa di riferimento.
 3. **Ogni posa nuova**: guida con le misure del fronte → `gfx redraw` con il fronte come riferimento.
@@ -20,7 +23,7 @@ Tutto gira in locale e gratis. Le immagini del gioco restano nel repository priv
    contorno e pieghe. Il busto si aggancia al bordo del petto (`edge`, `references/decal.example.json`); braccia, gambe, collo, testa e accessori
    si agganciano al loro asse tra due articolazioni, con qualunque inclinazione (`bone`, `references/decal-arto.example.json`).
    `yaw` positivo o negativo secondo il lato verso cui gira. Nella vista speculare il segno non si specchia: si riproietta dal disegno originale.
-8. Confronta il risultato con la guida: posa, dita, accessori, oggetti comparsi dal nulla. Si riprende dalla guida ciò che è cambiato.
+8. `gfx pose-card audit scheda.json --out foglio.png`: sagoma, mani e volto accanto all'originale. Poi `confirm <posa> --by <chi ha guardato>`. Confronta anche con la guida: posa, dita, accessori, oggetti comparsi dal nulla. Si riprende dalla guida ciò che è cambiato.
 9. Le animazioni non si disegnano posa per posa: dai disegni approvati di fronte, profilo e spalle si passa allo scheletro (`hd-graphics-animazioni.md`).
 
 ## Scena

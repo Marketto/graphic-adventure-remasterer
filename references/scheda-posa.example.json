@@ -1,0 +1,29 @@
+{
+ "figure": "a thin man with a grey hat and a long brown coat, always the same words",
+ "scale": 3,
+ "poses": [
+  {
+   "id": "push-1",
+   "original": "originals/push-1.png",
+   "drawing": "drawings/push-1.png",
+   "view": "right profile",
+   "arms": "both arms straight forward at chest height",
+   "hands": "both closed fists, no finger extended",
+   "head": "looking forward, slightly down",
+   "mouth": "closed",
+   "legs": "left leg forward, knees slightly bent, both feet flat",
+   "holds": "nothing",
+   "hidden": "the left arm is behind the right one: only one sleeve is visible",
+   "look_at": {
+    "hands": [
+     40,
+     22
+    ],
+    "face": [
+     24,
+     9
+    ]
+   }
+  }
+ ]
+}
