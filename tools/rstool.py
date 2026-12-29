@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import importlib
 
-_MODULES = ("assets outpaint related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
+_MODULES = ("assets details posecard outpaint related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
             "loading manual plan platforms playthrough progress project qa rawframe recipe release report review style regia text theme timing "
             "transcribe usage video voice voiceref voiceseg widescreen").split()
 
@@ -382,6 +382,20 @@ def main(argv=None):
     x.add_argument("--out", required=True); x.add_argument("--base", default="FLUX.2 klein base 4B"); x.add_argument("--licence", help="solo con immagini proprie o libere")
     x.add_argument("--no-real-people", action="store_true", help="dichiarazione dell'autore: nelle immagini non c'è nessuna persona reale")
     x.set_defaults(fn=lambda a: out(_friendly(trainset.card, a.folder, a.subject, a.out, a.name, a.base, a.licence, a.no_real_people)))
+    x = sg.add_parser("details", help="dettagli persi nell'ingrandimento (occhi, puntini, rivetti, scritte): controlla e, con --out, rimette quelli dell'originale")
+    x.add_argument("originals", help="cartella degli originali, .raw o .png")
+    x.add_argument("enlarged", help="cartella degli ingrandimenti .png, stessi nomi")
+    x.add_argument("--out", help="cartella dei corretti (può essere quella degli ingrandimenti)")
+    x.add_argument("--sheet", help="foglio originale | ingrandito | corretto dei casi peggiori")
+    x.add_argument("--report", help="elenco completo in JSON")
+    x.set_defaults(fn=lambda a: out(_friendly(details.run, a.originals, a.enlarged, a.out, a.sheet, a.report)))
+    x = sg.add_parser("pose-card", help="scheda di posa: cosa fanno mani, braccia, testa nell'originale, prima e dopo il ridisegno")
+    x.add_argument("action", choices=["read", "prompt", "audit", "confirm"])
+    x.add_argument("card", help="scheda JSON del personaggio")
+    x.add_argument("ids", nargs="*", help="pose (vuoto = tutte, dove ha senso)")
+    x.add_argument("--out", help="read e audit: foglio da guardare")
+    x.add_argument("--by", help="confirm: chi ha guardato")
+    x.set_defaults(fn=lambda a: out(_friendly(posecard.command, a.action, a.card, a.ids, a.out, a.by)))
     x = sg.add_parser("relight", help="luci, riflessi e ombre calcolati dalle maschere del gioco")
     x.add_argument("src"); x.add_argument("spec"); x.add_argument("--out", required=True)
     x.set_defaults(fn=lambda a: out(_friendly(lighting.apply, a.src, a.spec, a.out)))

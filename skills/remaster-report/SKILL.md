@@ -54,6 +54,8 @@ rstool.py report set ambientazioni --goal "<che cosa si farà, in una frase>" --
 Un'immagine nuova riparte da zero: i passaggi si dichiarano di nuovo. Se ne manca uno la voce resta `doing`, la pagina scrive quale, e la chiusura della revisione non la approva. Si fissano prima di mostrare la prima
 voce. Aggiunti dopo, riaprono anche le voci approvate: va detto all'utente.
 
+Per i personaggi: `--steps "Ridisegno" "Viste coerenti" "Posa fedele" "Colori e luce" "Nel gioco"`; "Posa fedele" si dichiara solo con `gfx pose-card audit` in ordine.
+
 ## Segnalazioni
 L'utente tocca "Non va" e, se vuole, sceglie il motivo o scrive una nota. "Ho finito la revisione" approva il resto (`ready` e
 `enlarged`), ma solo ciò che la pagina ha mostrato, in quella revisione: `still_to_look_at` elenca le voci che aspettano ancora.
