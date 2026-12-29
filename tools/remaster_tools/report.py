@@ -133,8 +133,13 @@ def missing(s, item):
 
 def _hold(s, item):
     """what lacks a step is in progress: it cannot be shown as finished, nor approved by silence"""
-    if missing(s, item) and item["state"] in ("ready", "enlarged", "approved"):
-        item["state"] = "doing"
+    if missing(s, item):
+        if item["state"] in ("ready", "enlarged", "approved"):
+            item["held"], item["state"] = "enlarged" if item["state"] == "enlarged" else "ready", "doing"
+    elif item.get("held"):
+        held = item.pop("held")
+        if item["state"] == "doing":
+            item["state"] = held
 
 
 def set_section(data, sid, goal=None, note=None, counts=None, title=None, steps=None):
@@ -175,17 +180,22 @@ def merge(data, sid, items, base="."):
         if new.get("state", "ready") not in STATES:
             raise ValueError(f"{new['id']}: stato sconosciuto {new['state']!r}")
         old = have.get(new["id"])
-        it = {**(old or {"rev": 0}), **new}
+        it = {**(old or {"rev": (s.get("gone") or {}).get(new["id"], 0)}), **new}
         dig = _digest(base, it)
         if old is None or dig != old.get("digest"):
-            it["rev"] = (old or {}).get("rev", 0) + 1
+            it["rev"] += 1
             it["state"] = new.get("state", "ready")
+            it["done"] = new.get("done", [])        # another picture has to go through every step again
+            it.pop("asked", None)
+            it.pop("held", None)
+            if not it["done"]:
+                it.pop("done")
             changed.append(it["id"])
         elif old.get("state") in ("approved", "fix") and new.get("state") in ("ready", "enlarged"):
             it["state"] = old["state"]              # same picture as before: the judgement stays
         it["digest"] = dig
         it.setdefault("state", "ready")
-        unknown = set(it.get("done") or []) - set(s.get("steps") or it.get("done") or [])
+        unknown = set(new.get("done") or []) - set(s.get("steps") or new.get("done") or [])
         if unknown:
             raise ValueError(f"{it['id']}: passaggi sconosciuti: {', '.join(sorted(unknown))}")
         _hold(s, it)
@@ -195,27 +205,47 @@ def merge(data, sid, items, base="."):
     return changed
 
 
+def remove(data, sid, ids):
+    """items that are not part of the section any more. Their revision is remembered: if one comes back, old marks stay answered"""
+    s = section(data, sid)
+    have = {i["id"]: i for i in s["items"]}
+    lost = [i for i in ids if i not in have]
+    if lost:
+        raise ValueError(f"voci sconosciute: {', '.join(lost)}")
+    s.setdefault("gone", {}).update({i: have[i]["rev"] for i in ids})
+    s["items"] = [i for i in s["items"] if i["id"] not in set(ids)]
+    return len(ids)
+
+
 def notes(data, docs):
     """marks of the user, as read from the database of the page: [{id, data {bad, tags, text, rev, at}}] plus
-    `review` {round, at} when the review is finished: then what was looked at and not marked is approved.
-    Returns what to correct."""
+    `review` {round, seen {id: rev}, at} when the review is finished: then what was on the page, in that very revision, and
+    not marked is approved. What the page had not shown, or has changed since, still waits. Returns what to correct."""
     items = {f"{s['id']}--{i['id']}": i for s in data["sections"] for i in s["items"]}
-    todo, closed = [], any(d["id"] == "review" and (d.get("data") or {}).get("round") == data["round"] for d in docs)
+    review = next((d.get("data") or {} for d in docs if d["id"] == "review" and (d.get("data") or {}).get("round") == data["round"]), None)
+    todo, waiting = [], []
     for d in docs:
         it, v = items.get(d["id"]), d.get("data") or {}
-        if it is None or not v.get("bad"):
-            continue
-        if v.get("rev") != it["rev"]:
+        if it is None or v.get("rev") != it["rev"]:
             continue                                # put on an older picture: already answered
+        if not v.get("bad"):
+            if it["state"] == "fix":                # the user has taken the mark back
+                it["state"] = "ready"
+                it.pop("asked", None)
+            continue
         it["state"] = "fix"
         it["asked"] = " · ".join([*v.get("tags", []), v.get("text", "")]).strip(" ·")
         todo.append({"id": d["id"], "name": it["name"], "asked": it["asked"]})
-    if closed:
-        for it in items.values():
+    if review is not None:
+        seen = review.get("seen") or {}
+        for k, it in items.items():
             if it["state"] in ("ready", "enlarged"):    # an enlargement nobody complains about is good enough
-                it["state"] = "approved"
+                if seen.get(k) == it["rev"]:
+                    it["state"] = "approved"
+                else:
+                    waiting.append(k)
         data["round"] += 1
-    return {"to_fix": todo, "review_closed": closed}
+    return {"to_fix": todo, "review_closed": review is not None, "still_to_look_at": waiting}
 
 
 def totals(s):
@@ -228,7 +258,8 @@ def totals(s):
 
 def percent(c):
     n = sum(c.values())
-    return round(100 * sum(WEIGHT[k] * v for k, v in c.items()) / n) if n else 0
+    p = round(100 * sum(WEIGHT[k] * v for k, v in c.items()) / n) if n else 0
+    return min(p, 99) if n and c.get("approved", 0) < n else p      # 100 means everything, not almost everything
 
 
 def table(data):

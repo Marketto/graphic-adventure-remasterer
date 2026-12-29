@@ -10,15 +10,22 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
+from .lighting import boxes
+
 GREY = (128, 128, 128)
 
 
 def _open(p):
-    return Image.open(p).convert("RGB")
+    im = Image.open(p)
+    if im.mode in ("RGBA", "LA", "P"):          # what is transparent is nothing, not the colour hidden under it
+        im = im.convert("RGBA")
+        im = Image.alpha_composite(Image.new("RGBA", im.size, (0, 0, 0, 255)), im)
+    return im.convert("RGB")
 
 
 def area(img, vignette=False, black=14):
-    """bool mask of what is picture; with `vignette`, the flat black around the room is left out"""
+    """bool mask of what is picture; with `vignette`, the flat black around the room is left out. `black`: a dark drawing
+    keeps some levels of noise. A black part of the room that touches the outside cannot be told from it: look at the page"""
     a = np.asarray(img).max(2)
     if not vignette:
         return np.ones(a.shape, bool)
@@ -28,7 +35,9 @@ def area(img, vignette=False, black=14):
     lab, m = ndi.label(k)
     if not m:
         raise ValueError("immagine tutta nera")
-    k = lab == np.argmax(np.bincount(lab.ravel())[1:]) + 1
+    n_px = np.bincount(lab.ravel())
+    n_px[0] = 0
+    k = np.isin(lab, np.flatnonzero(n_px >= n_px.max() * .05))      # every panel of the picture, not the specks
     return ndi.binary_erosion(k, iterations=max(1, n // 3), border_value=1)
 
 
@@ -46,18 +55,44 @@ def canvas(src, out, side, size=None, vignette=False):
 
 
 def _shift(a, b, k, reach):
-    """whole-pixel shift of b that best covers a, on the shared part, edges only"""
-    e = lambda x: ndi.gaussian_gradient_magnitude(x, 1.2)  # noqa: E731
-    a, b = e(a), e(b)
-    inner = ndi.binary_erosion(k, iterations=reach + 2)
-    best = max((float((a[inner] * ndi.shift(b, (dy, dx), order=0, mode="nearest")[inner]).sum()), dy, dx)
-               for dy in range(-reach, reach + 1) for dx in range(-reach, reach + 1))
-    return best[1], best[2]
+    """whole-pixel shift of b that best covers a, on the shared part, edges only: (dy, dx, still at the end of the search)"""
+    a, b = (ndi.gaussian_gradient_magnitude(x, 1.2) for x in (a, b))
+    at = np.flatnonzero(ndi.binary_erosion(k, iterations=reach + 2))
+    at = at[:: max(1, len(at) // 200000)]
+    a, b, w = a.ravel()[at], b.ravel(), k.shape[1]
+    if not len(at) or a.max() < 1e-3:
+        return 0, 0, False                      # nothing to hold on to: better still than somewhere at random
+    best = (0., 0, 0)
+    for dy, dx in sorted(((y, x) for y in range(-reach, reach + 1) for x in range(-reach, reach + 1)), key=lambda q: q[0] ** 2 + q[1] ** 2):
+        c = b[at - dy * w - dx]
+        v = float((a * c).sum() / max(float((c * c).sum()) ** .5, 1e-6))
+        if v > best[0] * 1.0001:                # equal scores: the smallest shift
+            best = (v, dy, dx)
+    return best[1], best[2], max(abs(best[1]), abs(best[2])) == reach
 
 
-def merge(src, painted, out, side, vignette=False, blend=.008, reach=4, erase=()):
+def _same(a, b, k):
+    """1: the shapes of the shared part are the same; about 0: another scene. None without shapes to compare.
+    Shapes, not colours: a dark scene differs little from any other dark one"""
+    s = a.shape[1] / 428
+    a, b = (ndi.gaussian_gradient_magnitude(x, s) for x in (a, b))
+    q = ndi.binary_erosion(k, iterations=max(2, int(4 * s)))
+    if q.sum() < 200 or a[q].std() < .05:
+        return None
+    return float(np.corrcoef(a[q], b[q])[0, 1]) if b[q].std() > 1e-6 else 0.
+
+
+# measured on the first seven rooms: the answer for the right scene gives .64-.95, the one for another scene -.05-.08
+SAME = .5
+
+
+def merge(src, painted, out, side, vignette=False, blend=.008, reach=None, erase=(), original=None):
     """`painted`: the answer of the model on the page of `canvas`. Out: the whole wide scene.
-    erase: boxes (x0, y0, x1, y1, fractions of the wide scene) of small invented things to paint out of the new part."""
+    erase: boxes (x0, y0, x1, y1, fractions of the wide scene) of small invented things to paint out of the new part.
+    reach: how far the shift is searched, in pixels; one hundred and sixtieth of the width when not given.
+    original: the enlarged original; <out>.ref.png is then the same wide scene with it in the middle, the reference
+    `gfx faithful` needs (a reference without the new sides would squeeze the scene).
+    The widths of the seam and of the correction (w / 70, w / 14, .25) are chosen by eye on wide scenes of 1284 pixels."""
     img = _open(src)
     h, w = img.height, img.width + 2 * side
     k = np.zeros((h, w), bool)
@@ -68,10 +103,12 @@ def merge(src, painted, out, side, vignette=False, blend=.008, reach=4, erase=()
     if erase:
         import cv2
         z = np.zeros((h, w), np.uint8)
-        for x0, y0, x1, y1 in erase:
-            z[round(y0 * h):round(y1 * h), round(x0 * w):round(x1 * w)] = 255
+        for q in boxes(erase, w, h, "erase"):
+            z[q] = 255
         g = cv2.inpaint(g.round().clip(0, 255).astype(np.uint8), z, 5, cv2.INPAINT_TELEA).astype(np.float32)
-    dy, dx = _shift(o.mean(2) * k, g.mean(2), k, reach)
+    if k.sum() < 400 or min(h, img.width) < 32:
+        raise ValueError("immagine troppo piccola per confrontare i colori")
+    dy, dx, far = _shift(o.mean(2) * k, g.mean(2), k, reach or max(4, -(-w // 160)))
     g = ndi.shift(g, (dy, dx, 0), order=1, mode="nearest")
     # colours: how the model changed those of the shared part, applied to what it painted
     s = max(1., w / 640)
@@ -79,6 +116,8 @@ def merge(src, painted, out, side, vignette=False, blend=.008, reach=4, erase=()
     terms = lambda c: np.stack([np.ones(len(c)), *c.T, *(c.T ** 2), c[:, 0] * c[:, 1], c[:, 1] * c[:, 2], c[:, 0] * c[:, 2]], 1)  # noqa: E731
     gb, ob = (ndi.gaussian_filter(x, (s, s, 0)) for x in (g, o))
     pick = np.flatnonzero(inner)
+    if len(pick) < 100:
+        raise ValueError("la parte in comune è troppo piccola per confrontare i colori")
     pick = pick[:: max(1, len(pick) // 40000)]
     x, y = terms(gb.reshape(-1, 3)[pick] / 255), ob.reshape(-1, 3)[pick] / 255
     m = np.linalg.solve(x.T @ x + np.eye(x.shape[1]) * len(x) * 1e-3, x.T @ (y - gb.reshape(-1, 3)[pick] / 255))
@@ -101,8 +140,15 @@ def merge(src, painted, out, side, vignette=False, blend=.008, reach=4, erase=()
     res = (o / 255 * z + t * (1 - z)).clip(0, 1)
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     Image.fromarray((res * 255 + .5).astype(np.uint8)).save(out)
+    if original:
+        ref = Image.fromarray((res * 255 + .5).astype(np.uint8))
+        u = _open(original).resize(img.size, Image.LANCZOS)
+        ref.paste(u, (side, 0), Image.fromarray((k[:, side:side + img.width] * 255).astype(np.uint8)))
+        ref.save(os.path.splitext(out)[0] + ".ref.png")
     seen = ndi.binary_erosion(k, iterations=int(b) + 1)
-    err = np.abs(ob / 255 - ndi.gaussian_filter(t, (s, s, 0)))[seen].mean()
-    return {"written": out, "shift": [dx, dy], "colour_error": round(float(err), 3),
-            # a model that has redrawn the shared part has understood another scene: say less, and try again
-            "try_again": bool(err > .08)}
+    err = float(np.abs(ob / 255 - ndi.gaussian_filter(t, (s, s, 0)))[seen].mean()) if seen.any() else 0.
+    same = _same(o.mean(2), g.mean(2), k)
+    # a model that has redrawn the shared part has understood another scene: say less, and try again
+    why = [q for q, bad in (("altra scena", same is not None and same < SAME), ("spostamento oltre il limite", far), ("colori lontani", err > .08)) if bad]
+    return {"written": out, "shift": [dx, dy], "colour_error": round(err, 3), "same_scene": None if same is None else round(same, 2),
+            "try_again": bool(why), "why": why}

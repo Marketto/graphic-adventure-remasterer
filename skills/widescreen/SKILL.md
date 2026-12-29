@@ -1,6 +1,6 @@
 ---
 name: widescreen
-description: Porta le scene di un'avventura 2D al 16:9 (proporzione dei pixel, classificazione, bande con tecniche locali o fal.ai, barre fisse) e prepara i dati per il motore. Usala quando l'utente sceglie il 16:9.
+description: Porta le scene di un'avventura 2D al 16:9 (proporzione dei pixel, classificazione, bande con modelli e tecniche locali, barre fisse) e prepara i dati per il motore. Usala quando l'utente sceglie il 16:9.
 ---
 
 # 16:9
@@ -48,6 +48,8 @@ preventivo a pagamento. Dettagli: `${CLAUDE_PLUGIN_ROOT}/references/skill-dettag
 `rstool.py widescreen canvas`, il modello scelto per i ridisegni, `rstool.py widescreen merge` (`04a-bande-16-9-generazione.md`). Vale per
 stanze aperte, chiuse e a riquadro. Si provano 3 o 4 stanze diverse, si guardano nel gioco e si mostrano all'utente prima di farle tutte.
 Un servizio a pagamento non si propone: si usa solo se lo chiede l'utente.
+Le scene fatte così si guardano nel report (`remaster-report`, prima e dopo) invece che nella galleria qui sotto, che mostra solo le varianti del
+piano; il `.wide.json` si scrive a mano, con `left` e `right` pari ai pixel aggiunti alla scala dell'originale.
 
 ## Estensione di `open-static`: le altre tecniche locali
 Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/widescreen-estensione-open-static.md` quando generi le bande delle stanze aperte.

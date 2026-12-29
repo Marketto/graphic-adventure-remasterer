@@ -51,7 +51,7 @@ try{M=JSON.parse(localStorage.getItem(key))||{}}catch(e){}
 const msg=t=>$("msg").textContent=t,K=(s,i)=>s.id+"--"+i.id;
 // un segno vale per la revisione su cui è stato messo
 const mark=(k,i)=>M[k]&&M[k].rev===i.rev?M[k]:null,on=(k,i)=>!!(mark(k,i)||{}).bad;
-async function push(k){if(!db)return;if(busy[k]){again[k]=1;return}busy[k]=1;try{await db.doc("notes/"+k).set(JSON.parse(JSON.stringify(M[k])));msg("Salvato")}catch(e){msg("Non salvato online: usa Copia le segnalazioni")}busy[k]=0;if(again[k]){again[k]=0;push(k)}}
+async function push(k){if(!db)return false;if(busy[k]){again[k]=1;return false}busy[k]=1;let ok=true;try{await db.doc("notes/"+k).set(JSON.parse(JSON.stringify(M[k])));msg("Salvato")}catch(e){ok=false;msg("Non salvato online: usa Copia le segnalazioni")}busy[k]=0;if(again[k]){again[k]=0;return push(k)}return ok}
 function save(k){M[k].at=Date.now();try{localStorage.setItem(key,JSON.stringify(M))}catch(e){}msg(db?"Salvo…":"Salvato su questo dispositivo");clearTimeout(tm[k]);tm[k]=setTimeout(()=>push(k),500)}
 const edit=(k,i)=>M[k]=mark(k,i)||{bad:false,tags:[],text:"",rev:i.rev,at:0};
 function cell(c,pix,box){const[f,W,H,x,y,w,h]=c,e=el("i");e.style.cssText=`width:${box||w+"px"};aspect-ratio:${w}/${h};background-repeat:no-repeat;background-size:${W/w*100}% ${H/h*100}%;background-position:${W>w?x/(W-w)*100:0}% ${H>h?y/(H-h)*100:0}%;image-rendering:${pix?"pixelated":"auto"}`;e.dataset.src=f;return e}
@@ -85,8 +85,13 @@ function page(){$("intro").textContent=D.intro||"";const when=new Date(D.updated
   G.forEach((q,g)=>{if(g)x.append(el("h3","",`${g} (${q.length})`));const wide=q.some(i=>i.audio)?" row":(q[0].after||q[0].before||[])[5]>=480?" big":"",d=el("div","grid"+wide);x.append(d);const N=wide?24:36;let n=0;
    const m=el("button","more"),add=()=>{q.slice(n,n+N).forEach(i=>d.append(card(s,i)));n+=N;m.hidden=n>=q.length;m.textContent=`Mostra altri ${Math.min(N,q.length-n)} di ${q.length-n}`};m.type="button";m.onclick=add;x.append(m);add()});$("main").append(x)})}
 $("cp").onclick=async()=>{const o=[];D.sections.forEach(s=>s.items.forEach(i=>{const m=mark(K(s,i),i);if(m&&m.bad)o.push(`${s.title} / ${i.name}: ${[...m.tags,m.text].filter(Boolean).join(" · ")||"non va"}`)}));try{await navigator.clipboard.writeText(o.join("\n")||"Nessuna segnalazione");msg("Copiato")}catch(e){msg("Copia non riuscita")}};
-$("done").onclick=()=>{let n=0;D.sections.forEach(s=>s.items.forEach(i=>n+=on(K(s,i),i)));M.review={round:D.round,at:0};save("review");$("done").textContent="Revisione chiusa";setTimeout(()=>msg(`${n} segnalazioni inviate. Il resto vale come approvato.`),1200)};
+// si approva solo ciò che la pagina ha mostrato, nella revisione mostrata
+$("done").onclick=async()=>{let n=0,u=0;const seen={};D.sections.forEach(s=>s.items.forEach(i=>{const k=K(s,i);n+=on(k,i);if(cards[k])seen[k]=i.rev;else if(i.state==="ready"||i.state==="enlarged")u++}));
+ M.review={round:D.round,seen,at:Date.now()};try{localStorage.setItem(key,JSON.stringify(M))}catch(e){}$("done").disabled=true;msg("Invio…");
+ const mine=Object.keys(M).filter(k=>k!=="review"&&M[k].at&&tm[k]);let ok=!!db;for(const k of mine){clearTimeout(tm[k]);ok=await push(k)&&ok}ok=ok&&await push("review");$("done").disabled=false;
+ if(!ok){msg("Revisione non inviata: usa Copia le segnalazioni e incollale nella chat, oppure riprova.");return}
+ $("done").textContent="Revisione chiusa";msg(`${n} segnalazioni inviate. Il resto vale come approvato${u?`, tranne ${u} voci ancora chiuse sotto «Mostra altri»`:""}.`)};
 (async()=>{try{const r=await fetch("data.json");if(!r.ok)throw 0;D=await r.json()}catch(e){$("wait").textContent="Dati non caricati: ricarica la pagina.";return}page();
  try{db=window.claude&&await window.claude.use("db")}catch(e){}if(!db)return;
- try{const q=await db.collection("notes").get(),seen={};q.docs.forEach(d=>{const v=d.data();seen[d.id]=1;if(!M[d.id]||M[d.id].at<v.at)M[d.id]={...v,tags:[...(v.tags||[])]};if(cards[d.id]){cards[d.id].r?cards[d.id].r():0;cards[d.id].r?cards[d.id].e.classList.toggle("bad",on(d.id,cards[d.id].i)):paint(d.id)}});for(const k in M)if(!seen[k]&&M[k].at)push(k)}catch(e){msg("Salvataggio online non disponibile")}})();
+ try{const q=await db.collection("notes").get(),seen={};q.docs.forEach(d=>{const v=d.data();seen[d.id]=1;if(!M[d.id]||M[d.id].at<v.at)M[d.id]={...v,tags:[...(v.tags||[])]};if(cards[d.id]){cards[d.id].r?cards[d.id].r():0;cards[d.id].r?cards[d.id].e.classList.toggle("bad",on(d.id,cards[d.id].i)):paint(d.id)}});q.docs.forEach(d=>{if(M[d.id].at>(d.data().at||0))push(d.id)});for(const k in M)if(!seen[k]&&M[k].at)push(k)}catch(e){msg("Salvataggio online non disponibile")}})();
 }</script></body></html>

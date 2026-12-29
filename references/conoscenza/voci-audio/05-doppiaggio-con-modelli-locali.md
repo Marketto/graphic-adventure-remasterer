@@ -7,8 +7,8 @@ Ricerca su schede e classifiche, più **una prova d'ascolto in italiano** (sotto
 
 | Modello | Licenza dei pesi | Italiano | Regia | Memoria | Giudizio |
 |---|---|---|---|---|---|
-| VoxCPM2 (2B) | Apache-2.0 | sì | descrizione della voce e stile tra parentesi, anche su voce clonata | ~8 GB video; GGUF 0,9-3 GB + 2 GB | **primo da provare**: voce per personaggio + stile per battuta |
-| Qwen3-TTS (1,7B) | Apache-2.0 | sì | istruzioni in linguaggio naturale: VoiceDesign e 9 voci preimpostate; la versione che clona è a parte | ~1 GB GGUF + 0,45 GB | **secondo da provare**; verificare la regia sulla voce clonata |
+| VoxCPM2 (2B) | Apache-2.0 | sì | descrizione della voce e stile tra parentesi, anche su voce clonata | ~8 GB video; GGUF 0,9-3 GB + 2 GB | provato e scartato (sotto) |
+| Qwen3-TTS (1,7B) | Apache-2.0 | sì | istruzioni in linguaggio naturale: VoiceDesign e 9 voci preimpostate; la versione che clona è a parte | ~1 GB GGUF + 0,45 GB | provato e scartato (sotto) |
 | Fish Audio Drama 3 (35B, 3B attivi) | Fish Community: commerciale limitato; alcuni codec hanno una licenza di sola ricerca | 83 lingue, italiano da confermare | tag inline, fino a 16 personaggi | 22-40 GB | il più vicino a v4 (~1280), ma pesante |
 | Breeze TTS 2 | non commerciale, uscite comprese | non dichiarato | direzione della voce | ~8-14 GB, solo NVIDIA | escluso |
 | ZONOS3-Small | Apache-2.0 | da confermare | tag per risate, pause, pronuncia | 40-73 GB | troppo grande; non ancora rifinito |

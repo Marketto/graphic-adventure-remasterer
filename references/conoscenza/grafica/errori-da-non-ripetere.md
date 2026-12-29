@@ -4,7 +4,7 @@
 - **Non ingrandire separatamente centro e bande:** si creano cuciture di texture. Si ingrandisce l'immagine 16:9 intera.
 - **Non fidarsi del solo controllo automatico:** scarta bande buone e non vede le firme piccole.
 - **Non lasciare che un modello completi una scritta tagliata:** inventa lettere. Il testo si ricava dai dati del gioco e si ridisegna a mano.
-- **Non usare modelli di modifica guidata dell'intera immagine** (Kontext, Qwen e simili) per l'outpainting: spostano l'inquadratura. Serve un modello con maschera.
+- **Non usare modelli di modifica guidata dell'intera immagine** (Kontext, Qwen e simili) per l'outpainting: spostano l'inquadratura. Serve un modello con maschera, **oppure** `widescreen merge`: misura e corregge spostamento e colori, tiene il centro approvato e segnala (`try_again`) la risposta che ha rifatto un'altra scena.
 - **Non attribuire al modello un difetto prima di aver escluso i passi successivi:** le ombre scure degli sprite venivano dal ritocco, non dall'upscaler.
 - **Non usare la copia traslata per strutture geometriche ripetute** (pannelli, rivetti): raddoppia spigoli e crea scalini. Si continua lungo le rette misurate.
 - **Non dimenticare le colonne o righe nere e gli artefatti di scansione dei bordi:** nel 16:9 diventano una riga ben visibile.

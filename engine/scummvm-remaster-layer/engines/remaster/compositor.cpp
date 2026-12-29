@@ -738,16 +738,25 @@ const Graphics::Surface &Compositor::compose(const Graphics::Surface &bb, int sc
 		computeModes(_bgPal, _mode, _factor);
 		_modesDirty = false;
 		// the side areas have no palette: follow what most of the background does. Only its coloured parts are asked, when
-		// there are any: a grey stays the same in a grayscale view, and the colours the picture does not use never change
+		// there are enough: a grey, or almost, stays the same in a grayscale view, and the colours the picture does not use
+		// never change
+		const int kGreyTolerance = 8;	// the same step a 5-bit channel has
+		const uint kColouredShare = 100;	// at least 1/100 of the picture, or a few pixels would decide for all of it
+		uint64 coloured = 0, all = 0;
+		bool isGrey[256];
+		for (int i = 0; i < 256; i++) {
+			const byte *c = _bgPal + i * 3;
+			isGrey[i] = MAX(c[0], MAX(c[1], c[2])) - MIN(c[0], MIN(c[1], c[2])) <= kGreyTolerance;
+			all += _bgArea[i];
+			coloured += isGrey[i] ? 0 : _bgArea[i];
+		}
+		const bool askColoured = coloured && coloured * kColouredShare >= all;
 		uint64 n[4] = { 0, 0, 0, 0 }, sum[4] = { 0, 0, 0, 0 };
-		for (int pass = 0; pass < 2 && !(n[kSame] + n[kFade] + n[kGray]); pass++) {
-			for (int i = 0; i < 256; i++) {
-				const byte *c = _bgPal + i * 3;
-				if (pass == 0 && c[0] == c[1] && c[1] == c[2])
-					continue;
-				n[_mode[i]] += _bgArea[i];
-				sum[_mode[i]] += (uint64)_factor[i] * _bgArea[i];
-			}
+		for (int i = 0; i < 256; i++) {
+			if (askColoured && isGrey[i])
+				continue;
+			n[_mode[i]] += _bgArea[i];
+			sum[_mode[i]] += (uint64)_factor[i] * _bgArea[i];
 		}
 		_wideMode = kSame;
 		_wideFactor = 256;

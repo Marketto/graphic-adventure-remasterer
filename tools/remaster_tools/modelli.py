@@ -56,13 +56,13 @@ def updates(ask=_hub):
         except (OSError, ValueError) as e:
             res["unreachable"].append({"repo": m["repo"], "why": str(e)[:80]})
             continue
-        lic = next((t[8:] for t in j.get("tags", []) if t.startswith("license:")), "")
-        plain = lambda s: "".join(c for c in s.lower() if c.isalnum())  # noqa: E731
-        # "other" on the hub is a licence with its own name: only a named one can be compared
-        moved = lic not in ("", "other") and not (plain(lic) in plain(m["licenza"]) or plain(m["licenza"]) in plain(lic))
+        lic = next((t[8:] for t in j.get("tags", []) if t.startswith("license:")), "nessuna")
+        if lic == "other":                      # a licence with its own name
+            lic = (j.get("cardData") or {}).get("license_name") or lic
+        moved = lic != m["etichetta"]           # exactly as it was when somebody read it
         if j.get("sha") != m["revisione"] or moved:
             res["changed"].append({"nome": m["nome"], "repo": m["repo"], "from": m["revisione"], "to": j.get("sha"), "date": j.get("lastModified", "")[:10],
-                                   "licence_changed": f"{m['licenza']} → {lic}" if moved else None})
+                                   "licence_changed": f"{m['etichetta']} → {lic}" if moved else None})
         else:
             res["same"] += 1
     res["changed"].sort(key=lambda c: not c["licence_changed"])

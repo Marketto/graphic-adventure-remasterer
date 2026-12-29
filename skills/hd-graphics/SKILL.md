@@ -70,8 +70,9 @@ Dettagli e misure: `${CLAUDE_PLUGIN_ROOT}/references/conoscenza/grafica/02-upsca
    (`--no-resume` per rifarla); il modello usato è scritto in `<scena>.jpg.json`.
 6. Le bande 16:9 si ingrandiscono **con lo stesso modello** dei fondali:
    `rstool.py widescreen extend ... --model <stesso file>` (o la stessa `REMASTER_MODEL_BG`).
-7. **Facoltativo, dopo una prova approvata**: scena ridisegnata per intero (`gfx redraw`), toni dell'originale (`gfx tone`) e luci
-   calcolate dalle maschere del gioco (`gfx relight`): stessa procedura, sezione "Scena".
+7. **Facoltativo, dopo una prova approvata**: scena ridisegnata per intero (`gfx redraw`), 16:9, colori
+   dell'originale (`gfx faithful`), luci (`gfx relight`) e prova nel gioco, in quest'ordine:
+   `${CLAUDE_PLUGIN_ROOT}/references/conoscenza/grafica/14-scene-ridisegnate-e-luci.md`. Una scena a cui manca un passo non è finita.
 Controlli automatici (`rstool.py gfx check`): stessa composizione (SSIM sul ridotto ≥ 0.85),
 nessuna deriva cromatica (ΔE medio ≤ 6), nessuna scritta inventata. Verifica sempre nel log del
 motore che l'HD sia stato caricato: un'edizione con dimensioni diverse lo fa scartare in silenzio.

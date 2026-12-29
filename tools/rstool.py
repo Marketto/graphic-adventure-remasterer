@@ -380,10 +380,11 @@ def main(argv=None):
     x = sg.add_parser("model-card", help="scheda per Hugging Face del modello da addestrare, dai dati di `train-set`; dice se bastano")
     x.add_argument("folder", help="cartella scritta da train-set"); x.add_argument("--subject", default="stile"); x.add_argument("--name", required=True)
     x.add_argument("--out", required=True); x.add_argument("--base", default="FLUX.2 klein base 4B"); x.add_argument("--licence", help="solo con immagini proprie o libere")
-    x.set_defaults(fn=lambda a: out(_friendly(trainset.card, a.folder, a.subject, a.out, a.name, a.base, a.licence)))
+    x.add_argument("--no-real-people", action="store_true", help="dichiarazione dell'autore: nelle immagini non c'è nessuna persona reale")
+    x.set_defaults(fn=lambda a: out(_friendly(trainset.card, a.folder, a.subject, a.out, a.name, a.base, a.licence, a.no_real_people)))
     x = sg.add_parser("relight", help="luci, riflessi e ombre calcolati dalle maschere del gioco")
     x.add_argument("src"); x.add_argument("spec"); x.add_argument("--out", required=True)
-    x.set_defaults(fn=lambda a: out(lighting.apply(a.src, a.spec, a.out)))
+    x.set_defaults(fn=lambda a: out(_friendly(lighting.apply, a.src, a.spec, a.out)))
     x = sg.add_parser("tone", help="riporta i toni lenti dell'originale su un fondale ridisegnato")
     x.add_argument("new"); x.add_argument("ref", help="originale ingrandito"); x.add_argument("--out", required=True)
     x.add_argument("--strength", type=float, default=.7); x.set_defaults(fn=lambda a: out(lighting.tone(a.new, a.ref, a.out, a.strength)))
@@ -392,7 +393,7 @@ def main(argv=None):
     x.add_argument("--low", type=float, default=.09, help="differenza sotto cui resta il ridisegno"); x.add_argument("--high", type=float, default=.15, help="differenza sopra cui torna l'originale")
     x.add_argument("--sigma", type=float, default=.0075, help="quanto sono lenti i colori ripresi, in frazione della larghezza: .02 non lascia bordi chiari")
     x.add_argument("--restore", nargs="*", default=[], metavar="X0,Y0,X1,Y1", help="zone da riprendere dall'originale, in frazioni dell'immagine")
-    x.set_defaults(fn=lambda a: out(lighting.faithful(a.new, a.ref, a.out, a.low, a.high, a.sigma, restore=[[float(v) for v in z.split(",")] for z in a.restore])))
+    x.set_defaults(fn=lambda a: out(_friendly(lighting.faithful, a.new, a.ref, a.out, a.low, a.high, a.sigma, restore=[[float(v) for v in z.split(",")] for z in a.restore])))
     x = sg.add_parser("match-colors", help="riporta i colori di una posa a quelli della posa approvata, materiale per materiale")
     x.add_argument("new"); x.add_argument("ref"); x.add_argument("--colors", nargs="+", required=True, help="es. '#4a90b6' '#fb803d'")
     x.add_argument("--out", required=True); x.add_argument("--reach", type=float, default=60)
@@ -477,7 +478,8 @@ def main(argv=None):
     x.add_argument("src"); x.add_argument("painted", help="risposta del modello"); x.add_argument("--out", required=True)
     x.add_argument("--side", type=int, required=True); x.add_argument("--vignette", action="store_true")
     x.add_argument("--erase", nargs="*", default=[], metavar="X0,Y0,X1,Y1", help="piccole cose inventate da togliere, in frazioni della scena larga")
-    x.set_defaults(fn=lambda a: out(_friendly(outpaint.merge, a.src, a.painted, a.out, a.side, a.vignette, erase=[[float(v) for v in z.split(",")] for z in a.erase])))
+    x.add_argument("--original", help="originale ingrandito: scrive anche <out>.ref.png, il riferimento largo per `gfx faithful`")
+    x.set_defaults(fn=lambda a: out(_friendly(outpaint.merge, a.src, a.painted, a.out, a.side, a.vignette, erase=[[float(v) for v in z.split(",")] for z in a.erase], original=a.original)))
     x = sg.add_parser("extend", help="varianti delle bande: LaMa 1x, LaMa+quilting, ricette, (fal.ai solo se approvato), bordi")
     x.add_argument("plan"); x.add_argument("--hd", required=True); x.add_argument("--out", default="review/widescreen")
     x.add_argument("--scale", type=int, default=None, help="default: graphics.scale del progetto, altrimenti 3"); x.add_argument("--recipe")
@@ -795,8 +797,10 @@ def main(argv=None):
     x.add_argument("--steps", nargs="*", help="passaggi obbligatori: una voce a cui ne manca uno (campo `done`) resta in corso")
     x.set_defaults(fn=cmd_report_set)
     x = sg.add_parser("items", help="aggiunge o aggiorna gli elementi di una sezione da un JSON"); rep(x)
-    x.add_argument("section"); x.add_argument("items", help="[{id, name, group, state, note, before, after, audio, n}], percorsi relativi al JSON")
+    x.add_argument("section"); x.add_argument("items", help="[{id, name, group, state, note, before, after, audio, n, done [passaggi fatti]}], percorsi relativi al JSON")
     x.set_defaults(fn=cmd_report_items)
+    x = sg.add_parser("remove", help="toglie voci che non fanno più parte della sezione"); rep(x)
+    x.add_argument("section"); x.add_argument("ids", nargs="+"); x.set_defaults(fn=cmd_report_remove)
     x = sg.add_parser("notes", help="segnalazioni dell'utente lette dal database della pagina"); rep(x)
     x.add_argument("notes", help="JSON [{id, data}]"); x.set_defaults(fn=cmd_report_notes)
     x = sg.add_parser("table", help="avanzamento per la chat"); rep(x); x.set_defaults(fn=lambda a: print(report.table(report.load(a.data))))
@@ -1055,6 +1059,13 @@ def cmd_report_items(a):
     changed = _friendly(report.merge, data, a.section, items, root)
     report.save(data, a.data)
     out({"changed": len(changed), "ids": changed[:20], "counts": report.totals(report.section(data, a.section))})
+
+
+def cmd_report_remove(a):
+    data = report.load(a.data)
+    n = _friendly(report.remove, data, a.section, a.ids)
+    report.save(data, a.data)
+    out({"removed": n})
 
 
 def cmd_report_notes(a):

@@ -24,9 +24,8 @@ Tutto gira in locale e gratis. Le immagini del gioco restano nel repository priv
 9. Le animazioni non si disegnano posa per posa: dai disegni approvati di fronte, profilo e spalle si passa allo scheletro (`hd-graphics-animazioni.md`).
 
 ## Scena
-1. Ridisegna la scena intera. 2. `gfx tone <nuova> <originale ingrandito>`. 3. Bande: schizzo in prospettiva, poi `gfx redraw`
-insieme al pezzo originale accanto; trame ripetute prolungate a 1x. 4. `gfx relight` con le maschere del gioco
-(`references/luci.example.json`). 5. Personaggi alla scala del punto 1, con ombra a terra.
+La ricetta e l'ordine dei passi sono in `../conoscenza/grafica/14-scene-ridisegnate-e-luci.md`: ridisegno, 16:9, colori e contenuto, luci
+(`references/luci.example.json`), prova nel gioco. I personaggi entrano alla scala del punto 1, con l'ombra a terra.
 
 ## Revisione
 Pagina **privata** con originale, nuova e precedente; note per punto e giudizio per immagine; elenco di cosa è corretto e cosa resta.

@@ -37,16 +37,16 @@ Assisted-by: Claude:claude-opus-5-6
 ---
  engines/module.mk               |   4 +
  engines/remaster/assetpack.cpp  | 317 ++++++++++
- engines/remaster/assetpack.h    | 128 +++++
- engines/remaster/compositor.cpp | 990 ++++++++++++++++++++++++++++++++
+ engines/remaster/assetpack.h    | 128 ++++
+ engines/remaster/compositor.cpp | 999 ++++++++++++++++++++++++++++++++
  engines/remaster/compositor.h   | 235 ++++++++
  engines/remaster/keys.cpp       |  77 +++
  engines/remaster/keys.h         |  45 ++
  engines/remaster/layer.cpp      | 422 ++++++++++++++
  engines/remaster/layer.h        | 188 ++++++
- test/graphics/remaster.h        | 582 +++++++++++++++++++
+ test/graphics/remaster.h        | 597 +++++++++++++++++++
  test/module.mk                  |   6 +-
- 11 files changed, 2992 insertions(+), 2 deletions(-)
+ 11 files changed, 3016 insertions(+), 2 deletions(-)
  create mode 100644 engines/remaster/assetpack.cpp
  create mode 100644 engines/remaster/assetpack.h
  create mode 100644 engines/remaster/compositor.cpp
@@ -527,10 +527,10 @@ index 00000000..b2cd1911
 +#endif
 diff --git a/engines/remaster/compositor.cpp b/engines/remaster/compositor.cpp
 new file mode 100644
-index 00000000..1f052120
+index 00000000..262e7a5a
 --- /dev/null
 +++ b/engines/remaster/compositor.cpp
-@@ -0,0 +1,990 @@
+@@ -0,0 +1,999 @@
 +/* ScummVM - Graphic Adventure Engine
 + *
 + * ScummVM is the legal property of its developers, whose names
@@ -1271,16 +1271,25 @@ index 00000000..1f052120
 +		computeModes(_bgPal, _mode, _factor);
 +		_modesDirty = false;
 +		// the side areas have no palette: follow what most of the background does. Only its coloured parts are asked, when
-+		// there are any: a grey stays the same in a grayscale view, and the colours the picture does not use never change
++		// there are enough: a grey, or almost, stays the same in a grayscale view, and the colours the picture does not use
++		// never change
++		const int kGreyTolerance = 8;	// the same step a 5-bit channel has
++		const uint kColouredShare = 100;	// at least 1/100 of the picture, or a few pixels would decide for all of it
++		uint64 coloured = 0, all = 0;
++		bool isGrey[256];
++		for (int i = 0; i < 256; i++) {
++			const byte *c = _bgPal + i * 3;
++			isGrey[i] = MAX(c[0], MAX(c[1], c[2])) - MIN(c[0], MIN(c[1], c[2])) <= kGreyTolerance;
++			all += _bgArea[i];
++			coloured += isGrey[i] ? 0 : _bgArea[i];
++		}
++		const bool askColoured = coloured && coloured * kColouredShare >= all;
 +		uint64 n[4] = { 0, 0, 0, 0 }, sum[4] = { 0, 0, 0, 0 };
-+		for (int pass = 0; pass < 2 && !(n[kSame] + n[kFade] + n[kGray]); pass++) {
-+			for (int i = 0; i < 256; i++) {
-+				const byte *c = _bgPal + i * 3;
-+				if (pass == 0 && c[0] == c[1] && c[1] == c[2])
-+					continue;
-+				n[_mode[i]] += _bgArea[i];
-+				sum[_mode[i]] += (uint64)_factor[i] * _bgArea[i];
-+			}
++		for (int i = 0; i < 256; i++) {
++			if (askColoured && isGrey[i])
++				continue;
++			n[_mode[i]] += _bgArea[i];
++			sum[_mode[i]] += (uint64)_factor[i] * _bgArea[i];
 +		}
 +		_wideMode = kSame;
 +		_wideFactor = 256;
@@ -2520,10 +2529,10 @@ index 00000000..6ff88dfa
 +#endif
 diff --git a/test/graphics/remaster.h b/test/graphics/remaster.h
 new file mode 100644
-index 00000000..a7a10a89
+index 00000000..09d58a4e
 --- /dev/null
 +++ b/test/graphics/remaster.h
-@@ -0,0 +1,582 @@
+@@ -0,0 +1,597 @@
 +#include <cxxtest/TestSuite.h>
 +
 +#include "common/config-manager.h"
@@ -2763,6 +2772,21 @@ index 00000000..a7a10a89
 +			const uint32 side = px(g, 0, 0);
 +			TS_ASSERT_EQUALS((side >> 16) & 0xff, side & 0xff);
 +			TS_ASSERT_DIFFERS(side, kSide);
++			// most of the scene is almost grey: the coloured part still decides
++			byte dull[768];
++			memcpy(dull, pal, sizeof(dull));
++			dull[60] = 104;
++			dull[61] = dull[62] = 100;
++			comp.setPalette(dull, 0, 256);
++			memset(bg.getPixels(), 20, 5);
++			comp.setBackground("a", bg, dull, 0, 0, true);
++			comp.beginScene(4, 2);
++			comp.setPalette(grey, 9, 1);
++			comp.setPalette(grey, 20, 1);
++			const uint32 side2 = px(comp.compose(bg, 0, 0), 0, 0);
++			TS_ASSERT_EQUALS((side2 >> 16) & 0xff, side2 & 0xff);
++			TS_ASSERT_DIFFERS(side2, kSide);
++			memset(bg.getPixels(), 9, 8);
 +			comp.setPalette(pal, 0, 256);
 +			comp.setBackground("b", bg, pal, 0, 0, true);
 +			comp.setBackground("a", bg, pal, 0, 0, true);
