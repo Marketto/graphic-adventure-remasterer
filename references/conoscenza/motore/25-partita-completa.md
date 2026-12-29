@@ -23,6 +23,24 @@ rstool.py play variants varianti/*.txt --adapter tools/test/adattatore_remaster.
 Il formato del percorso e delle varianti è descritto in testa a `tools/remaster_tools/playthrough.py`; il modello
 di adattatore è `references/templates/progetto-privato/tools/test/adattatore_esempio.py`.
 
+## Remaster: il pilota è già nel Layer
+Il motore con il Remaster Layer ha un pilota (`engines/remaster/playdriver.h`) che dorme finché non c'è la variabile `REMASTER_PLAY`. Legge i
+comandi da un file che cresce, muove **solo il mouse** e risponde sul log. Al motore del gioco si aggiunge una classe `Host` con due
+risposte: lo stato (stanza, personaggio, inventario, flag, zone accese, dialogo) e «dove si clicca per…» (`find`, `route`, `findinv`,
+`findanswer`, `findchar`, `save`, `load`). L'adattatore è pronto, `remaster_tools/layerplayer.py`: nel repository privato resta una sottoclasse
+con menu, codici e finale del gioco.
+```
+rstool.py play run prove/percorsi/*.txt --adapter prove/giocatore.py --out qa/play/remaster --option scummvm=<eseguibile> \
+  --option game=<cartella> --option display=:99 --option rooms=1
+rstool.py play coverage qa/play/remaster --places prove/stanze.txt     # stanze in cui nessuna partita è mai entrata
+```
+- `rooms=1` fotografa ogni stanza la prima volta: è anche il controllo di tutti gli sfondi con personaggi e fumetti veri.
+- La pazienza si conta in **letture dell'input**, non in secondi: con il computer carico il gioco rallenta e una prova a tempo fallisce per niente.
+- Una partita che si ferma dice il passo, lo stato e l'ultima schermata. Prima di dare la colpa al remaster si rigioca **senza pacchetto** e, se si
+  ferma lì, sull'originale emulato: difetto nostro, del motore o del gioco (`24-difetto-o-originale.md`).
+- **Giocando storie o parti di fila** escono difetti che una alla volta non mostrano: personaggio rimasto nascosto, contatori mai azzerati, nomi troncati.
+- Schermo virtuale spento: il motore resta fermo senza un messaggio. Si controlla prima che risponda.
+
 ## L'originale, su qualunque piattaforma
 L'emulatore o la VM li indica `rstool.py engine reference --platform <piattaforma>`. L'adattatore cambia solo in
 due punti: come si avvia e come si legge lo stato.

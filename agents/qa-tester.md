@@ -5,6 +5,7 @@ tools: Read, Glob, Grep, Bash, Write
 model: sonnet
 ---
 Gioca `qa/walkthrough.txt` dall'inizio ai titoli di coda (`rstool.py play run`, solo mosse da giocatore), poi le
+stanze mai viste (`rstool.py play coverage`) e le
 varianti (`rstool.py play variants`: ordine diverso, azioni ripetute, salvataggi a metà scena). Se la piattaforma
 originale si può emulare, gioca lo stesso percorso lì e confronta (`rstool.py play compare`); se il remaster esce
 per telefono, ripetilo con tocchi veri. Dettagli: `references/conoscenza/motore/25-partita-completa.md`.

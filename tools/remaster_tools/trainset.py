@@ -82,7 +82,7 @@ def card(folder, subject, out, name, base="FLUX.2 klein base 4B", licence=None, 
     rights = sorted({r["rights"] for r in rows if r["part"] != "bocciate"})
     public = bool(rights) and set(rights) <= {"proprie", "libere"}
     if licence and not public:
-        raise ValueError("con immagini di un gioco la licenza dei pesi non si sceglie qui: deposito privato")
+        raise ValueError("con immagini di un gioco la licenza dei pesi non si sceglie qui: non si pubblicano")
     if licence and b["etichetta"] not in LICENCE and licence != b["etichetta"]:
         raise ValueError(f"la licenza di {base} ({b['licenza']}) passa a ciò che se ne ricava: non si può dichiarare {licence}")
     lic = (licence or b["etichetta"]) if public else "other"
@@ -105,7 +105,7 @@ tags: [lora, flux2-klein, image-to-image]
 
 ## Limiti
 - Provato: ancora niente. Questa scheda si completa con il confronto sulle immagini tenute fuori, contro il modello di partenza.
-- {'Pubblicabile: tutte le immagini sono proprie o libere.' if public else 'Deposito **privato**, impostato alla creazione (la scheda non lo rende tale): è un derivato del gioco, può riprodurne personaggi e scene. Non si pubblica e non si vende.'}
+- {'Pubblicabile: tutte le immagini sono proprie o libere.' if public else '**Non va su un deposito di modelli**, nemmeno privato: resta nel repository privato e sul computer di chi lo ha fatto. È un derivato del gioco, può riprodurne personaggi e scene. Non si pubblica e non si vende.'}
 """
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:

@@ -35,7 +35,7 @@ Engine independent helper for remastering 8-bit adventure engines:
 Assisted-by: Claude:claude-opus-5-5
 Assisted-by: Claude:claude-opus-5-6
 ---
- engines/module.mk               |   4 +
+ engines/module.mk               |   5 +
  engines/remaster/assetpack.cpp  | 317 ++++++++++
  engines/remaster/assetpack.h    | 128 ++++
  engines/remaster/compositor.cpp | 999 ++++++++++++++++++++++++++++++++
@@ -44,9 +44,11 @@ Assisted-by: Claude:claude-opus-5-6
  engines/remaster/keys.h         |  45 ++
  engines/remaster/layer.cpp      | 422 ++++++++++++++
  engines/remaster/layer.h        | 188 ++++++
+ engines/remaster/playdriver.cpp | 200 +++++++
+ engines/remaster/playdriver.h   |  86 +++
  test/graphics/remaster.h        | 597 +++++++++++++++++++
  test/module.mk                  |   6 +-
- 11 files changed, 3016 insertions(+), 2 deletions(-)
+ 13 files changed, 3303 insertions(+), 2 deletions(-)
  create mode 100644 engines/remaster/assetpack.cpp
  create mode 100644 engines/remaster/assetpack.h
  create mode 100644 engines/remaster/compositor.cpp
@@ -55,18 +57,21 @@ Assisted-by: Claude:claude-opus-5-6
  create mode 100644 engines/remaster/keys.h
  create mode 100644 engines/remaster/layer.cpp
  create mode 100644 engines/remaster/layer.h
+ create mode 100644 engines/remaster/playdriver.cpp
+ create mode 100644 engines/remaster/playdriver.h
  create mode 100644 test/graphics/remaster.h
 
 diff --git a/engines/module.mk b/engines/module.mk
-index d79c5a7d..86ec4b4b 100644
+index d79c5a7d..9e221ee4 100644
 --- a/engines/module.mk
 +++ b/engines/module.mk
-@@ -10,2 +10,6 @@ MODULE_OBJS := \
+@@ -10,2 +10,7 @@ MODULE_OBJS := \
  	obsolete.o \
 +	remaster/assetpack.o \
 +	remaster/compositor.o \
 +	remaster/keys.o \
 +	remaster/layer.o \
++	remaster/playdriver.o \
  	savestate.o
 diff --git a/engines/remaster/assetpack.cpp b/engines/remaster/assetpack.cpp
 new file mode 100644
@@ -2522,6 +2527,304 @@ index 00000000..6ff88dfa
 +	byte _pal[768];
 +	void dumpRaw(const Common::String &file, const byte *pixels, int w, int h, int pitch, byte transparent, const byte *pal);
 +	void dumpText(const Common::String &original, const char *kind, const char *location, const char *speaker, int boxW);
++};
++
++} // End of namespace Remaster
++
++#endif
+diff --git a/engines/remaster/playdriver.cpp b/engines/remaster/playdriver.cpp
+new file mode 100644
+index 00000000..d0bcb85b
+--- /dev/null
++++ b/engines/remaster/playdriver.cpp
+@@ -0,0 +1,200 @@
++/* ScummVM - Graphic Adventure Engine
++ *
++ * ScummVM is the legal property of its developers, whose names
++ * are too numerous to list here. Please refer to the COPYRIGHT
++ * file distributed with this source distribution.
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License as published by
++ * the Free Software Foundation, either version 3 of the License, or
++ * (at your option) any later version.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
++ *
++ */
++
++#define FORBIDDEN_SYMBOL_EXCEPTION_getenv
++
++#include "common/file.h"
++#include "common/fs.h"
++#include "common/system.h"
++#include "common/textconsole.h"
++#include "common/tokenizer.h"
++#include "graphics/paletteman.h"
++#include "graphics/surface.h"
++#include "image/png.h"
++
++#include "remaster/layer.h"
++#include "remaster/playdriver.h"
++
++namespace Remaster {
++
++// a real hand presses the button some moments after the mouse has stopped, and keeps it down for a while
++static const int kBeforePress = 3;
++static const int kAfterPress = 3;
++
++PlayDriver *PlayDriver::create(Host *host, int screenW, int screenH) {
++	const char *path = getenv("REMASTER_PLAY");
++	if (path && *path)
++		return new PlayDriver(host, path, screenW, screenH);
++	delete host;
++	return nullptr;
++}
++
++PlayDriver::PlayDriver(Host *host, const Common::String &path, int screenW, int screenH) :
++		_host(host), _path(path), _w(screenW), _h(screenH) {
++}
++
++PlayDriver::~PlayDriver() {
++	delete _host;
++}
++
++uint32 PlayDriver::hurry(uint32 ms) {
++	static int speed = 0;
++	if (!speed) {
++		const char *s = getenv("REMASTER_PLAY_SPEED");
++		speed = s ? CLIP(atoi(s), 1, 50) : 1;
++	}
++	return ms / speed;
++}
++
++// only the complete lines: the last one may still be on its way
++void PlayDriver::readMore() {
++	Common::SeekableReadStream *f = Common::FSNode(Common::Path(_path, '/')).createReadStream();
++	if (!f)
++		return;
++	if (f->size() > _offset && f->seek(_offset)) {
++		Common::String s;
++		for (int64 left = f->size() - _offset; left > 0; left--) {
++			const char c = (char)f->readByte();
++			if (c != '\n') {
++				s += c;
++				continue;
++			}
++			_offset += s.size() + 1;
++			s.trim();
++			if (!s.empty())
++				_lines.push_back(s);
++			s.clear();
++		}
++	}
++	delete f;
++}
++
++void PlayDriver::mouse(Common::EventType type, int x, int y) {
++	Common::Event e;
++	e.type = type;
++	e.mouse = Common::Point(x, y);
++	Layer *layer = _host->layer();
++	if (layer) {	// the event as the backend sends it, in the larger window; the Layer brings it back
++		const int k = layer->scale();
++		e.mouse.x = (g_system->getWidth() - _w * k) / 2 + x * k + k / 2;
++		e.mouse.y = (2 * y + 1) * g_system->getHeight() / (2 * _h);
++	}
++	if (type == Common::EVENT_MOUSEMOVE) {
++		if (layer)
++			layer->warpMouse(x, y);
++		else
++			g_system->warpMouse(x, y);
++	}
++	g_system->getEventManager()->pushEvent(e);
++}
++
++void PlayDriver::key(const Common::String &name) {
++	Common::KeyState k((Common::KeyCode)name[0], name[0]);
++	if (name == "enter")
++		k = Common::KeyState(Common::KEYCODE_RETURN, Common::ASCII_RETURN);
++	else if (name == "esc")
++		k = Common::KeyState(Common::KEYCODE_ESCAPE, Common::ASCII_ESCAPE);
++	else if (name.size() > 1 && name[0] == 'f')
++		k = Common::KeyState((Common::KeyCode)(Common::KEYCODE_F1 + atoi(name.c_str() + 1) - 1));
++	Common::Event e;
++	e.kbd = k;
++	e.type = Common::EVENT_KEYDOWN;
++	g_system->getEventManager()->pushEvent(e);
++	e.type = Common::EVENT_KEYUP;
++	g_system->getEventManager()->pushEvent(e);
++}
++
++void PlayDriver::shot(const Common::String &file) {
++	Graphics::Surface *s = g_system->lockScreen();
++	Common::DumpFile out;
++	if (s && out.open(Common::Path(file, '/'), true)) {
++		if (s->format.bytesPerPixel == 1) {
++			byte pal[768];
++			g_system->getPaletteManager()->grabPalette(pal, 0, 256);
++			Image::writePNG(out, *s, pal);
++		} else {
++			Image::writePNG(out, *s);
++		}
++	}
++	g_system->unlockScreen();
++}
++
++void PlayDriver::step() {
++	if (_wait > 0) {
++		_wait--;
++		return;
++	}
++	if (_lines.empty())
++		readMore();
++	while (!_lines.empty()) {
++		const Common::String line = _lines.front();
++		_lines.pop_front();
++		Common::StringArray w = Common::StringTokenizer(line, " ").split();
++		if (w.empty())
++			continue;
++		const Common::String c = w[0];
++		const Common::Point here = _host->mouse();
++		const int x = w.size() > 2 ? atoi(w[1].c_str()) : here.x, y = w.size() > 2 ? atoi(w[2].c_str()) : here.y;
++		if (c == "wait") {
++			_wait = w.size() > 1 ? atoi(w[1].c_str()) : 1;
++			return;
++		} else if (c == "move") {
++			mouse(Common::EVENT_MOUSEMOVE, x, y);
++			return;
++		} else if (c == "click" || c == "rclick") {
++			mouse(Common::EVENT_MOUSEMOVE, x, y);
++			if (c == "rclick")
++				mouse(Common::EVENT_RBUTTONDOWN, x, y);
++			_lines.push_front(Common::String::format("%s %d %d", c == "click" ? "press" : "rup", x, y));
++			_wait = kBeforePress;
++			return;
++		} else if (c == "press") {
++			mouse(Common::EVENT_LBUTTONDOWN, x, y);
++			mouse(Common::EVENT_LBUTTONUP, x, y);
++			_wait = kAfterPress;
++			return;
++		} else if (c == "rdown") {
++			mouse(Common::EVENT_MOUSEMOVE, x, y);
++			mouse(Common::EVENT_RBUTTONDOWN, x, y);
++			_wait = 2;
++			return;
++		} else if (c == "rup") {
++			mouse(Common::EVENT_RBUTTONUP, x, y);
++			_wait = 2;
++			return;
++		} else if (c == "key" && w.size() > 1) {
++			key(w[1]);
++			_wait = 2;
++			return;
++		} else if (c == "shot" && w.size() > 1) {
++			shot(line.substr(5));
++		} else if (c == "snap") {
++			debug("PLAY SNAP |%s", _host->state().c_str());
++		} else if (c == "quit") {
++			_host->quit();
++			return;
++		} else {
++			debug("PLAY ANSWER %s", _host->answer(w).c_str());
++		}
++	}
++}
++
++} // End of namespace Remaster
+diff --git a/engines/remaster/playdriver.h b/engines/remaster/playdriver.h
+new file mode 100644
+index 00000000..97d15e20
+--- /dev/null
++++ b/engines/remaster/playdriver.h
+@@ -0,0 +1,86 @@
++/* ScummVM - Graphic Adventure Engine
++ *
++ * ScummVM is the legal property of its developers, whose names
++ * are too numerous to list here. Please refer to the COPYRIGHT
++ * file distributed with this source distribution.
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License as published by
++ * the Free Software Foundation, either version 3 of the License, or
++ * (at your option) any later version.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
++ *
++ */
++
++#ifndef REMASTER_PLAYDRIVER_H
++#define REMASTER_PLAYDRIVER_H
++
++#include "common/events.h"
++#include "common/list.h"
++#include "common/str.h"
++#include "common/str-array.h"
++
++namespace Remaster {
++
++class Layer;
++
++/**
++ * Lets a program outside ScummVM play the game as a person does: it reads commands from a file that grows
++ * (REMASTER_PLAY=<file>), moves the mouse, and answers on the log. Nothing in the game is changed from outside: the
++ * engine only tells what a player could see or know. Asleep without the variable; never ship a release that needs it.
++ *
++ *   move <x> <y> | click <x> <y> | rclick <x> <y> | rdown [<x> <y>] | rup [<x> <y>] | key <letter|enter|esc|f1..f12>
++ *   wait <polls>             of the engine's input
++ *   shot <file.png>          the screen as it is drawn
++ *   snap                     "PLAY SNAP |" + Host::state()
++ *   <anything else>          "PLAY ANSWER " + Host::answer(): find, route, findanswer... (see Host)
++ *   quit
++ */
++class PlayDriver {
++public:
++	class Host {
++	public:
++		virtual ~Host() {}
++		/** "key=value|key=value": place, character, inventory, flags, and idle=1 when the player can act */
++		virtual Common::String state() = 0;
++		/** a question of the runner, already split in words; coordinates are those of the original screen */
++		virtual Common::String answer(const Common::StringArray &words) = 0;
++		virtual Common::Point mouse() = 0;
++		virtual Layer *layer() = 0;			///< nullptr: original graphics
++		virtual void quit() = 0;
++	};
++
++	/** nullptr when nobody has asked to play; the host is deleted here in any case */
++	static PlayDriver *create(Host *host, int screenW, int screenH);
++	~PlayDriver();
++
++	/** call at every input poll of the engine, before it reads the events */
++	void step();
++	/** milliseconds the engine is about to wait, shorter when the runner is in a hurry (REMASTER_PLAY_SPEED) */
++	static uint32 hurry(uint32 ms);
++
++private:
++	PlayDriver(Host *host, const Common::String &path, int screenW, int screenH);
++	void readMore();
++	void mouse(Common::EventType type, int x, int y);
++	void key(const Common::String &name);
++	void shot(const Common::String &file);
++
++	Host *_host;
++	Common::String _path;
++	int _w, _h;
++	int64 _offset = 0;
++	int _wait = 0;
++	Common::List<Common::String> _lines;
 +};
 +
 +} // End of namespace Remaster

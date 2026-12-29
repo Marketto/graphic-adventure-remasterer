@@ -28,6 +28,9 @@ rstool.py report set ambientazioni --goal "<che cosa si farà, in una frase>" --
 1. Uno script nel repository del gioco trasforma i file in voci `[{id, name, group, state, note, before, after, audio, n}]`.
    - Una voce è una cosa che l'utente riconosce (una camminata, un ritratto, una stanza), non un fotogramma: i fotogrammi si
      contano con `n` e se ne mostrano fino a quattro affiancati.
+   - `made`: che cosa è stato fatto a quell'immagine o a quel suono, in parole ("Ridisegnato", "Ingrandito ×3", "Allargata in 16:9"). La pagina lo scrive su
+     ogni voce e lo conta per sezione. Solo ciò che è vero per **quella** versione: un'immagine nuova riparte senza.
+   - `before` sempre, se esiste un originale: sulla scheda compare il cursore Originale ↔ Nuovo.
    - I nomi sono nella lingua dell'utente e dicono che cosa si vede. Mai nomi di file.
      Prima si leggono le etichette che il gioco dà a quell'oggetto, poi si guarda il disegno: a occhio si sbaglia.
    - `id` non cambia mai: è l'aggancio delle segnalazioni.

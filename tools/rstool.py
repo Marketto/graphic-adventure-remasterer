@@ -955,6 +955,10 @@ def main(argv=None):
         if name == "variants":
             x.add_argument("--jobs", type=int, default=2, help="partite insieme")
         x.set_defaults(fn=cmd_play)
+    x = sg.add_parser("coverage", help="stanze del gioco in cui nessuna partita è mai entrata")
+    x.add_argument("folders", nargs="+", help="cartelle --out di partite giocate"); x.add_argument("--places", required=True, help="un nome di stanza per riga")
+    x.add_argument("--key", default="LOC", help="chiave dello stato con la stanza")
+    x.set_defaults(fn=lambda a: out(_friendly(playthrough.coverage, a.folders, open(a.places, encoding="utf-8").read().split(), a.key)))
     x = sg.add_parser("compare", help="stato passo per passo: originale contro remaster")
     x.add_argument("original"); x.add_argument("remaster")
     x.add_argument("--keys", help="chiavi dello stato, separate da virgola (default: quelle in comune)")

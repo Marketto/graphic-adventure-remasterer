@@ -5,7 +5,8 @@ decided what to do; from then on the work only changes its data. The page never 
 picture sheets, so an update publishes just those files.
 
 Section: {id, title, glyph, goal, unit, counts {state: n}, items [...]}. Things with a picture or a sound are items; things
-only counted (hundreds of frames) go in `counts`. Item: {id, name, group, state, note, before, after, audio, n, rev}.
+only counted (hundreds of frames) go in `counts`. Item: {id, name, group, state, note, before, after, audio, n, rev, made}.
+`made`: what was done to it, in words ("Ridisegnato", "Ingrandito ×3"): the page writes it on every item and counts it.
 The user marks only what is wrong. A mark is tied to the revision it was put on: when the item changes, it is answered.
 """
 import datetime as _dt
@@ -142,6 +143,13 @@ def _hold(s, item):
             item["state"] = held
 
 
+def made(item):
+    """what was done to the picture or the sound: said by who did it, or known from its steps and its state"""
+    if item.get("made") is not None:
+        return list(item["made"])
+    return list(item.get("done") or []) or (["Ingrandito"] if item["state"] == "enlarged" else ["Originale"] if item["state"] == "todo" else [])
+
+
 def set_section(data, sid, goal=None, note=None, counts=None, title=None, steps=None):
     s = section(data, sid)
     if steps is not None:
@@ -188,6 +196,8 @@ def merge(data, sid, items, base="."):
             it["done"] = new.get("done", [])        # another picture has to go through every step again
             it.pop("asked", None)
             it.pop("held", None)
+            if "made" not in new:                       # what was said of the old picture is not true of this one
+                it.pop("made", None)
             if not it["done"]:
                 it.pop("done")
             changed.append(it["id"])
@@ -333,7 +343,7 @@ def build(path, folder, base=None):
     used = set()
     for s in data["sections"]:
         news, olds = _Sheets(media, s["id"]), _Sheets(media, s["id"] + "-orig")
-        rows, where = [], []
+        rows, where, tally = [], [], {}
         for it in s["items"]:
             r = {k: it[k] for k in ("id", "name", "group", "state", "note", "asked", "rev", "n") if it.get(k) not in (None, "")}
             slot = {}
@@ -350,6 +360,9 @@ def build(path, folder, base=None):
                 shutil.copyfile(at(it["audio"]), os.path.join(media, name))
                 r["audio"] = f"media/{name}"
                 used.add(name)
+            r["made"] = made(it)
+            for m in r["made"]:
+                tally[m] = tally.get(m, 0) + it.get("n", 1)
             if s.get("steps") and missing(s, it):
                 r["missing"] = missing(s, it)
             rows.append(r)
@@ -360,7 +373,7 @@ def build(path, folder, base=None):
                 r[k] = cells[k][i]
                 used.add(os.path.basename(cells[k][i][0]))
         c = totals(s)
-        out["sections"].append({**{k: s.get(k, "") for k in ("id", "title", "glyph", "goal", "note", "unit")}, "counts": c, "percent": percent(c), "items": rows})
+        out["sections"].append({**{k: s.get(k, "") for k in ("id", "title", "glyph", "goal", "note", "unit")}, "counts": c, "percent": percent(c), "made": tally, "items": rows})
     with open(os.path.join(folder, "data.json"), "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False)
     with open(os.path.join(os.path.dirname(__file__), "templates", "report.html"), encoding="utf-8") as f:

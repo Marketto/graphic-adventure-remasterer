@@ -227,3 +227,10 @@ Il Layer offre meccanismi generici; disposizione e immagini stanno nei file dell
 - Il testo HD del Layer comune è semplice (niente condensazione automatica): per motori con
   fumetti complessi serve la cattura delle stringhe per superficie descritta in
   `references/conoscenza/motore/05-testo-hd.md`.
+
+## Partita automatica (consigliata prima di qualunque altra rifinitura)
+1. Nel motore del gioco una classe deriva da `Remaster::PlayDriver::Host`: `state()`, `answer()`, `mouse()`, `layer()`, `quit()`. Solo letture, più
+   salvataggio e caricamento tra i capitoli.
+2. `Remaster::PlayDriver::create(host, larghezza, altezza)` quando nasce l'input; `step()` a ogni lettura dell'input, **prima** di `pollEvent`.
+3. Le attese del motore passano da `Remaster::PlayDriver::hurry(ms)`: con `REMASTER_PLAY_SPEED` si accorciano, senza la variabile non cambiano.
+4. Lato suite: `references/conoscenza/motore/25-partita-completa.md`.

@@ -197,8 +197,20 @@ def play(paths, adapter, out_dir, timeout=20.0, poll=0.2, resume=None, screensho
             log(f"ok {s.file}:{s.line} {s.text}")
             if screenshots and hasattr(adapter, "screenshot"):
                 adapter.screenshot(os.path.join(out_dir, f"{res['steps']:04}.png"))
+    if getattr(adapter, "warnings", None):
+        res["warnings"] = {w: adapter.warnings.count(w) for w in sorted(set(adapter.warnings))}
     res["seconds"] = round(time.time() - started)
     return res
+
+
+def coverage(folders, places, key="LOC"):
+    """places of the game no played walkthrough has been in, and those not in the list (a name to add)"""
+    seen = set()
+    for d in folders:
+        with open(os.path.join(d, RECORDED), encoding="utf-8") as f:
+            seen |= {str(json.loads(x)["state"].get(key, "")).lower() for x in f if x.strip()}
+    places, seen = {p.lower() for p in places}, seen - {"", "?"}
+    return {"seen": len(seen & places), "of": len(places), "never": sorted(places - seen), "not_listed": sorted(seen - places)}
 
 
 def compare(original_dir, remaster_dir, keys=None):
