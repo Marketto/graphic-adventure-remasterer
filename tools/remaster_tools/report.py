@@ -291,15 +291,17 @@ def remove(data, sid, ids):
 def notes(data, docs):
     """marks of the user, as read from the database of the page: [{id, data {bad, tags, text, rev, at}}] plus
     `review` {round, seen {id: rev}, at} when the review is finished: then what was on the page, in that very revision, and
-    not marked is approved. What the page had not shown, or has changed since, still waits. Returns what to correct."""
+    without a mark or a note is approved. What the page had not shown, or has changed since, still waits. Returns what to correct."""
     items = {f"{s['id']}--{i['id']}": i for s in data["sections"] for i in s["items"]}
     review = next((d.get("data") or {} for d in docs if d["id"] == "review" and (d.get("data") or {}).get("round") == data["round"]), None)
-    todo, waiting = [], []
+    todo, waiting, comments = [], [], []
     for d in docs:
         it, v = items.get(d["id"]), d.get("data") or {}
         if it is None or v.get("rev") != it["rev"]:
             continue                                # put on an older picture: already answered
         if not v.get("bad"):
+            if (v.get("text") or "").strip():       # a note without the mark: to be read, and never approved in silence
+                comments.append({"id": d["id"], "name": it["name"], "note": v["text"].strip()})
             if it["state"] == "fix":                # the user has taken the mark back
                 it["state"] = "ready"
                 it.pop("asked", None)
@@ -311,12 +313,12 @@ def notes(data, docs):
         seen = review.get("seen") or {}
         for k, it in items.items():
             if it["state"] in ("ready", "enlarged"):    # an enlargement nobody complains about is good enough
-                if seen.get(k) == it["rev"]:
+                if seen.get(k) == it["rev"] and k not in {c["id"] for c in comments}:
                     it["state"] = "approved"
                 else:
                     waiting.append(k)
         data["round"] += 1
-    return {"to_fix": todo, "review_closed": review is not None, "still_to_look_at": waiting}
+    return {"to_fix": todo, "comments": comments, "review_closed": review is not None, "still_to_look_at": waiting}
 
 
 def totals(s):

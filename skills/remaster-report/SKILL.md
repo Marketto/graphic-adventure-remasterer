@@ -64,7 +64,7 @@ voce. Aggiunti dopo, riaprono anche le voci approvate: va detto all'utente.
 Per i personaggi: `--steps "Ridisegno" "Viste coerenti" "Posa fedele" "Colori e luce" "Nel gioco"`; "Posa fedele" si dichiara solo con `gfx pose-card audit` in ordine.
 
 ## Segnalazioni
-L'utente tocca "Non va" e, se vuole, sceglie il motivo o scrive una nota. "Ho finito la revisione" approva il resto (`ready` e
+Sotto **ogni** immagine c'è una nota sempre aperta, che si salva da sola: da sola è un commento (`comments` di `report notes`: si legge e si risponde, quella voce non si approva in silenzio). L'utente tocca "Non va" per chiedere una correzione e, se vuole, sceglie il motivo. "Ho finito la revisione" approva il resto (`ready` e
 `enlarged`), ma solo ciò che la pagina ha mostrato, in quella revisione: `still_to_look_at` elenca le voci che aspettano ancora.
 Ciò che è `todo` o `doing` non si approva mai così. Leggi la raccolta `notes` del database e salvala come `[{id, data}]`:
 ```

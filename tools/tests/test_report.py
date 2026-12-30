@@ -198,3 +198,12 @@ def test_items_move_with_their_judgement(tmp_path):
         r.move(d, "oggetti", "ui", ids=["zz"])
     with pytest.raises(ValueError):
         r.add_section(d, "ui")
+
+
+def test_a_note_alone_is_read_and_not_approved_in_silence(data, tmp_path):
+    d = r.load(data)
+    r.merge(d, "oggetti", [{"id": n, "name": n, "after": pic(tmp_path / f"{n}.png", "red")} for n in ("lamp", "door")])
+    got = r.notes(d, [{"id": "oggetti--lamp", "data": {"bad": False, "tags": [], "text": " più scura? ", "rev": 1}},
+                      {"id": "review", "data": {"round": 1, "seen": {"oggetti--lamp": 1, "oggetti--door": 1}}}])
+    assert got["comments"] == [{"id": "oggetti--lamp", "name": "lamp", "note": "più scura?"}] and not got["to_fix"]
+    assert {i["id"]: i["state"] for i in r.section(d, "oggetti")["items"]} == {"lamp": "ready", "door": "approved"}
