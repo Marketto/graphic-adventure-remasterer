@@ -257,7 +257,7 @@ class Profile:
         self.low = CubicSpline(np.r_[g, 1], np.r_[(q := ndi.gaussian_filter1d(raw, 2.4, mode="wrap")), q[0]], bc_type="periodic")
         open_ = max(abs(np.tan(np.radians(motion.leg(t)[0]))) for t in np.arange(follow.N) / follow.N)
         self.follow = follow.Follow(self.body, spec.get("follow", []), base, open_)
-        for q in self.follow.r:                                               # a lock on the chest goes round with it, hair behind hangs from the bones
+        for q in self.follow.r + self.follow.st:                               # a lock on the chest goes round with it, hair behind hangs from the bones
             q.drive(functools.partial(self._path, skin=not q.back))
         mk = spec.get("mark")
         if mk:
@@ -627,6 +627,6 @@ def render(spec, out, frames=24, only=None):
         cut = [i for i, p in enumerate(pics) if p[:, [0, -1], 3].max() > 128 or p[[0, -1], :, 3].max() > 128]
         rows[name] = {"frames": frames, "size": [pics[0].shape[1], pics[0].shape[0]], "cut_at_the_border": cut}
         view = getattr(fn, "func", fn)
-        if getattr(view, "__self__", None) is not None and view.__self__.follow.r:
+        if getattr(view, "__self__", None) is not None and (view.__self__.follow.r or view.__self__.follow.st):
             rows[name]["moves"] = view.__self__.follow.amounts(getattr(view.__self__, "_thighs", None))
     return {"out": out, "views": rows}
