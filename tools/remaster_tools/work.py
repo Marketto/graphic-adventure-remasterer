@@ -131,8 +131,8 @@ def path_words(sides):
     if not sides:
         return ""
     where = " and ".join(sorted(sides))
-    return (f"The ground or road in the foreground goes on, flat and free, up to the {where} edge{'s' if len(sides) > 1 else ''}, so that people and vehicles "
-            "can go through; behind it the scene goes on exactly as it is in the picture.")
+    return (f"The floor in the foreground goes on, flat and free, up to the {where} edge{'s' if len(sides) > 1 else ''}; "
+            "behind it the same place goes on exactly as it is in the picture, indoors if it is indoors.")      # naming vehicles here made one appear in a room
 
 
 # ------------------------------------------------------------------ short answers

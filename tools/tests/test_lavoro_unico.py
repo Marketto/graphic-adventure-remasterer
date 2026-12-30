@@ -65,7 +65,7 @@ def test_paths_tell_who_walks_out_and_where(tmp_path):
     r = work.paths([str(log)], 320)
     assert set(r) == {"street", "road"} and set(r["street"]) == {"right"} and r["street"]["right"]["feet"] == [180, 180]
     assert r["street"]["right"]["far"] == 55 and r["road"]["left"]["far"] == 90
-    assert "up to the right edge," in work.path_words(["right"]) and "left and right edges" in work.path_words(["right", "left"]) and work.path_words([]) == ""
+    assert "up to the right edge;" in work.path_words(["right"]) and "left and right edges" in work.path_words(["right", "left"]) and work.path_words([]) == ""
 
 
 def test_short_answers_keep_the_whole_one_in_a_file(tmp_path):
