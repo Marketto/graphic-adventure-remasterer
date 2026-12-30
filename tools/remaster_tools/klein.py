@@ -43,6 +43,9 @@ def _check_face(i, x, base, refs):
         return
     card = posecard.load(os.path.join(base, x["character"]))
     posecard.need_faces(card)
+    if x.get("detail"):                                                      # first round: this is the talking head itself
+        return
+    posecard.need_details(card)
     if x.get("face_hidden") or not card["identity"].get("faces"):
         return
     if not any(posecard.shows_face(card, r) for r in refs[1:]):
