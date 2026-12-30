@@ -15,6 +15,22 @@ AREAS = {
     "audio": ("audio", "voice-restore"), "voci": ("dub", "lipsync"), "interfaccia": ("engine-theme",),
     "extra": ("manual", "hints"),
 }
+# a selectable question holds at most four answers: first the group, then its areas
+AREA_GROUPS = {
+    "grafica": ("Grafica", "sfondi, formato dello schermo, personaggi, movimento", {
+        "sfondi": ("Sfondi", "le stanze e i luoghi"),
+        "formato": ("Formato", "16:9 e telefono, proporzioni giuste"),
+        "personaggi": ("Personaggi", "personaggi, oggetti e animazioni"),
+        "movimento": ("Movimento", "animazioni e scorrimento più fluidi")}),
+    "suono": ("Testi, audio e voci", "testi e traduzione, musica ed effetti, doppiaggio", {
+        "testi": ("Testi", "correzioni e traduzione"),
+        "audio": ("Musica ed effetti", "suoni ripuliti e bilanciati, voci originali restaurate"),
+        "voci": ("Doppiaggio", "voci nuove; a pagamento, con preventivo prima")}),
+    "contorno": ("Menu e aiuti", "scritte, menu, manuale e aiuti in gioco", {
+        "scritte": ("Scritte", "caratteri, etichette, sottotitoli"),
+        "interfaccia": ("Menu", "menu nello stile del gioco"),
+        "extra": ("Manuale e aiuti", "consultabili durante il gioco")}),
+}
 ALL_AREAS = "tutto"
 GOAL_KINDS = ("nuovo", "aggiornamento")
 SOURCES = ("originale", "attuale", "assente")
@@ -30,7 +46,7 @@ DEFAULT = {
     # assets stay); areas: ids of AREAS, or ["tutto"]. None / [] = not asked yet
     # sources (only for an update), per area: work from the "originale" or from the "attuale" remaster;
     # "assente" = that area was never remastered, so there is nothing to ask
-    "goal": {"kind": None, "areas": [], "sources": {}},
+    "goal": {"kind": None, "groups": [], "areas": [], "sources": {}},
     # samples made before the full plan. status: None (to do) | "mostrate" | "da cambiare" | "approvate"
     "trial": {"status": None, "samples": [], "recipe": None},
     "game": {"title": None, "year": None, "developer": None, "publisher": None,
@@ -192,6 +208,10 @@ def _check_goal(dotted: str, value):
         raise ValueError(f"imposta i singoli campi, es. {dotted}.{'areas' if dotted == 'goal' else 'status'}")
     if dotted == "goal.kind" and value not in GOAL_KINDS:
         bad(value, GOAL_KINDS)
+    if dotted == "goal.groups":
+        allowed = [ALL_AREAS, *AREA_GROUPS]
+        if not isinstance(value, list) or not value or any(v not in allowed for v in value):
+            bad(value, allowed)
     if dotted == "goal.areas":
         allowed = [ALL_AREAS, *AREAS]
         if not isinstance(value, list) or not value or any(v not in allowed for v in value):
@@ -217,6 +237,8 @@ def set_key(data, dotted: str, value):
             node[p] = {}
         node = node[p]
     node[parts[-1]] = value
+    if dotted == "goal.groups" and ALL_AREAS in value:  # everything: no need to ask area by area
+        node["areas"], node["groups"] = [ALL_AREAS], []
     return data
 
 
@@ -350,7 +372,11 @@ def apply_defaults(data):
 def goal_missing(data):
     """True when the first question is still open; projects born before it (no `goal`) go on as they were."""
     g = data.get("goal")
-    return g is not None and not (g.get("kind") and g.get("areas"))
+    if g is None:
+        return False
+    areas = g.get("areas") or []
+    return not (g.get("kind") and areas) or any(
+        ALL_AREAS not in areas and not any(a in areas for a in AREA_GROUPS[k][2]) for k in g.get("groups") or [])
 
 
 def sources_to_ask(data):
@@ -384,6 +410,50 @@ def trial_missing(data):
     """True until the user has approved the samples; projects without `trial` are not stopped."""
     t = data.get("trial")
     return t is not None and t.get("status") != "approvate"
+
+
+def _ask(key, header, text, options, multi=False, free=False):
+    """One question in the shape of AskUserQuestion; `value` is what to store with `project set <key>`."""
+    return {"key": key, "header": header, "question": text, "multiSelect": multi, "free_text": free,
+            "options": [{"label": lab, "description": d, "value": v} for lab, d, v in options]}
+
+
+def next_question(data):
+    """The ONE question to ask now, with answers to pick, or None when the next step is not a choice
+    ready to be asked (analysis, quotes: see missing_answers)."""
+    g = data.get("goal")
+    if g is not None:
+        if not g.get("kind"):
+            return _ask("goal.kind", "Obiettivo", "Che cosa vuoi fare?", [
+                ("Aggiornare un remaster", "ne esiste già uno e vuoi migliorarlo", "aggiornamento"),
+                ("Creare un remaster nuovo", "si parte dal gioco originale", "nuovo")])
+        areas = g.get("areas") or []
+        if not areas and not g.get("groups"):
+            return _ask("goal.groups", "Cosa", "Che cosa vuoi rimasterizzare?" if g["kind"] == "nuovo" else "Che cosa vuoi aggiornare?",
+                        [(lab, d, k) for k, (lab, d, _) in AREA_GROUPS.items()]
+                        + [("Tutto", "tutte le parti del gioco", ALL_AREAS)], multi=True)
+        for k in g.get("groups") or []:
+            inside = AREA_GROUPS[k][2]
+            if ALL_AREAS not in areas and not any(a in areas for a in inside):
+                return _ask("goal.areas", AREA_GROUPS[k][0][:12], f"{AREA_GROUPS[k][0]}: quali parti?",
+                            [(lab, d, a) for a, (lab, d) in inside.items()], multi=True)
+    names = {a: v[0] for _, _, inside in AREA_GROUPS.values() for a, v in inside.items()}
+    if not (data.get("game") or {}).get("title"):
+        return _ask("game.title", "Gioco", "Di quale gioco si tratta?", [], free=True)
+    if not (data.get("paths") or {}).get("game_files"):
+        return _ask("paths.game_files", "File", "Dove sono i file della tua copia del gioco?", [], free=True)
+    if not (data.get("languages") or {}).get("user"):
+        return _ask("languages.user", "Lingua", "In che lingua vuoi giocare?", [], free=True)
+    for a in sources_to_ask(data):
+        return _ask("goal.sources." + a, "Partenza", f"{names[a]}: da quale materiale partiamo?", [
+            ("Originale", "colori e forme dell'autore; si rifà tutto", "originale"),
+            ("Remaster attuale", "tiene i ritocchi già fatti, ma anche i difetti", "attuale")])
+    t = data.get("trial") or {}
+    if t.get("status") == "mostrate":
+        return _ask("trial.status", "Prove", "Le prove nel report vanno bene?", [
+            ("Va bene", "si passa al piano completo con questa ricetta", "approvate"),
+            ("Cambia qualcosa", "si correggono e si rifanno gli stessi campioni", "da cambiare")])
+    return None
 
 
 def missing_answers(data):

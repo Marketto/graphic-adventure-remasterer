@@ -12,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 RSTOOL = os.path.join(os.path.dirname(HERE), "rstool.py")
 
-from remaster_tools import plan, project  # noqa: E402
+from remaster_tools import plan, project, report  # noqa: E402
 import _cli  # noqa: E402
 
 COUNTS = {"backgrounds": 120, "bg_pixels": 120 * 64000, "sprite_frames": 1500,
@@ -262,3 +262,41 @@ def test_table_groups_the_lots_of_an_item():
     assert sum(1 for r in detail.splitlines() if r.startswith("| 🎙️")) == n
     # the totals do not change with the grouping
     assert grouped.splitlines()[-1] == detail.splitlines()[-1]
+
+
+def test_one_selectable_question_at_a_time(tmp_path):
+    data = project.init(None, str(tmp_path))
+    seen = []
+
+    def answer(value):
+        q = project.next_question(data)
+        assert len(q["options"]) <= 4 and len(q["header"]) <= 12
+        assert q["free_text"] or len(q["options"]) >= 2
+        seen.append(q["key"])
+        project.set_key(data, q["key"], value)
+    answer("aggiornamento")
+    answer(["grafica", "suono"])
+    assert project.goal_missing(data)
+    answer(["sfondi", "formato"])
+    assert project.goal_missing(data)  # the second group is still open
+    answer(["sfondi", "formato", "audio"])
+    assert not project.goal_missing(data)
+    answer("Avventura di prova")
+    answer("/giochi/x")
+    answer("it")
+    project.set_key(data, "goal.sources.audio", "assente")
+    answer("originale")
+    answer("attuale")
+    assert seen == ["goal.kind", "goal.groups", "goal.areas", "goal.areas", "game.title", "paths.game_files", "languages.user",
+                    "goal.sources.sfondi", "goal.sources.formato"]
+    assert project.next_question(data) is None and project.missing_answers(data) == ["analisi (fase 1) e stime"]
+    project.set_key(data, "trial.status", "mostrate")
+    answer("approvate")
+    assert project.next_question(data) is None
+    assert report.wanted(data) == {"backgrounds", "audio", "engine"}  # the report shows only the chosen areas
+    everything = project.init("Altra", str(tmp_path / "b"))
+    project.set_key(everything, "goal.kind", "nuovo")
+    project.set_key(everything, "goal.groups", ["tutto"])
+    assert not project.goal_missing(everything) and project.area_on(everything, "voci")
+    grouped = [a for _, _, inside in project.AREA_GROUPS.values() for a in inside]
+    assert sorted(grouped) == sorted(project.AREAS)

@@ -66,23 +66,19 @@ Se il gioco non esiste nella **lingua dell'utente**, la localizzazione è inclus
 traduzioni amatoriali riusabili. Si chiede solo ciò che **costa**, e solo dopo averlo contato.
 
 ## Fase 0 — Avvio (corta)
-L'utente risponde spesso dal telefono: **una sola schermata** AskUserQuestion (senza
-AskUserQuestion: poche domande in un messaggio). **La prima domanda è sempre che cosa vuole**; se la richiesta lo dice già,
-la si registra senza ripeterla:
-0. **cosa creare o aggiornare** (più risposte possibili): *tutto*, oppure `sfondi`, `formato` (16:9 e telefono 20:9, proporzioni), `personaggi`,
-   `scritte`, `movimento`, `testi`, `audio`, `voci`, `interfaccia`, `extra` (manuale e aiuti). Se un remaster esiste già, chiedi anche **che cosa non gli piace**
-   di com'è adesso: è ciò che le prove devono dimostrare. Dopo `project init`:
-   `project set goal.kind nuovo` (o `aggiornamento`) e `project set goal.areas '["sfondi","formato"]'`.
-   **Aggiornamento: da quale materiale si parte.** Guarda prima quali aree scelte sono già rimasterizzate; per ognuna di queste chiedi se lavorare
-   sul **materiale originale** o sul **rimasterizzato attuale** (differenze in `skill-dettagli/remaster-orchestrator-prove.md`), con il tuo consiglio.
-   `project set goal.sources '{"sfondi":"originale","voci":"attuale","extra":"assente"}'`: `assente` = mai rimasterizzata, non si chiede.
-   Con `aggiornamento` motore, asset approvati e decisioni già prese restano il punto di partenza: si leggono prima di proporre;
-1. **titolo del gioco** (e, se lo sa, anno, piattaforma, versione floppy/CD, lingua della sua
-   copia) → `rstool.py project init "<titolo>"`;
-2. **file del gioco**: cartella del PC (tramite la connessione al computer), allegati o
-   immagine CD (.iso/.cue/.ccd) → `project set paths.game_files <percorso>`. Non scaricare mai
-   il gioco da siti terzi, anche se lo definiscono "abandonware": serve la copia dell'utente;
-3. **lingua dell'utente** (proponi quella in cui sta scrivendo) → `project set languages.user it`.
+**Una domanda per volta, con le risposte da selezionare.** L'utente risponde spesso dal telefono. Prima `rstool.py project init`, poi si ripete:
+1. `rstool.py project next` restituisce in `ask` la sola domanda da fare adesso;
+2. la si passa ad AskUserQuestion **da sola** (testo, risposte e `multiSelect` come sono, il consiglio per primo con "(consigliato)"). Senza
+   AskUserQuestion: la stessa domanda in chat con le risposte numerate, e ci si ferma lì;
+3. `rstool.py project set <key> <value>` registra la risposta. Con `goal.areas` si aggiungono le nuove a quelle già scelte.
+Ciò che l'utente ha già detto si registra senza chiederlo. Con `free_text` proponi tu le risposte da selezionare: titolo e file riconosciuti nella
+cartella, la lingua in cui sta scrivendo; resta sempre "Altro". Le domande arrivano in quest'ordine:
+- **creare o aggiornare**, poi **che cosa**: prima il gruppo, poi le sue aree. Con `aggiornamento` chiedi anche, sempre a parte, **che cosa non
+  piace** di com'è adesso: è ciò che le prove devono dimostrare. Motore, asset approvati e decisioni già prese si leggono prima di proporre;
+- **titolo** (se lo sa: anno, piattaforma, versione, lingua della sua copia), **file**, **lingua**. I file sono la cartella, gli allegati o l'immagine
+  CD (.iso/.cue/.ccd) dell'utente: non scaricare mai il gioco da siti terzi, anche se lo definiscono "abandonware";
+- **originale o remaster attuale**, solo per un aggiornamento e un'area per volta, con il tuo consiglio (`skill-dettagli/remaster-orchestrator-prove.md`).
+  Prima guarda quali aree sono già rimasterizzate: le altre si registrano da sole con `project set goal.sources.<area> assente`.
 Piattaforme e distribuzione hanno i loro default (tutte le piattaforme, `recipe`): dillo in una
 riga e cambiali solo se l'utente lo chiede (`asset-pack` solo con permesso scritto del titolare
 dei diritti, `distribution.rights_confirmed`; vedi `${CLAUDE_PLUGIN_ROOT}/references/legal-distribution.md`).
@@ -146,7 +142,8 @@ Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/remaster-orchestrator-fas
 
 ## Fase 1c — Prove, prima del piano completo
 Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/remaster-orchestrator-prove.md`. In breve: pochi campioni difficili per ogni area scelta, nel
-formato finale e **dentro il gioco** se il motore c'è, accanto a originale e versione attuale; poi si chiede **va bene, o vuoi cambiare qualcosa?**
+formato finale e **dentro il gioco** se il motore c'è, accanto a originale e versione attuale. **I risultati si mostrano nel report**
+(skill `remaster-report`), che nasce qui; poi una domanda selezionabile: **va bene, o vuoi cambiare qualcosa?**
 Se vuole cambiare si corregge la ricetta e si rifanno gli stessi campioni. Solo con `trial.status approvate` si passa al piano completo:
 `rstool.py project missing` lo ricorda e `plan packages --register` si rifiuta.
 
@@ -168,7 +165,7 @@ forme rotonde trovate, moda), così l'utente la vede e può contestarla. Chiedi:
 `project set` (es. `extras.manual false`) e la tabella si rigenera. Approvato:
 `rstool.py plan packages analysis/conti.json --register` (registro in `remaster.json`),
 `project set plan.approved true`, decisione con la data in `docs/stato.md`.
-Subito dopo nasce il **report** (skill `remaster-report`): tutte le sezioni scelte, nello stile del gioco, ancora da fare.
+Il **report** nato con le prove (skill `remaster-report`) riceve ora i conteggi di tutto il lavoro, ancora da fare.
 Da qui in poi ogni avanzamento e ogni revisione passano da quella pagina, aggiornando solo i dati.
 
 ## Esecuzione a pacchetti: orchestrazione e monitoraggio
@@ -236,7 +233,7 @@ installer/script di applicazione che verificano gli MD5 dei file originali, LEGG
 licenze (GPL, crediti, licenza ElevenLabs), checksum. Consegna con una riga per file.
 
 ## Regole di comportamento
-- Chiedi poco: in Fase 0 cosa creare o aggiornare, titolo, file e lingua; poi il giudizio sulle prove; dopo l'analisi solo le parti a pagamento, con
+- Chiedi poco, **una domanda per volta e con risposte selezionabili**, anche per costi, varianti e piano: in Fase 0 cosa creare o aggiornare, titolo, file e lingua; poi il giudizio sulle prove; dopo l'analisi solo le parti a pagamento, con
   il costo; non chiedere ciò che puoi verificare tu né ciò che è gratuito (è già incluso).
 - I cancelli di conferma (prove, piano, scelte a pagamento, cast voci, estensioni 16:9 inventate, spese fal.ai/ElevenLabs,
   rilascio) non si saltano nemmeno in esecuzione non presidiata: prepara tutto e fermati lì.

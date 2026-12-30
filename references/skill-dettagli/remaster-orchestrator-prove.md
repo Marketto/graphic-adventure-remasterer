@@ -11,9 +11,12 @@ Vale per un remaster nuovo e per l'aggiornamento di uno esistente.
 4. **Nel gioco**, su una copia: con personaggi, scritte e fumetti sopra. È lì che si vede se il nuovo stona con ciò che non è cambiato. Senza motore
    si montano a mano, e lo si dichiara.
 5. **Confronto**: originale, versione attuale (se c'è) e nuova, stessa inquadratura, intero e ingrandito. Prima li guardi tu: cose inventate, sparite o cambiate.
-6. **Si mostra tutto**, difetti compresi, con tempi misurati e stima per il lavoro completo. Poi una domanda sola: **va bene, o vuoi cambiare qualcosa?**
+6. **Si mostra nel report**, non con immagini sciolte in chat: `report init` se non c'è ancora, poi `report items` con una voce per campione e formato,
+   `group` "Prove". `before` è l'originale; per un aggiornamento una seconda voce mette in `before` il remaster attuale. In `note` i difetti che hai
+   visto, i tempi misurati e la stima per il lavoro completo. `report build`, pubblicazione privata, link in chat. Poi una domanda sola, selezionabile
+   (`project next`): **va bene, o vuoi cambiare qualcosa?**
    `project set trial.samples '["..."]' trial.status mostrate`.
-7. **Risposta**: `project decide "prove: ..." "motivo"`, poi
+7. **Risposta** (con le segnalazioni toccate sulla pagina, `report notes`): `project decide "prove: ..." "motivo"`, poi
    - *da cambiare*: `project set trial.status "da cambiare"`, si corregge la ricetta e si rifanno **gli stessi campioni**, per poter confrontare;
    - *va bene*: ricetta in `trial.recipe`, `project set trial.status approvate`, e si passa al piano;
    - *non ne vale la pena*: l'area si toglie da `goal.areas` e resta com'è.
