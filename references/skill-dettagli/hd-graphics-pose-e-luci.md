@@ -36,6 +36,15 @@ Il gioco disegna la stessa cosa a più grandezze. Si parte da dove è più grand
    riquadro: nominando la persona o i vestiti il modello disegna la figura intera), poi `gfx redraw giro1/dettagli.json`.
 4. **Colori**: `gfx closeups recolour scheda.json` rimette le tinte del gioco dentro le forme nuove (disegni a tinte piatte; altrimenti `gfx faithful`).
    Un dettaglio che il modello cambia (iridi, labbra socchiuse) si scrive in `shows` di quell'elemento e si rifà solo quello.
+   **Più semi**: `job --seeds 1 2 3` prepara un tentativo per seme, `closeups rank scheda.json --out semi.png` li ricolora e li mette in fila accanto all'originale, dal più
+   vicino, `closeups choose scheda.json f0 --seeds 2` prende quello scelto. Su 8 volti veri il primo della classifica era quello scelto a occhio in 7 casi; il foglio si guarda comunque.
+   **Parole misurate in `shows`**: "wide open", "square", "big" vengono esagerate (occhi sbarrati, bocche a scatola). `job` le segnala (`strong_words`): si descrive la forma
+   ("almond shaped", "no larger than in image 1").
+   **Un solo particolare sbagliato** in un disegno buono: `closeups graft scheda.json f0 --seeds 1 --zone X0,Y0,X1,Y1` prende dal tentativo 1 la sola linea a inchiostro (sopracciglia,
+   una ruga) e copre la vecchia col colore vicino: nessuna giunta. Riquadri nei pixel dell'originale, che contengano tutta la linea in entrambi i disegni; se tocca un'altra linea si
+   aggiungono quattro numeri, il riquadro stretto da cui prendere. Va fatto dopo i colori.
+   **Provato e scartato**: copiare dal volto già approvato le parti che il gioco ripete identiche (spezza le linee) e la guida mista, volto approvato più pixel originali
+   (accordo 0,67-0,82 contro 0,83-0,92 del ridisegno normale, sopracciglia doppie).
 5. **Confronta**: `gfx closeups check scheda.json --out confronto.png`: forme riportate alla grandezza dell'originale (accordo almeno 0,8), colori, e gli occhi di chi guarda.
    Prima si guardano i riquadri viola (`look_here`): lì il disegno è diverso anche se l'insieme torna (in una prova gli occhi si erano chiusi con accordo 0,88).
    Non bloccano: decide chi guarda. Sguardo, espressione, riflessi, forma di occhiali e gioielli uguali all'originale. Se si allontana: altro seme.
