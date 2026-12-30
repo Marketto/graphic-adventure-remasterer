@@ -32,6 +32,7 @@ WEIGHT = {"todo": 0, "doing": .3, "enlarged": .3, "ready": .9, "approved": 1, "f
 SECTIONS = [
     ("protagonisti", "Personaggi principali", "主", "sprites", "fotogrammi"),
     ("secondari", "Personaggi secondari", "脇", "sprites", "fotogrammi"),
+    ("volti", "Volti dei dialoghi", "顔", "", "volti"),                     # only with `add-section`: a game may have none
     ("ambientazioni", "Scenari", "景", "backgrounds", "schermate"),
     ("oggetti", "Oggetti", "物", "sprites", "oggetti"),
     ("ui", "Interfaccia", "窓", "ui", "elementi"),
@@ -42,7 +43,7 @@ SECTIONS = [
     ("motore", "Adeguamento motore", "機", "engine", "funzioni"),
 ]
 # the menu of the page: every entry opens its sections; the first screen is the summary of all of them. A section not named here is an entry of its own
-PAGES = [("scenari", "Scenari", ["ambientazioni"]), ("personaggi", "Personaggi", ["protagonisti", "secondari"]), ("oggetti", "Oggetti", ["oggetti"]),
+PAGES = [("scenari", "Scenari", ["ambientazioni"]), ("personaggi", "Personaggi", ["protagonisti", "secondari"]), ("volti", "Volti", ["volti"]), ("oggetti", "Oggetti", ["oggetti"]),
          ("ui", "Interfaccia", ["ui"]), ("musiche", "Musiche", ["musiche"]), ("sfx", "Effetti sonori", ["sfx"]), ("loader", "Avvio e caricamento", ["loader"]),
          ("doppiaggio", "Doppiaggio", ["doppiaggio"]), ("motore", "Motore", ["motore"])]
 THEME = {"ground": "#20303a", "board": "#30424d", "paper": "#f3ead8", "ink": "#1d1a18", "accent": "#c8402c", "second": "#d9a441",

@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 
 import pytest
 from PIL import Image
@@ -303,3 +304,44 @@ def test_a_cut_out_figure_gets_a_light_ground(data, tmp_path):
     j = json.load(open(tmp_path / "pagina" / "data.json", encoding="utf-8"))
     fig, box = next(s for s in j["sections"] if s["id"] == "oggetti")["items"]
     assert fig["cut"] and "cut" not in box and len(fig["after"]) == 7
+
+
+def test_many_equal_decisions_are_taken_one_after_the_other(data, tmp_path):
+    """in a browser: the section offers them one at a time, a yes brings the next, a no waits for the note"""
+    play = pytest.importorskip("playwright.sync_api")
+    chrome = next((c for c in (shutil.which(n) for n in ("google-chrome", "chromium", "chromium-browser")) if c), None)
+    if not chrome:
+        pytest.skip("serve un browser")
+    d = r.load(data)
+    assert "volti" not in [s["id"] for s in d["sections"]]
+    r.add_section(d, "volti")
+    ask = {"question": "Va bene?", "options": [{"id": "si", "label": "Sì", "then": "ok"}, {"id": "no", "label": "Da rifare", "then": "fix"}]}
+    r.merge(d, "volti", [{"id": f"v{k}", "name": f"Volto {k}", "after": pic(tmp_path / f"v{k}.png", c), "ask": ask} for k, c in enumerate(("red", "blue", "green", "gold", "pink", "gray"))])
+    r.save(d, data)
+    r.build(data, str(tmp_path / "pagina"))
+    srv = subprocess.Popen([sys.executable, "-m", "http.server", "8765", "--bind", "127.0.0.1", "-d", str(tmp_path / "pagina")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        time.sleep(1)
+        with play.sync_playwright() as p:
+            b = p.chromium.launch(executable_path=chrome, args=["--no-sandbox"])
+            g = b.new_page(viewport={"width": 390, "height": 800})
+            g.goto("http://127.0.0.1:8765/index.html", wait_until="domcontentloaded")
+            assert "6 da decidere" in g.locator("#asks a").first.inner_text()          # one line, not six
+            g.locator("#asks a").first.click()
+            g.locator("button.one").click()
+            assert g.locator("#vn").inner_text() == "Volto 0 · 1 di 6"
+            g.locator("#vm .ask button").first.click()
+            g.wait_for_function("document.querySelector('#vn').textContent.startsWith('Volto 1')")
+            g.locator("#vm .ask button").nth(1).click()
+            g.wait_for_timeout(700)
+            assert g.locator("#vn").inner_text().startswith("Volto 1")                  # stays, for the note
+            g.locator("#vm textarea").fill("occhi")
+            g.locator("#nx").click()
+            for k in range(2, 6):
+                g.wait_for_function(f"document.querySelector('#vn').textContent.startsWith('Volto {k}')")
+                g.locator("#vm .ask button").first.click()
+            g.wait_for_function("!document.querySelector('#v').open")
+            assert "Rivedi" in g.locator("button.one").inner_text()
+            b.close()
+    finally:
+        srv.terminate()
