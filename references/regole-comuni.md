@@ -37,9 +37,11 @@ Valgono per tutte le skill e gli agenti. Le skill le richiamano con una riga e n
    - Un gioco di prova si affronta con la suite com'è; dove non basta si completa la suite, non si prende una scorciatoia da un altro progetto.
 16. **Che cos'è un oggetto lo dice il gioco.** Prima di ridisegnare un oggetto o un quadro poco leggibile si cercano nome,
     zona e descrizione nei testi originali: se il gioco lo nomina, vale quello, anche contro una scelta fatta a occhio.
-17. **Un report solo, e l'utente segnala solo ciò che non va.** Dopo il piano approvato nasce il report del progetto (skill
+17. **Un report solo, e l'utente segnala solo ciò che non va.** Con le prove nasce il report del progetto (skill
     `remaster-report`); ogni avanzamento ne cambia i dati, non la pagina. Ciò che è solo ingrandito si chiama "ingrandito".
 18. **I colori di un disegno sono quelli della stanza in cui si vede.** Se uno stesso disegno compare in più stanze, si usa la
     tavolozza di quella normale, non di una schermata speciale citata per prima, e si guarda un foglio di tutti i disegni.
 19. **Prima si guarda l'originale, poi si disegna, poi si riconfronta.** Mani, occhi, bocca, oggetti tenuti, scritte: si annotano prima e si
     controllano dopo, con l'originale accanto. Un difetto segnalato dall'utente diventa un controllo automatico e si ripassa **tutto** il già fatto.
+20. **Una domanda per volta, con le risposte da selezionare.** Mai due domande nello stesso messaggio né elenchi a cui rispondere scrivendo: da 2 a 4
+    risposte brevi, il consiglio per primo, "Altro" sempre possibile. I risultati da giudicare si guardano nel report, poi arriva la domanda.

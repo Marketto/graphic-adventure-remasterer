@@ -2,7 +2,7 @@
 
 Dettaglio della skill `remaster-orchestrator`.
 
-Una schermata, solo se servono (`rstool.py project missing` le elenca solo a stime pronte):
+Una domanda per volta, con le risposte da selezionare e il costo scritto in ognuna, solo se servono (`rstool.py project missing` le elenca solo a stime pronte):
 - **fal.ai per le bande 16:9**, **solo se l'utente lo ha chiesto** (le bande si fanno in locale, gratis): quante scene, unità × tentativi
   × prezzo dal preventivo (`ws-fal` della stima, o `rstool.py widescreen fal-estimate`), caso
   peggiore e probabile; si usa solo dove il metodo locale non convince →

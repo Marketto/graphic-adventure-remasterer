@@ -7,12 +7,48 @@ FILE = "remaster.json"
 
 PHASES = ["intake", "analysis", "engine", "assets", "qa", "release", "done"]
 
-# Everything that is free is ON by default (the user can remove items from the plan, he does
-# not pick them one by one); the paid parts (fal.ai, ElevenLabs) stay None until the analysis
+# What the user can ask to create or update, and the plan items of each area. Items of no area
+# (engine, QA, release) follow the kind of work.
+AREAS = {
+    "sfondi": ("bg",), "formato": ("ws-", "ui-bar", "pixel-aspect"), "personaggi": ("sprites",),
+    "scritte": ("fonts-ui",), "movimento": ("framerate",), "testi": ("text", "translate-"),
+    "audio": ("audio", "voice-restore"), "voci": ("dub", "lipsync"), "interfaccia": ("engine-theme",),
+    "extra": ("manual", "hints"),
+}
+# a selectable question holds at most four answers: first the group, then its areas
+AREA_GROUPS = {
+    "grafica": ("Grafica", "sfondi, formato dello schermo, personaggi, movimento", {
+        "sfondi": ("Sfondi", "le stanze e i luoghi"),
+        "formato": ("Formato", "16:9 e telefono, proporzioni giuste"),
+        "personaggi": ("Personaggi", "personaggi, oggetti e animazioni"),
+        "movimento": ("Movimento", "animazioni e scorrimento più fluidi")}),
+    "suono": ("Testi, audio e voci", "testi e traduzione, musica ed effetti, doppiaggio", {
+        "testi": ("Testi", "correzioni e traduzione"),
+        "audio": ("Musica ed effetti", "suoni ripuliti e bilanciati, voci originali restaurate"),
+        "voci": ("Doppiaggio", "voci nuove; a pagamento, con preventivo prima")}),
+    "contorno": ("Menu e aiuti", "scritte, menu, manuale e aiuti in gioco", {
+        "scritte": ("Scritte", "caratteri, etichette, sottotitoli"),
+        "interfaccia": ("Menu", "menu nello stile del gioco"),
+        "extra": ("Manuale e aiuti", "consultabili durante il gioco")}),
+}
+ALL_AREAS = "tutto"
+GOAL_KINDS = ("nuovo", "aggiornamento")
+SOURCES = ("originale", "attuale", "assente")
+TRIAL_STATUS = (None, "mostrate", "da cambiare", "approvate")
+
+# The first question is what to create or update (`goal`). Inside the chosen areas everything
+# that is free is ON by default (the user can remove items from the plan); the paid parts (fal.ai, ElevenLabs) stay None until the analysis
 # has counted what they would cost and the user has answered with the quote in front of him.
 DEFAULT = {
     "schema": 2,
     "phase": "intake",
+    # kind: nuovo (first remaster) | aggiornamento (a remaster exists: its engine and approved
+    # assets stay); areas: ids of AREAS, or ["tutto"]. None / [] = not asked yet
+    # sources (only for an update), per area: work from the "originale" or from the "attuale" remaster;
+    # "assente" = that area was never remastered, so there is nothing to ask
+    "goal": {"kind": None, "groups": [], "areas": [], "sources": {}},
+    # samples made before the full plan. status: None (to do) | "mostrate" | "da cambiare" | "approvate"
+    "trial": {"status": None, "samples": [], "recipe": None},
     "game": {"title": None, "year": None, "developer": None, "publisher": None,
              "platform": None, "version": None, "languages_original": [],
              "codepage": None},   # code page of the game texts (cp850, cp437...); None = per command default
@@ -164,7 +200,35 @@ def ui_bar_question(data):
     return []
 
 
+def _check_goal(dotted: str, value):
+    """Wrong areas would silently empty the plan: refuse them here."""
+    def bad(what, allowed):
+        raise ValueError(f"{dotted}: {what!r} non valido, scegli tra: {', '.join(allowed)}")
+    if dotted in ("goal", "trial"):
+        raise ValueError(f"imposta i singoli campi, es. {dotted}.{'areas' if dotted == 'goal' else 'status'}")
+    if dotted == "goal.kind" and value not in GOAL_KINDS:
+        bad(value, GOAL_KINDS)
+    if dotted == "goal.groups":
+        allowed = [ALL_AREAS, *AREA_GROUPS]
+        if not isinstance(value, list) or not value or any(v not in allowed for v in value):
+            bad(value, allowed)
+    if dotted == "goal.areas":
+        allowed = [ALL_AREAS, *AREAS]
+        if not isinstance(value, list) or not value or any(v not in allowed for v in value):
+            bad(value, allowed)
+    if dotted == "goal.sources" and (not isinstance(value, dict) or any(k not in AREAS for k in value)):
+        bad(value, AREAS)
+    for k, v in (value.items() if dotted == "goal.sources" else [(dotted, value)] if dotted.startswith("goal.sources.") else []):
+        if k.split(".")[-1] not in AREAS:
+            bad(k, AREAS)
+        if v not in SOURCES:
+            bad(v, SOURCES)
+    if dotted == "trial.status" and value not in TRIAL_STATUS:
+        bad(value, TRIAL_STATUS[1:])
+
+
 def set_key(data, dotted: str, value):
+    _check_goal(dotted, value)
     _check_ui_bar(dotted, value)
     node = data
     parts = dotted.split(".")
@@ -173,6 +237,8 @@ def set_key(data, dotted: str, value):
             node[p] = {}
         node = node[p]
     node[parts[-1]] = value
+    if dotted == "goal.groups" and ALL_AREAS in value:  # everything: no need to ask area by area
+        node["areas"], node["groups"] = [ALL_AREAS], []
     return data
 
 
@@ -303,14 +369,101 @@ def apply_defaults(data):
     return data
 
 
+def goal_missing(data):
+    """True when the first question is still open; projects born before it (no `goal`) go on as they were."""
+    g = data.get("goal")
+    if g is None:
+        return False
+    areas = g.get("areas") or []
+    return not (g.get("kind") and areas) or any(
+        ALL_AREAS not in areas and not any(a in areas for a in AREA_GROUPS[k][2]) for k in g.get("groups") or [])
+
+
+def sources_to_ask(data):
+    """Chosen areas of an update whose starting material (original or current remaster) is not decided."""
+    g = data.get("goal") or {}
+    if g.get("kind") != "aggiornamento":
+        return []
+    return [a for a in AREAS if area_on(data, a) and (g.get("sources") or {}).get(a) not in SOURCES]
+
+
+def area_on(data, area):
+    """Is this area part of the job? No goal recorded = everything."""
+    areas = (data.get("goal") or {}).get("areas") or [ALL_AREAS]
+    return ALL_AREAS in areas or area in areas
+
+
+def item_in_goal(data, item_id):
+    """Does this plan item belong to the job the user asked for?"""
+    goal = data.get("goal") or {}
+    if goal.get("kind") == "aggiornamento" and item_id in ("engine-port", "engine-hook", "engine-layer", "engine-patch"):
+        return False
+    if item_id == "mix":
+        return area_on(data, "audio") or area_on(data, "voci")
+    for area, prefixes in AREAS.items():
+        if any(item_id == p or (p != "text" and item_id.startswith(p)) or item_id.startswith(p + "-") for p in prefixes):
+            return area_on(data, area)
+    return True
+
+
+def trial_missing(data):
+    """True until the user has approved the samples; projects without `trial` are not stopped."""
+    t = data.get("trial")
+    return t is not None and t.get("status") != "approvate"
+
+
+def _ask(key, header, text, options, multi=False, free=False):
+    """One question in the shape of AskUserQuestion; `value` is what to store with `project set <key>`."""
+    return {"key": key, "header": header, "question": text, "multiSelect": multi, "free_text": free,
+            "options": [{"label": lab, "description": d, "value": v} for lab, d, v in options]}
+
+
+def next_question(data):
+    """The ONE question to ask now, with answers to pick, or None when the next step is not a choice
+    ready to be asked (analysis, quotes: see missing_answers)."""
+    g = data.get("goal")
+    if g is not None:
+        if not g.get("kind"):
+            return _ask("goal.kind", "Obiettivo", "Che cosa vuoi fare?", [
+                ("Aggiornare un remaster", "ne esiste già uno e vuoi migliorarlo", "aggiornamento"),
+                ("Creare un remaster nuovo", "si parte dal gioco originale", "nuovo")])
+        areas = g.get("areas") or []
+        if not areas and not g.get("groups"):
+            return _ask("goal.groups", "Cosa", "Che cosa vuoi rimasterizzare?" if g["kind"] == "nuovo" else "Che cosa vuoi aggiornare?",
+                        [(lab, d, k) for k, (lab, d, _) in AREA_GROUPS.items()]
+                        + [("Tutto", "tutte le parti del gioco", ALL_AREAS)], multi=True)
+        for k in g.get("groups") or []:
+            inside = AREA_GROUPS[k][2]
+            if ALL_AREAS not in areas and not any(a in areas for a in inside):
+                return _ask("goal.areas", AREA_GROUPS[k][0][:12], f"{AREA_GROUPS[k][0]}: quali parti?",
+                            [(lab, d, a) for a, (lab, d) in inside.items()], multi=True)
+    names = {a: v[0] for _, _, inside in AREA_GROUPS.values() for a, v in inside.items()}
+    if not (data.get("game") or {}).get("title"):
+        return _ask("game.title", "Gioco", "Di quale gioco si tratta?", [], free=True)
+    if not (data.get("paths") or {}).get("game_files"):
+        return _ask("paths.game_files", "File", "Dove sono i file della tua copia del gioco?", [], free=True)
+    if not (data.get("languages") or {}).get("user"):
+        return _ask("languages.user", "Lingua", "In che lingua vuoi giocare?", [], free=True)
+    for a in sources_to_ask(data):
+        return _ask("goal.sources." + a, "Partenza", f"{names[a]}: da quale materiale partiamo?", [
+            ("Originale", "colori e forme dell'autore; si rifà tutto", "originale"),
+            ("Remaster attuale", "tiene i ritocchi già fatti, ma anche i difetti", "attuale")])
+    t = data.get("trial") or {}
+    if t.get("status") == "mostrate":
+        return _ask("trial.status", "Prove", "Le prove nel report vanno bene?", [
+            ("Va bene", "si passa al piano completo con questa ricetta", "approvate"),
+            ("Cambia qualcosa", "si correggono e si rifanno gli stessi campioni", "da cambiare")])
+    return None
+
+
 def missing_answers(data):
     """What must still be asked, at the right moment.
 
-    Phase 0 asks only title, game files and the user's language (platforms and distribution
-    have defaults). The paid choices (fal.ai, ElevenLabs, spending cap, licence) are asked only
+    Phase 0 asks what to create or update, then title, game files and the user's language
+    (platforms and distribution have defaults). The paid choices (fal.ai, ElevenLabs, spending cap, licence) are asked only
     once the analysis has produced the counts (`analysis.counts`), so that every question comes
-    with its estimated cost; then the plan approval."""
-    out = []
+    with its estimated cost; then the samples, and only with those approved the full plan."""
+    out = ["cosa creare o aggiornare"] if goal_missing(data) else []
     for key, label in (("game.title", "nome del gioco"), ("paths.game_files", "file di gioco"),
                        ("languages.user", "lingua dell'utente")):
         try:
@@ -319,6 +472,9 @@ def missing_answers(data):
             v = None
         if v in (None, "", []):
             out.append(label)
+    ask = [] if goal_missing(data) else sources_to_ask(data)
+    if ask:
+        out.append("partire dall'originale o dal remaster attuale per: " + ", ".join(ask))
     if out:
         return out
     an = data.get("analysis") or {}
@@ -328,17 +484,19 @@ def missing_answers(data):
     g = data.get("graphics", {})
     out += pixel_aspect_question(data)
     ws = g.get("widescreen", {})
-    if g.get("enabled") and ws.get("enabled") and ws.get("fal_ai") is None:
+    if area_on(data, "formato") and g.get("enabled") and ws.get("enabled") and ws.get("fal_ai") is None:
         out.append("fal.ai per le bande 16:9 (con preventivo)")
     out += ui_bar_question(data)
     v = data.get("voice", {})
-    if v.get("enabled") is None and needs_dub_question(data):
+    if area_on(data, "voci") and v.get("enabled") is None and needs_dub_question(data):
         out.append("doppiaggio ElevenLabs (con preventivo)")
     out += paid_followups(data)
     ask = voice_likeness_to_ask(data)
     if ask:
         out.append("voce simile all'opera d'origine per: " + ", ".join(ask))
     if not out and not (data.get("plan") or {}).get("approved"):
+        if trial_missing(data):
+            return ["prove da mostrare e far approvare"]
         out.append("approvazione del piano")
     return out
 
@@ -499,6 +657,13 @@ def summary(data):
     lines = [f"Gioco: {g.get('title') or '?'} ({g.get('year') or '?'}, {g.get('platform') or '?'})",
              f"Fase: {data['phase']}",
              f"Motore: {data['engine'].get('id') or '?'} — supporto {data['engine'].get('support') or '?'}"]
+    goal, trial = data.get("goal") or {}, data.get("trial") or {}
+    if goal.get("kind"):
+        lines.append(f"Obiettivo: {goal['kind']} — " + (", ".join(goal.get("areas") or []) or "aree da scegliere"))
+        src = goal.get("sources") or {}
+        if src:
+            lines.append("Si parte da: " + ", ".join(f"{a} {s}" for a, s in src.items()))
+        lines.append("Prove: " + (trial.get("status") or "da fare"))
     gr = data["graphics"]
     if gr.get("enabled"):
         lines.append("Grafica: " + (", ".join(gr.get("parts") or []) or "sì")

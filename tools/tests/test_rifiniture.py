@@ -395,6 +395,8 @@ def test_canary_pack_and_coverage(dump, tmp_path):
 def test_project_asks_fal_only_after_the_analysis(tmp_path):
     data = project.init("Avventura di prova", str(tmp_path))
     assert data["extras"]["manual"] and data["extras"]["hints"]  # free: on by default
+    project.set_key(data, "goal.kind", "nuovo")
+    project.set_key(data, "goal.areas", ["tutto"])
     project.set_key(data, "paths.game_files", "/giochi/prova")
     project.set_key(data, "languages.user", "it")
     assert project.missing_answers(data) == ["analisi (fase 1) e stime"]

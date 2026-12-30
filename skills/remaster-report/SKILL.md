@@ -1,6 +1,6 @@
 ---
 name: remaster-report
-description: Report interattivo del remaster nello stile del gioco: una pagina per personaggi, ambientazioni, oggetti, musiche, doppiaggio, avvio e motore, creata dopo l'analisi e poi aggiornata cambiando solo i dati. L'utente segnala solo ciò che non va. Usala quando il piano è approvato, a ogni avanzamento da mostrare e quando l'utente chiede a che punto siamo o vuole rivedere tutto insieme.
+description: Report interattivo del remaster nello stile del gioco: una pagina per personaggi, ambientazioni, oggetti, musiche, doppiaggio, avvio e motore, creata con le prove e poi aggiornata cambiando solo i dati. L'utente segnala solo ciò che non va. Usala per mostrare le prove, a ogni avanzamento da mostrare e quando l'utente chiede a che punto siamo o vuole rivedere tutto insieme.
 ---
 
 # Report del remaster
@@ -11,7 +11,8 @@ Una sola pagina per tutto il progetto, sempre allo stesso indirizzo. La pagina �
 far vedere a che punto è ogni parte e raccogliere le correzioni con il minimo sforzo dell'utente.
 
 ## Quando nasce
-Dopo la Fase 1c dell'orchestratore: analisi finita, piano approvato. Le sezioni seguono ciò che l'utente ha tenuto in
+Con le **prove** (Fase 1c dell'orchestratore): è lì che l'utente vede i primi risultati e li giudica. Dopo il piano approvato la stessa pagina
+riceve i conteggi di tutto il lavoro. Le sezioni seguono ciò che l'utente ha tenuto in
 `remaster.json`; tutto parte "da fare", così si vede subito l'intero lavoro.
 ```
 rstool.py report init --title "<titolo del gioco>" --screens <menu1.png> <menu2.png> --theme report/tema.json

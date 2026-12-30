@@ -114,6 +114,9 @@ def cmd_project(a):
         out({"phase": a.args[0]})
     elif a.action == "missing":
         out(project.missing_answers(need_project(wd)))
+    elif a.action == "next":
+        data = need_project(wd)
+        out({"ask": project.next_question(data), "missing": project.missing_answers(data)})
     elif a.action == "spend":
         data = need_project(wd)
         if len(a.args) != 2:
@@ -187,6 +190,9 @@ def cmd_plan(a):
         pk = _plan_packages(a)
         if a.register:
             data = need_project(a.workdir)
+            if project.trial_missing(data):
+                sys.exit("prima le prove: mostra i campioni all'utente e registra la risposta con "
+                         "`project set trial.status approvate`, poi si registra il piano completo")
             project.register_packages(data, pk["packages"], budget=pk["budget"], deferred=pk.get("deferred") or [])
             project.save(data, a.workdir)
         if a.out:
@@ -214,8 +220,8 @@ def main(argv=None):
     g = p.add_subparsers(dest="group", required=True)
 
     s = g.add_parser("project", help="stato del progetto (remaster.json)")
-    s.add_argument("action", choices=["init", "show", "set", "get", "decide", "phase", "missing", "spend", "roadmap", "hooks"],
-                   help="spend <servizio> <importo> --unit usd|credits --note ...: registra una spesa e controlla il tetto; "
+    s.add_argument("action", choices=["init", "show", "set", "get", "decide", "phase", "missing", "next", "spend", "roadmap", "hooks"],
+                   help="next: la sola domanda da fare adesso, con le risposte da selezionare; spend <servizio> <importo> --unit usd|credits --note ...: registra una spesa e controlla il tetto; "
                         "roadmap [file]: tabella dei pacchetti con emoji; hooks <repo>: hook contro le cancellazioni "
                         "e il lavoro in sospeso nel repository privato")
     s.add_argument("args", nargs="*")

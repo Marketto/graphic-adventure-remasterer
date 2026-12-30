@@ -19,7 +19,7 @@ import shutil
 
 from PIL import Image
 
-from . import theme as _theme
+from . import project as _project, theme as _theme
 
 STATES = {"todo": "da fare", "doing": "in corso", "enlarged": "ingrandito", "ready": "da guardare", "approved": "approvato", "fix": "da correggere"}
 COUNTED = {**STATES, "enlarged": "ingranditi", "approved": "approvati"}
@@ -76,6 +76,10 @@ def wanted(project):
         parts.add("audio")
     if (project.get("voice") or {}).get("enabled") is not False:
         parts.add("voice")
+    if (project.get("goal") or {}).get("areas"):  # only what the user has asked for
+        on = lambda *a: any(_project.area_on(project, x) for x in a)  # noqa: E731
+        parts &= {p for p, yes in (("backgrounds", on("sfondi", "formato")), ("sprites", on("personaggi", "movimento")),
+                                   ("ui", on("interfaccia", "scritte")), ("audio", on("audio")), ("voice", on("voci"))) if yes}
     return parts | {"engine"}
 
 
