@@ -2,6 +2,8 @@
 
 Dettaglio della skill `remaster-orchestrator`.
 
+**Se il gioco ha già un suo repository**: `rstool.py start <repository>` prima di tutto. Un remaster precedente porta regole e skill sue; finché contraddicono la suite si ripetono errori già risolti.
+
 **Una domanda per volta, con le risposte da selezionare.** L'utente risponde spesso dal telefono. Prima `rstool.py project init`, poi si ripete:
 1. `rstool.py project next` restituisce in `ask` la sola domanda da fare adesso;
 2. la si passa ad AskUserQuestion **da sola** (testo, risposte e `multiSelect` come sono, il consiglio per primo con "(consigliato)"). Senza

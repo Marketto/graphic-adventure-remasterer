@@ -15,7 +15,7 @@ Tutte partono dai disegni approvati e non generano fotogrammi. **Per ogni person
 | Schiena | si flette due volte per ciclo, la testa compensa | `spine` (`bounce`) |
 | **Busto** | un **solido**, mai un foglio: petto, bacino e testa sono blocchi rigidi che ruotano in 3D e si piegano solo in vita e al collo | `turn`, `spine`, `weight` nel movimento; `angle` e `thick` nella vista |
 | Attacco di spalle e anche | stanno sul busto che gira: quella vicina arretra mentre la lontana avanza | `shoulder_part`, `hip_part` |
-| Capelli lunghi, code, mantelli | molla tirata dal corpo, su un disegno a parte dietro al busto; i capelli **divisi in ciocche**, ognuna col suo peso e ritardo | `follow` con `image`, `behind`, `locks` |
+| Capelli lunghi, code, mantelli | molla tirata dal corpo, su un disegno a parte dietro al busto; i capelli **in ciocche che girano senza deformarsi** | `follow` con `kind: strands` |
 | Ciuffi, frange, orli | la stessa molla dentro una maschera | `follow` con `mask`, `legs` |
 | Pancia, guance, stoffa larga | si muovono dentro il contorno, che resta fermo | `follow` con `kind: soft` |
 | Occhi, palpebre, testa | lo sguardo scatta, la testa segue, le palpebre coprono il passaggio | `look`, `head` |
@@ -67,9 +67,12 @@ si schiaccia o ondeggia. Il secondo è peggiore. Mai correggere un busto rigido 
    - **Il busto è un solido**: `angle` dice da dove si guarda (90 di profilo, 50-60 di tre quarti), `thick` quanto è profondo rispetto alla larghezza (0,6-0,7). Lo strumento legge la
      sagoma, ne fa una pila di ellissi e la fa girare: il centro scorre, i bordi restano. `turn` 7-12° per le spalle e 5-8° per il bacino bastano; chi è largo gira meno.
      L'inclinazione laterale si vede di fronte, quella in avanti di lato: lo strumento le mescola secondo `angle`. Di lato non serve `flex`.
-   - **Capelli lunghi**: `locks` 5-9. Con una molla sola la chioma ondeggia come un pezzo di plastica. Radice ferma sulla testa, `bend` 1,8-2, `late` 0,2, `most` 26 su 1250.
+   - **Capelli lunghi**: `kind: strands`. Si dà la linea di mezzo di ogni ciocca (3-8 punti, dalla radice alla punta, ricci compresi); i confini tra ciocche li trova lo strumento
+     lungo le linee d'inchiostro. Ogni ciocca gira attorno alla radice e tiene lunghezza e larghezza; la punta arriva dopo. `most` 24 su 1250 per le ciocche esterne, 12-16 per le interne, `late` 0,22, `bend` 2.
+     `behind`: `"body"` dove i capelli passano dietro le braccia (di fronte), `false` dove le coprono (di spalle). `mask` a poligoni che lasciano fuori viso e contorno delle braccia.
+     `locks` (una stoffa sola tagliata in fasce) deforma il disegno e i capelli sembrano gelatina: solo per tende, frange, erba.
    - Pancia, guance, maglione (`soft`): appena accennati, 2-5 pixel su 1250. Di più è gelatina.
-   - Valori di partenza, per una figura alta 1250 pixel: `swing` / `damping` / `most`: capelli lunghi 1,7 / 0,3 / 26 con 7 ciocche; ciuffo 2,8 / 0,2 / 6; orlo 2,6 / 0,45 / 6; pancia 2,3 / 0,4 / 5.
+   - Valori di partenza, per una figura alta 1250 pixel: `swing` / `damping` / `most`: capelli lunghi 1,5 / 0,25 / 24 (`strands`); ciuffo 2,8 / 0,2 / 6; orlo 2,6 / 0,45 / 6; pancia 2,3 / 0,4 / 5.
      Chi è magro e rigido si muove poco, chi è pesante di più e più tardi: il carattere viene prima della fisica.
    - Il rapporto di `gfx walk` scrive in `moves` quanto si sposta ogni zona, da un estremo all'altro: diviso per la riduzione dello sprite deve restare almeno un pixel, o non si vede.
 4. **Prova veloce**: `rstool.py gfx walk camminata.json --out prova --frames 6`. Guarda le pose affiancate e ingrandite: buchi all'ascella e al cavallo,

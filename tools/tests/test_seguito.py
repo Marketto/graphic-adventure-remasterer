@@ -246,3 +246,34 @@ def test_locks_do_not_move_as_one_piece():
     assert np.abs(b.shift(.3)[0][b.free < .02]).max() < .1                      # still on the head
     d = b.shift(.3)[0]
     assert np.abs(np.diff(d, axis=1)).max() < 1                                 # locks slide on each other, the drawing does not tear
+
+
+def test_strands_keep_their_shape(tmp_path):
+    """two locks separated by an ink line: at rest nothing changes; moving, the root stays, the tip goes and the width does not change"""
+    img = np.zeros((200, 160, 4), np.float32)
+    img[20:180, 40:120] = (130, 40, 24, 1)
+    img[20:180, 78:82] = (8, 8, 8, 1)
+    spec = {"name": "h", "kind": "strands", "mask": [[20, 0], [140, 0], [140, 199], [20, 199]], "most": 14,
+            "strands": [[[60, 40], [60, 100], [60, 178]], [[100, 40], [100, 100], [100, 178]]]}
+    k = np.arange(follow.N) / follow.N
+    still = follow.Follow(img, [spec]).drive(lambda x, y: np.zeros((follow.N, 2)))
+    assert np.abs(still.at(.3) - img).mean() < .5
+    f = follow.Follow(img, [spec]).drive(lambda x, y: np.stack([10 * np.cos(2 * np.pi * k), 0 * k], 1))
+    assert 8 < f.amounts()["h"] < 40
+    left = f.st[0].locks[0]
+    wide, places = [], []
+    for t in np.arange(0, 1, .125):
+        a = left.at(t)[0][..., 3] > .5
+        y0, x0 = left.box[0].start, left.box[1].start
+        assert abs(np.nonzero(a[45 - y0])[0].min() + x0 - 40) <= 2                       # near the root it does not move
+        wide.append(a[165 - y0].sum()), places.append(np.nonzero(a[165 - y0])[0].min())
+    assert np.ptp(wide) <= 4 and np.ptp(places) >= 8
+    assert (np.abs(f.at(0.) - f.at(1.)).max()) < 1e-2
+
+
+def test_strands_say_what_is_wrong():
+    img = np.zeros((60, 60, 4), np.float32)
+    img[10:50, 10:50] = (130, 40, 24, 1)
+    for bad in ({"strands": [[[20, 12]]]}, {"strands": []}, {"strands": [[[20, 12], [20, 40]]], "boh": 1}):
+        with pytest.raises(ValueError):
+            follow.Follow(img, [{"name": "h", "kind": "strands", "mask": [[0, 0], [59, 0], [59, 59], [0, 59]], **bad}])

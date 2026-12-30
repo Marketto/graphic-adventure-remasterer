@@ -1,0 +1,12 @@
+{"practices": [
+ {"id": "ricalco", "areas": ["personaggi", "sfondi"], "any": ["doppio \\+ vettoriale", "doppio passaggio", "\\bpotrace\\b", "sprite_vettoriale", "sfondo_vettoriale", "upscal\\w+ (è|e'|is) il metodo"],
+  "why": "ingrandire e ricalcare tiene i difetti dell'originale: volti e mani restano illeggibili", "instead": "ridisegno guidato: skills/hd-graphics, skill-dettagli/hd-graphics-pose-e-luci.md; il ricalco resta per loghi e lettere"},
+ {"id": "niente-ridisegno", "areas": ["personaggi", "sfondi"], "any": ["(modelli|IA|AI)[^.\\n]{0,60}(reinterpret|ridisegn|generativ)[^.\\n]{0,60}(scartat|vietat)", "(niente|nessun|vietat\\w+|scartat\\w+)[^.\\n]{0,25}(ridisegn|model\\w+ generativ|generazione AI|reinterpret)", "never (redraw|use generative)"],
+  "why": "vieta proprio il passaggio che dà il risultato approvato", "instead": "ridisegno con scheda di identità e di posa, colori del gioco e confronto con l'originale"},
+ {"id": "bande-a-pagamento", "areas": ["formato"], "any": ["fal_16_9", "fal_scelti", "fal\\.ai[^.\\n]{0,60}(bande|16:9|lati)", "(bande|16:9)[^.\\n]{0,60}fal\\.ai"],
+  "why": "spesa non necessaria e bande senza continuità con la stanza", "instead": "bande locali: skills/widescreen, `widescreen wall`, `joints`, `paths`"},
+ {"id": "fotogramma-per-fotogramma", "areas": ["personaggi"], "any": ["(ogni|un) fotogramma[^.\\n]{0,40}(generat|ridisegnat)", "frame by frame"],
+  "why": "ogni fotogramma viene diverso dal precedente", "instead": "scheletro sui disegni approvati: `gfx walk`"},
+ {"id": "capelli-elastici", "areas": ["personaggi"], "any": ["\"locks\"\\s*:"],
+  "why": "la chioma si deforma come gelatina", "instead": "`kind: strands`"}
+]}

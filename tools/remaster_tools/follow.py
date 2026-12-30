@@ -3,7 +3,7 @@ drags them, as a weight on a spring would do, so they arrive late, overshoot and
 
 A region of a drawing, in its own pixels:
 {"name": "back hair", "mask": [[x, y], ...], "root": [[x, y], [x, y]], "length": 220, "swing": 1.6, "damping": 0.3, "gain": 1.0}
-  kind     "hang" (default): fixed along the `root` line, free at `length` pixels from it. "soft": fixed all around, free in the middle
+  kind     "strands": hair and anything made of locks, see strands.py. "hang" (default): fixed along the `root` line, free at `length` pixels from it. "soft": fixed all around, free in the middle
            (a belly, a cheek, a full sleeve): no `root`
   swing    how many times per cycle it would swing by itself: long and heavy < 1.5, short and light > 2.5
   damping  0.15 loose hair, 0.3 hair in curls, 0.5 cloth, 0.8 stiff cloth
@@ -182,13 +182,22 @@ class Follow:
     """the regions of one drawing, taken out of it once and put back moved at every instant"""
 
     def __init__(self, img, specs, base=".", opening=None):
-        self.r = [Region(s, img, base, opening) for s in specs]
-        names = [r.name for r in self.r]
+        from .strands import Strands
+        self.r = [Region(s, img, base, opening) for s in specs if s.get("kind") != "strands"]
+        self.st = [Strands(s, img, base) for s in specs if s.get("kind") == "strands"]
+        names = [r.name for r in self.r + self.st]
         if len(set(names)) != len(names):
             raise ValueError(f"follow: ogni zona vuole un nome suo ({', '.join(names)})")
         self.r.sort(key=lambda r: not r.back)                                    # what goes behind is taken out first: no hole where two regions overlap
         solid, taken, keep = img[..., 3] > .5, np.zeros(img.shape[:2], np.float32), np.ones(img.shape[:2], np.float32)
-        depth = ndi.distance_transform_edt(solid) if self.r else None
+        depth = ndi.distance_transform_edt(solid) if self.r or self.st else None
+        for r in self.st:
+            m = r.m
+            if r.src is None:                                                      # part of this drawing: it leaves a hole, the body covers it
+                m = np.minimum(np.where((m > .02) & (depth < 2), 1, m), 1 - taken)
+                taken += m
+                keep *= 1 - m
+            r.cut(img, m)
         for r in self.r:
             if r.kind == "soft":
                 continue
@@ -223,7 +232,7 @@ class Follow:
         self.shape = img.shape
 
     def drive(self, path):
-        for r in self.r:
+        for r in self.r + self.st:
             r.drive(path)
         return self
 
@@ -234,6 +243,7 @@ class Follow:
         for r in self.r:
             d = np.array([[v.ravel()[::7] for v in r.shift(t, thighs(t) if thighs else None)] for t in np.arange(0, 1, 1 / 24)])
             res[r.name] = round(float(np.hypot(*np.ptp(d, 0)).max()), 1)
+        res.update({r.name: r.amount() for r in self.st})
         return res
 
     def layers(self, t, thighs=None):
@@ -241,6 +251,8 @@ class Follow:
         from .walk import _over
         out = {True: None, "body": None, False: None}
         body = self.rest
+        for r in self.st:
+            out[r.back] = r.at(t) if out[r.back] is None else _over(out[r.back], r.at(t))
         for r in self.r:
             d = r.shift(t, thighs)
             if r.kind == "soft":

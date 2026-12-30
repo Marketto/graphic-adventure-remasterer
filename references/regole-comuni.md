@@ -52,3 +52,7 @@ Valgono per tutte le skill e gli agenti. Le skill le richiamano con una riga e n
     le attese lunghe in un comando solo. Metodo e misure: `references/conoscenza/motore/28-lavoro-una-volta-sola.md`.
 23. **Una domanda per volta, con le risposte da selezionare.** Mai due domande nello stesso messaggio né elenchi a cui rispondere scrivendo: da 2 a 4
     risposte brevi, il consiglio per primo, "Altro" sempre possibile. I risultati da giudicare si guardano nel report, poi arriva la domanda.
+24. **Un progetto che esiste già ha regole sue, spesso più vecchie.** Prima di lavorarci: `rstool.py start <repository>`. Dice se la suite è indietro e quali righe di `CLAUDE.md`, skill e agenti del
+    progetto la contraddicono. Nelle aree scelte vale il metodo della suite; le regole vecchie si mostrano all'utente in una volta sola e si correggono **alla fonte**, se no la sessione dopo le rilegge.
+    I gusti dell'utente (stile, colori, gag, spese) restano suoi: si aggiorna il metodo, non la preferenza. Finché il contrasto è aperto `work ready` si ferma.
+25. **Gli errori già risolti non si rifanno.** `references/errori-gia-risolti.md` si legge prima di ogni lavoro grafico e si passa, per intero, nelle istruzioni di ogni subagente che disegna.

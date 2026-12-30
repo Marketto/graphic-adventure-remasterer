@@ -103,7 +103,27 @@ def cmd_aspect_decide(a):
 
 
 def cmd_work_ready(a):
-    res = _friendly(work.ready, need_project(a.workdir), a.job)
+    from remaster_tools import housekeeping
+    data = need_project(a.workdir)
+    res = _friendly(work.ready, data, a.job)
+    if a.job != "voice":
+        res["open"] = housekeeping.open_items(data, a.repo or a.workdir) + res["open"]
+        res["ok"] = not res["open"]
+    out(res)
+    return 0 if res["ok"] else 1
+
+
+def cmd_start(a):
+    from remaster_tools import housekeeping
+    res = _friendly(housekeeping.conflicts, a.repo)
+    if a.settled:
+        data = need_project(a.workdir)
+        data["rules"] = {"checked": res["fingerprint"], "note": a.note}
+        project.save(data, a.workdir)
+        return out(data["rules"])
+    res["suite"] = housekeeping.behind(fetch=not a.offline)
+    res["read_first"] = "references/errori-gia-risolti.md"
+    res["ok"] = res["ok"] and res["suite"]["behind"] in (0, None)
     out(res)
     return 0 if res["ok"] else 1
 
@@ -337,7 +357,7 @@ def main(argv=None):
     s = g.add_parser("work", help="lavoro fatto una volta sola: cosa decidere prima, cosa è fatto e non consegnato")
     sg = s.add_subparsers(dest="action", required=True)
     x = sg.add_parser("ready", help="prima di un lotto: decisioni ancora aperte (uscita 1 se ce ne sono)")
-    x.add_argument("job", choices=["draw", "widen", "animate", "voice"]); x.set_defaults(fn=cmd_work_ready)
+    x.add_argument("job", choices=["draw", "widen", "animate", "voice"]); x.add_argument("--repo", help="repository del gioco, se non è la cartella di lavoro"); x.set_defaults(fn=cmd_work_ready)
     x = sg.add_parser("sync", help="ciò che è stato fatto è arrivato dappertutto? (remaster.json, deliveries)")
     x.add_argument("--fix", action="store_true", help="copia ciò che manca, se il formato è lo stesso"); x.set_defaults(fn=cmd_work_sync)
 
@@ -351,6 +371,11 @@ def main(argv=None):
     s.add_argument("--unit", choices=["usd", "credits"], default="usd", help="per spend")
     s.add_argument("--note", default="", help="per spend")
     s.set_defaults(fn=cmd_project)
+
+    s = g.add_parser("start", help="prima di lavorare in un progetto che esiste già: la suite è aggiornata? le sue regole la contraddicono?")
+    s.add_argument("repo", nargs="?", default="."); s.add_argument("--offline", action="store_true", help="non cerca aggiornamenti")
+    s.add_argument("--settled", action="store_true", help="i contrasti sono stati corretti o confermati dall'utente: si registra")
+    s.add_argument("--note", default="", help="con --settled: che cosa ha deciso l'utente"); s.set_defaults(fn=cmd_start)
 
     s = g.add_parser("engine", help="riconoscimento motore e MD5 dei file")
     sg = s.add_subparsers(dest="action", required=True)
