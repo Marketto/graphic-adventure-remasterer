@@ -45,3 +45,24 @@ def test_another_street_beside_the_scene_is_noticed(tmp_path):
         Image.fromarray(i).save(tmp_path / f"{n}.png")
     g, b = (walls.joints(str(tmp_path / f"{n}.png"), str(tmp_path / "src.png"), 50) for n in ("good", "bad"))
     assert g["drawn"] == [100, 300] and not g["look"] and b["look"] and b["left"] > 2 > b["right"]
+
+
+def test_the_water_goes_on_moving_at_the_sides(tmp_path):
+    from remaster_tools import outpaint
+    ix = np.ones((40, 60), np.uint8)
+    ix[20:30, 15:45] = 5 + (np.arange(30) // 3) % 3                     # three colours that turn, in a scene cut on black
+    pal = {1: (120, 40, 30), 5: (30, 190, 190), 6: (30, 140, 120), 7: (20, 100, 110)}
+    wide = np.zeros((40, 80, 3), np.uint8)
+    wide[:] = pal[1]
+    wide[20:30] = (28, 145, 140)
+    wide[:8] = (130, 130, 135)
+    Image.fromarray(wide).resize((240, 120), 0).save(tmp_path / "w.png")
+    r = outpaint.turn_map(ix, (5, 6, 7), str(tmp_path / "w.png"), 10, str(tmp_path / "a.wide.turn"))
+    m = np.fromfile(tmp_path / "a.wide.turn", np.uint8).reshape(40, 80)
+    assert (m[22:28, 3:77] >= 5).all() and set(np.unique(m)) == {0, 5, 6, 7} and not m[:18].any() and not m[32:].any() and r["added"] > 300
+    assert (m[20:30, 25:55] == ix[20:30, 15:45]).all()
+    outpaint.turn_map(ix, (5, 6, 7), str(tmp_path / "w.png"), 10, str(tmp_path / "c"), boxes=[[55, 0, 80, 40]], period=9)
+    m = np.fromfile(tmp_path / "c", np.uint8).reshape(40, 80)
+    assert not m[:, :25].any() and (m[22:28, 60:70] == m[22:28, 51:61]).all()
+    with pytest.raises(ValueError):
+        outpaint.turn_map(ix, (9,), str(tmp_path / "w.png"), 10, str(tmp_path / "b"))

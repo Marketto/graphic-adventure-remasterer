@@ -229,6 +229,7 @@ private:
 	Graphics::Surface _origBg;	// 8-bit copy of the original background
 	Graphics::Surface _wideBg;	// ARGB at _scale, scene + extensions; pixels owned by _bgCache.front()
 	WideInfo _wide;
+	Common::Array<byte> _turn;	// water that goes on where the original picture ended: AssetPack::loadTurn()
 	int _bgX = 0, _bgY = 0;
 	uint _decoded = 0;
 

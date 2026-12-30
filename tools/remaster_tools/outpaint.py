@@ -219,3 +219,62 @@ def repeat(src, out, side, bands, sky=None, seam=10):
         res = res * k + back * (1 - k)
     Image.fromarray(np.clip(res, 0, 255).round().astype(np.uint8)).save(out)
     return {"out": out, "size": [w + 2 * side, h], "bands": info}
+
+
+# ------------------------------------------------------------------ water and signs that move by turning colours
+def turn_map(index, turning, wide, side, out, near=70, boxes=None, period=None):
+    """The game animates water by turning a few entries of its palette, so what was drawn on at its sides stands still. For every pixel of the
+    wide picture, at the size of the original, the entry it moves with (0: none), written raw for the engine (<scene>.wide.turn).
+    index: 2D array of the 8-bit picture. turning: the entries that turn. wide: the wide picture BEFORE the light, any whole scale.
+    Only what has the colours of the water that is already there moves (`near`: how far in RGB), and it repeats the original pattern.
+    boxes: [[x0, y0, x1, y1]] on the wide picture, in original pixels; without, the rows where the original already moves.
+    period: for things in a row (light bulbs), how many columns apart the pattern repeats."""
+    from scipy import ndimage as nd
+    ix = np.asarray(index)
+    h, w = ix.shape
+    W = w + 2 * side
+    img = np.asarray(Image.open(wide).convert("RGB").resize((W, h), Image.BOX)).astype(float)
+    live = np.isin(ix, list(turning))
+    if not live.any():
+        raise ValueError("nessun pixel di questa scena usa i colori che ruotano")
+    inside = np.zeros((h, W), bool)
+    inside[:, side:side + w] = live
+    soft = nd.uniform_filter(img, (3, 5, 0))
+    body = soft[nd.binary_erosion(inside, iterations=1)] if nd.binary_erosion(inside, iterations=1).any() else soft[inside]
+    # a handful of colours stands for the water: light, middle and dark
+    lum = body.sum(1)
+    refs = [np.median(body[(lum >= np.quantile(lum, a)) & (lum <= np.quantile(lum, b))], 0) for a, b in ((0, .33), (.33, .66), (.66, 1))]
+    like = np.min([np.abs(soft - r).max(-1) for r in refs], 0) < near
+    hue = np.median(body, 0)
+    top = int(np.argmax(hue))                       # and the same strongest colour, or a grey wall would do
+    low = int(np.argmin(hue))
+    like &= soft[..., top] - soft[..., low] > .45 * (hue[top] - hue[low])
+    res = np.zeros((h, W), np.uint8)
+    res[:, side:side + w][live] = ix[live]
+    rows = np.where(live.sum(1) > 8)[0]
+    if not len(rows):
+        rows = np.where(live.any(1))[0]
+    zone = np.zeros((h, W), bool)
+    for x0, y0, x1, y1 in boxes or [[0, max(0, rows[0] - 2), W, rows[-1] + 3]]:
+        zone[y0:y1, x0:x1] = True
+    like &= zone
+    if period:
+        gap, (ny, nx) = nd.distance_transform_edt(~live, return_indices=True)
+        first = int(np.where(live.any(0))[0][0])
+    lab, n = nd.label(nd.binary_opening(like & ~inside, iterations=1))
+    size = np.bincount(lab.ravel(), minlength=n + 1)
+    for y in range(h):
+        x = np.where((lab[y] > 0) & (size[lab[y]] > 40) & ~inside[y])[0]
+        if not len(x):
+            continue
+        if period:
+            c = first + period + (x - side - first) % period
+            c = np.clip(c, 0, w - 1)
+            ok = gap[y, c] <= 3
+            res[y, x[ok]] = ix[ny[y, c[ok]], nx[y, c[ok]]]
+            continue
+        s = rows[(y - rows[0]) % len(rows)]
+        q = np.where(live[s])[0]
+        res[y, x] = ix[s, q[(x - side - q[0]) % len(q)]]
+    res.tofile(out)
+    return {"out": out, "size": [W, h], "moving": int((res > 0).sum()), "added": int(((res > 0) & ~inside).sum())}

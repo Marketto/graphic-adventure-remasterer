@@ -100,6 +100,8 @@ public:
 	Graphics::Surface *loadBackground(const Common::String &scene, int origW, int origH, int &scale) const;
 	WideInfo wideInfo(const Common::String &scene) const;
 	Graphics::Surface *loadWideBackground(const Common::String &scene) const;
+	/** <scene>.wide.turn: for every pixel of the wide picture, at the size of the original, the colour of the palette it moves with (0: none) */
+	bool loadTurn(const Common::String &scene, uint size, Common::Array<byte> &turn) const;
 
 	/** Sprite index (RSPR) */
 	bool hasSprite(uint32 key) const { return _sprites.contains(key); }

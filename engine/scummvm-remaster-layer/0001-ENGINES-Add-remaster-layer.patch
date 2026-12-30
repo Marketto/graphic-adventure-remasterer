@@ -32,7 +32,7 @@ Engine independent helper for remastering 8-bit adventure engines:
 - People and vehicles outside the original picture: drawn in the side
   areas, coming in from the edge of the wide view and going out of it,
   behind what covers the border of the scene (setCover)
-- Palettes that turn (water, signs) move the HD drawing
+- Palettes that turn (water, signs) move the HD drawing, side areas too
 - Keys (frameKey, textKey) compatible with the graphic-adventure-remasterer tools
 - Recorded music (music/<name>.ogg) with its own repeat points (loops.tsv);
   the toggle key also goes back to the original music
@@ -42,19 +42,19 @@ Assisted-by: Claude:claude-opus-5-5
 Assisted-by: Claude:claude-opus-5-6
 ---
  engines/module.mk               |    5 +
- engines/remaster/assetpack.cpp  |  359 ++++++++
- engines/remaster/assetpack.h    |  146 +++
- engines/remaster/compositor.cpp | 1495 +++++++++++++++++++++++++++++++
- engines/remaster/compositor.h   |  356 ++++++++
+ engines/remaster/assetpack.cpp  |  375 ++++++++
+ engines/remaster/assetpack.h    |  148 +++
+ engines/remaster/compositor.cpp | 1502 +++++++++++++++++++++++++++++++
+ engines/remaster/compositor.h   |  357 ++++++++
  engines/remaster/keys.cpp       |   77 ++
  engines/remaster/keys.h         |   45 +
  engines/remaster/layer.cpp      |  452 ++++++++++
  engines/remaster/layer.h        |  203 +++++
- engines/remaster/playdriver.cpp |  200 +++++
+ engines/remaster/playdriver.cpp |  200 ++++
  engines/remaster/playdriver.h   |   86 ++
- test/graphics/remaster.h        |  844 +++++++++++++++++
+ test/graphics/remaster.h        |  853 ++++++++++++++++++
  test/module.mk                  |    6 +-
- 13 files changed, 4272 insertions(+), 2 deletions(-)
+ 13 files changed, 4307 insertions(+), 2 deletions(-)
  create mode 100644 engines/remaster/assetpack.cpp
  create mode 100644 engines/remaster/assetpack.h
  create mode 100644 engines/remaster/compositor.cpp
@@ -81,10 +81,10 @@ index d79c5a7d..9e221ee4 100644
  	savestate.o
 diff --git a/engines/remaster/assetpack.cpp b/engines/remaster/assetpack.cpp
 new file mode 100644
-index 00000000..69aeb80c
+index 00000000..a056fe45
 --- /dev/null
 +++ b/engines/remaster/assetpack.cpp
-@@ -0,0 +1,359 @@
+@@ -0,0 +1,375 @@
 +/* ScummVM - Graphic Adventure Engine
 + *
 + * ScummVM is the legal property of its developers, whose names
@@ -291,6 +291,22 @@ index 00000000..69aeb80c
 +	return path.empty() ? nullptr : loadImage(path);
 +}
 +
++bool AssetPack::loadTurn(const Common::String &scene, uint size, Common::Array<byte> &turn) const {
++	turn.clear();
++	Common::SeekableReadStream *s = openFile(sceneFile(scene) + ".wide.turn");
++	if (!s)
++		return false;
++	const bool ok = s->size() == (int64)size;
++	if (ok) {
++		turn.resize(size);
++		s->read(&turn[0], size);
++	} else {
++		warning("Remaster: %s.wide.turn has an unexpected size", scene.c_str());
++	}
++	delete s;
++	return ok;
++}
++
 +void AssetPack::loadSpriteIndex() {
 +	Common::SeekableReadStream *f = openFile("gfx/spr/index.dat");
 +	if (!f)
@@ -446,10 +462,10 @@ index 00000000..69aeb80c
 +} // End of namespace Remaster
 diff --git a/engines/remaster/assetpack.h b/engines/remaster/assetpack.h
 new file mode 100644
-index 00000000..7481e331
+index 00000000..5ea9d6cf
 --- /dev/null
 +++ b/engines/remaster/assetpack.h
-@@ -0,0 +1,146 @@
+@@ -0,0 +1,148 @@
 +/* ScummVM - Graphic Adventure Engine
 + *
 + * ScummVM is the legal property of its developers, whose names
@@ -552,6 +568,8 @@ index 00000000..7481e331
 +	Graphics::Surface *loadBackground(const Common::String &scene, int origW, int origH, int &scale) const;
 +	WideInfo wideInfo(const Common::String &scene) const;
 +	Graphics::Surface *loadWideBackground(const Common::String &scene) const;
++	/** <scene>.wide.turn: for every pixel of the wide picture, at the size of the original, the colour of the palette it moves with (0: none) */
++	bool loadTurn(const Common::String &scene, uint size, Common::Array<byte> &turn) const;
 +
 +	/** Sprite index (RSPR) */
 +	bool hasSprite(uint32 key) const { return _sprites.contains(key); }
@@ -598,10 +616,10 @@ index 00000000..7481e331
 +#endif
 diff --git a/engines/remaster/compositor.cpp b/engines/remaster/compositor.cpp
 new file mode 100644
-index 00000000..4884557e
+index 00000000..cf017419
 --- /dev/null
 +++ b/engines/remaster/compositor.cpp
-@@ -0,0 +1,1495 @@
+@@ -0,0 +1,1502 @@
 +/* ScummVM - Graphic Adventure Engine
 + *
 + * ScummVM is the legal property of its developers, whose names
@@ -878,6 +896,7 @@ index 00000000..4884557e
 +	_wideBg = Graphics::Surface();
 +	_origBg.free();
 +	_wide = WideInfo();
++	_turn.clear();
 +	_bgX = bgX;
 +	_bgY = bgY;
 +	memcpy(_bgPal, rgb, 768);
@@ -917,6 +936,8 @@ index 00000000..4884557e
 +	_bgCache.push_front(bg);
 +	_hdBg = bg.hd;
 +	_wideBg = bg.wide;
++	if (_wideBg.getPixels())
++		_pack.loadTurn(scene, (bg8.w + _wide.left + _wide.right) * bg8.h, _turn);
 +	if (_hdBg.getPixels())
 +		_origBg.copyFrom(bg8);
 +}
@@ -1915,6 +1936,7 @@ index 00000000..4884557e
 +		const byte *bbRow = (const byte *)bb.getBasePtr(0, by);
 +		const int bgy = by - _bgY;
 +		const byte *ob = (hasHD && bgy >= 0 && bgy < _origBg.h) ? (const byte *)_origBg.getBasePtr(0, bgy) : nullptr;
++		const byte *turn = (!_turn.empty() && bgy >= 0 && bgy < _origBg.h) ? &_turn[bgy * (_origBg.w + _wide.left + _wide.right)] + _wide.left - _bgX : nullptr;
 +		const uint32 *hdRow = ob ? (const uint32 *)_hdBg.getBasePtr(0, bgy * S + jy) : nullptr;
 +		const uint32 *idRow = (_ids && by < _idH) ? _ids + by * _idW : nullptr;
 +		const uint32 *underRow = idRow ? idRow + _idW * _idH : nullptr;
@@ -1931,13 +1953,16 @@ index 00000000..4884557e
 +				if (wx < 0 || wx >= _wideBg.w || wy < 0 || wy >= _wideBg.h)
 +					continue;
 +				uint32 p = *(const uint32 *)_wideBg.getBasePtr(wx, wy);
-+				out = hdPixel(p, _wideMode, _wideFactor);
++				const byte t = turn ? turn[col] : 0;
++				out = (t && _mode[t] == kCycle) ? hdPixel(p, kCycle, t) : hdPixel(p, _wideMode, _wideFactor);
 +			} else {
 +				const byte idx = bbRow[col];
 +				const int bgx = col - _bgX;
 +				// 2. HD background / 3. upscaled frame
-+				if (ob && bgx >= 0 && bgx < hdW && ob[bgx] == idx && _mode[idx] != kLowRes)
-+					out = hdPixel(hdRow[bgx * S + j], _mode[idx], _factor[idx]);
++				if (ob && bgx >= 0 && bgx < hdW && ob[bgx] == idx && _mode[idx] != kLowRes) {
++					const byte t = turn ? turn[col] : 0;
++					out = (t && _mode[t] == kCycle) ? hdPixel(hdRow[bgx * S + j], kCycle, t) : hdPixel(hdRow[bgx * S + j], _mode[idx], _factor[idx]);
++				}
 +				else
 +					out = _palPixel[_scaled[(y * S + jy) * _scaledW + (col - colMin) * S + j]];
 +				// 1. remastered sprite on top
@@ -2099,10 +2124,10 @@ index 00000000..4884557e
 +} // End of namespace Remaster
 diff --git a/engines/remaster/compositor.h b/engines/remaster/compositor.h
 new file mode 100644
-index 00000000..5a71d830
+index 00000000..bbc33d1a
 --- /dev/null
 +++ b/engines/remaster/compositor.h
-@@ -0,0 +1,356 @@
+@@ -0,0 +1,357 @@
 +/* ScummVM - Graphic Adventure Engine
 + *
 + * ScummVM is the legal property of its developers, whose names
@@ -2334,6 +2359,7 @@ index 00000000..5a71d830
 +	Graphics::Surface _origBg;	// 8-bit copy of the original background
 +	Graphics::Surface _wideBg;	// ARGB at _scale, scene + extensions; pixels owned by _bgCache.front()
 +	WideInfo _wide;
++	Common::Array<byte> _turn;	// water that goes on where the original picture ended: AssetPack::loadTurn()
 +	int _bgX = 0, _bgY = 0;
 +	uint _decoded = 0;
 +
@@ -3560,10 +3586,10 @@ index 00000000..97d15e20
 +#endif
 diff --git a/test/graphics/remaster.h b/test/graphics/remaster.h
 new file mode 100644
-index 00000000..5b192520
+index 00000000..3041caa4
 --- /dev/null
 +++ b/test/graphics/remaster.h
-@@ -0,0 +1,844 @@
+@@ -0,0 +1,853 @@
 +#include <cxxtest/TestSuite.h>
 +
 +#include "common/config-manager.h"
@@ -4158,6 +4184,12 @@ index 00000000..5b192520
 +			// water: two colours change place, the picture stays and only its brightness moves
 +			comp.setPalette(pal, 0, 256);
 +			memset(bb.getPixels(), 40, 20);
++			byte turn[28] = { 0 };		// the water goes on in the first two columns of the left side area
++			turn[0] = turn[1] = 40;
++			f = bg.getChild("room.wide.turn").createWriteStream(false);
++			f->write(turn, 28);
++			f->finalize();
++			delete f;
 +			comp.setBackground("room", bb, pal, 0, 0, true);
 +			for (int turned = 0; turned < 2; turned++) {
 +				byte now[768];
@@ -4170,7 +4202,10 @@ index 00000000..5b192520
 +				comp.beginScene(20, 1);
 +				comp.tickActors(true, true);
 +				comp.setFluidTime(256);
-+				const uint32 c = px(comp.compose(bb, 0, 0), 30, 0);
++				const Graphics::Surface &out = comp.compose(bb, 0, 0);
++				const uint32 c = px(out, 30, 0);
++				TS_ASSERT_EQUALS(px(out, 1, 0), c);
++				TS_ASSERT_EQUALS(px(out, 6, 0), kGround);
 +				if (!turned)
 +					TS_ASSERT_EQUALS(c, kGround);
 +				if (turned)

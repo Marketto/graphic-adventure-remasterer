@@ -274,6 +274,7 @@ void Compositor::setBackground(const Common::String &scene, const Graphics::Surf
 	_wideBg = Graphics::Surface();
 	_origBg.free();
 	_wide = WideInfo();
+	_turn.clear();
 	_bgX = bgX;
 	_bgY = bgY;
 	memcpy(_bgPal, rgb, 768);
@@ -313,6 +314,8 @@ void Compositor::setBackground(const Common::String &scene, const Graphics::Surf
 	_bgCache.push_front(bg);
 	_hdBg = bg.hd;
 	_wideBg = bg.wide;
+	if (_wideBg.getPixels())
+		_pack.loadTurn(scene, (bg8.w + _wide.left + _wide.right) * bg8.h, _turn);
 	if (_hdBg.getPixels())
 		_origBg.copyFrom(bg8);
 }
@@ -1311,6 +1314,7 @@ const Graphics::Surface &Compositor::compose(const Graphics::Surface &bb, int sc
 		const byte *bbRow = (const byte *)bb.getBasePtr(0, by);
 		const int bgy = by - _bgY;
 		const byte *ob = (hasHD && bgy >= 0 && bgy < _origBg.h) ? (const byte *)_origBg.getBasePtr(0, bgy) : nullptr;
+		const byte *turn = (!_turn.empty() && bgy >= 0 && bgy < _origBg.h) ? &_turn[bgy * (_origBg.w + _wide.left + _wide.right)] + _wide.left - _bgX : nullptr;
 		const uint32 *hdRow = ob ? (const uint32 *)_hdBg.getBasePtr(0, bgy * S + jy) : nullptr;
 		const uint32 *idRow = (_ids && by < _idH) ? _ids + by * _idW : nullptr;
 		const uint32 *underRow = idRow ? idRow + _idW * _idH : nullptr;
@@ -1327,13 +1331,16 @@ const Graphics::Surface &Compositor::compose(const Graphics::Surface &bb, int sc
 				if (wx < 0 || wx >= _wideBg.w || wy < 0 || wy >= _wideBg.h)
 					continue;
 				uint32 p = *(const uint32 *)_wideBg.getBasePtr(wx, wy);
-				out = hdPixel(p, _wideMode, _wideFactor);
+				const byte t = turn ? turn[col] : 0;
+				out = (t && _mode[t] == kCycle) ? hdPixel(p, kCycle, t) : hdPixel(p, _wideMode, _wideFactor);
 			} else {
 				const byte idx = bbRow[col];
 				const int bgx = col - _bgX;
 				// 2. HD background / 3. upscaled frame
-				if (ob && bgx >= 0 && bgx < hdW && ob[bgx] == idx && _mode[idx] != kLowRes)
-					out = hdPixel(hdRow[bgx * S + j], _mode[idx], _factor[idx]);
+				if (ob && bgx >= 0 && bgx < hdW && ob[bgx] == idx && _mode[idx] != kLowRes) {
+					const byte t = turn ? turn[col] : 0;
+					out = (t && _mode[t] == kCycle) ? hdPixel(hdRow[bgx * S + j], kCycle, t) : hdPixel(hdRow[bgx * S + j], _mode[idx], _factor[idx]);
+				}
 				else
 					out = _palPixel[_scaled[(y * S + jy) * _scaledW + (col - colMin) * S + j]];
 				// 1. remastered sprite on top

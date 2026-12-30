@@ -592,6 +592,12 @@ public:
 			// water: two colours change place, the picture stays and only its brightness moves
 			comp.setPalette(pal, 0, 256);
 			memset(bb.getPixels(), 40, 20);
+			byte turn[28] = { 0 };		// the water goes on in the first two columns of the left side area
+			turn[0] = turn[1] = 40;
+			f = bg.getChild("room.wide.turn").createWriteStream(false);
+			f->write(turn, 28);
+			f->finalize();
+			delete f;
 			comp.setBackground("room", bb, pal, 0, 0, true);
 			for (int turned = 0; turned < 2; turned++) {
 				byte now[768];
@@ -604,7 +610,10 @@ public:
 				comp.beginScene(20, 1);
 				comp.tickActors(true, true);
 				comp.setFluidTime(256);
-				const uint32 c = px(comp.compose(bb, 0, 0), 30, 0);
+				const Graphics::Surface &out = comp.compose(bb, 0, 0);
+				const uint32 c = px(out, 30, 0);
+				TS_ASSERT_EQUALS(px(out, 1, 0), c);
+				TS_ASSERT_EQUALS(px(out, 6, 0), kGround);
 				if (!turned)
 					TS_ASSERT_EQUALS(c, kGround);
 				if (turned)

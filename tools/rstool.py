@@ -147,6 +147,21 @@ def cmd_wide_vanish(a):
         out(_friendly(walls.vanishing, im, [int(v) for v in a.box.split(",")]))
 
 
+def cmd_wide_turn(a):
+    import numpy as np
+    from PIL import Image
+    if a.index.endswith(".png"):
+        with Image.open(a.index) as im:
+            if im.mode not in ("P", "L"):
+                raise SystemExit("errore: serve l'immagine a 8 bit con la tavolozza del gioco, non quella a colori pieni")
+            ix = np.asarray(im)
+    else:
+        ix = np.fromfile(a.index, np.uint8).reshape(a.h, a.w)
+    colours = [v for c in a.colours.split(",") for v in range(int(c.split("-")[0]), int(c.split("-")[-1]) + 1)]
+    boxes = [[int(v) for v in b.split(",")] for b in a.box] if a.box else None
+    out(_friendly(outpaint.turn_map, ix, colours, a.wide, a.side, a.out, boxes=boxes, period=a.period))
+
+
 def cmd_wide_wall(a):
     from PIL import Image, ImageOps
     with Image.open(a.img) as im:
@@ -652,6 +667,12 @@ def main(argv=None):
     x.add_argument("img", help="immagine larga"); x.add_argument("--out", required=True); x.add_argument("--mirror", action="store_true", help="lato destro (le misure sono sull'immagine specchiata)")
     x.add_argument("--spec", required=True, help='JSON o file: {"edge", "point": [x,y], "course", "start", "colour": [r,g,b], "joint", "top", "foot"}')
     x.set_defaults(fn=cmd_wide_wall)
+    x = sg.add_parser("turn", help="acqua, insegne e lampadine animate ruotando la tavolozza: la mappa che le fa muovere anche nelle bande (<scena>.wide.turn)")
+    x.add_argument("index", help="fondale originale a 8 bit: PNG con tavolozza, o byte grezzi con --w e --h"); x.add_argument("--w", type=int, default=320); x.add_argument("--h", type=int, default=200)
+    x.add_argument("--colours", required=True, help="voci della tavolozza che ruotano, es. 24-28,30-31"); x.add_argument("--wide", required=True, help="immagine larga PRIMA delle luci")
+    x.add_argument("--side", type=int, required=True, help="colonne originali aggiunte per lato"); x.add_argument("--out", required=True)
+    x.add_argument("--box", action="append", help="x0,y0,x1,y1 sull'immagine larga: solo lì (si ripete)"); x.add_argument("--period", type=int, help="passo di ciò che è in fila, es. lampadine")
+    x.set_defaults(fn=cmd_wide_turn)
     x = sg.add_parser("merge", help="scena larga: al centro il disegno approvato, attorno solo la parte nuova con i colori accordati")
     x.add_argument("src"); x.add_argument("painted", help="risposta del modello"); x.add_argument("--out", required=True)
     x.add_argument("--side", type=int, required=True); x.add_argument("--vignette", action="store_true")

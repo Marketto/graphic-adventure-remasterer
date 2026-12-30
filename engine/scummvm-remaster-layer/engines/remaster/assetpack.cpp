@@ -204,6 +204,22 @@ Graphics::Surface *AssetPack::loadWideBackground(const Common::String &scene) co
 	return path.empty() ? nullptr : loadImage(path);
 }
 
+bool AssetPack::loadTurn(const Common::String &scene, uint size, Common::Array<byte> &turn) const {
+	turn.clear();
+	Common::SeekableReadStream *s = openFile(sceneFile(scene) + ".wide.turn");
+	if (!s)
+		return false;
+	const bool ok = s->size() == (int64)size;
+	if (ok) {
+		turn.resize(size);
+		s->read(&turn[0], size);
+	} else {
+		warning("Remaster: %s.wide.turn has an unexpected size", scene.c_str());
+	}
+	delete s;
+	return ok;
+}
+
 void AssetPack::loadSpriteIndex() {
 	Common::SeekableReadStream *f = openFile("gfx/spr/index.dat");
 	if (!f)
