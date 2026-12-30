@@ -86,7 +86,7 @@ def test_pose_card(tmp_path):
     _hand(tmp_path / "fist.png", False, 4)
     _hand(tmp_path / "point.png", True, 4)
     words = {k: "x" for k in posecard.NEEDED}
-    who = {"close_ups": [{"file": "o.png", "box": [10, 5, 30, 30], "shows": "hand"}], "marks": ["a ring"], "materials": {"skin": ["#c87850"], "suit": ["#283ca0"]}}
+    who = {"no_faces": "no dialogues in this game", "close_ups": [{"file": "o.png", "box": [10, 5, 30, 30], "shows": "hand"}], "marks": ["a ring"], "materials": {"skin": ["#c87850"], "suit": ["#283ca0"]}}
     card = {"figure": "a man", "identity": who, "poses": [{"id": "fist", "original": "o.png", "drawing": "fist.png", "look_at": {"hand": [27, 22]}, **words, "hands": "closed fist"},
                                          {"id": "point", "original": "o.png", "drawing": "point.png", "look_at": {"hand": [27, 22]}, **words},
                                          {"id": "empty", "original": "o.png", "drawing": "fist.png"}]}
@@ -167,7 +167,7 @@ def test_identity_comes_first_and_colours_are_checked(tmp_path):
     with pytest.raises(ValueError, match="identit"):
         posecard.command("prompt", c, ["a"])
     assert not posecard.command("audit", c)["poses"]["a"]["ok"]
-    card["identity"] = {"close_ups": [{"file": "o.png", "box": [10, 5, 30, 30], "shows": "hand"}], "marks": ["a gold ring"],
+    card["identity"] = {"no_faces": "no dialogues in this game", "close_ups": [{"file": "o.png", "box": [10, 5, 30, 30], "shows": "hand"}], "marks": ["a gold ring"],
                         "materials": {"skin": ["#c87850", "#f0c8a8"], "suit": ["#283ca0"]}}
     c.write_text(json.dumps(card))
     assert "a gold ring" in posecard.command("prompt", c, ["a"])["a"]
@@ -178,3 +178,37 @@ def test_identity_comes_first_and_colours_are_checked(tmp_path):
     assert r["distance_after"]["skin"] < 4 and r["distance_after"]["suit"] < 4
     assert Image.open(tmp_path / "fixed.png").getpixel((90, 90))[:3] == (48, 16, 16)
     assert max(Image.open(tmp_path / "fixed.png").getpixel((32, 150))[:3]) < 60                      # ink stays ink
+
+
+def test_a_figure_is_not_drawn_without_its_talking_head(tmp_path):
+    from remaster_tools import klein
+    for n, c in (("guide", "gray"), ("approved", "blue"), ("talk0", "red"), ("talk1", "green"), ("close", "white")):
+        Image.new("RGB", (64, 48), c).save(tmp_path / f"{n}.png")
+    who = {"close_ups": [{"file": "close.png", "shows": "ring"}], "marks": ["blue lenses"], "materials": {"skin": ["#c87850"]}}
+    card = {"figure": "a man", "identity": who, "poses": [{"id": "a", "original": "guide.png", "drawing": "guide.png", **{k: "x" for k in posecard.NEEDED}}]}
+    c, j = tmp_path / "c.json", tmp_path / "job.json"
+
+    def job(**x):
+        c.write_text(json.dumps(card))
+        j.write_text(json.dumps({"images": [{"out": "o.png", "size": [64, 48], "prompt": "p", "refs": ["guide.png", "approved.png"], **x}]}))
+        return klein.plan(j)
+
+    with pytest.raises(ValueError, match="character"):
+        job()
+    assert job(character=None)                                               # scenery
+    with pytest.raises(ValueError, match="volti che parlano"):
+        job(character="c.json")
+    with pytest.raises(ValueError, match="volti che parlano"):
+        posecard.command("prompt", c, ["a"])
+    who["faces"] = [{"file": "talk0.png", "shows": "smiling"}, {"file": "talk1.png", "shows": "angry"}]
+    with pytest.raises(ValueError, match="riferimenti"):
+        job(character="c.json")                                              # the approved drawing alone is not enough
+    assert job(character="c.json", face_hidden=True)
+    assert job(character="c.json", refs=["guide.png", "talk0.png"])
+    assert "portraits decide" in posecard.command("prompt", c, ["a"])["a"]
+    assert posecard.command("faces", c, ["1"], out=tmp_path / "f.png")["shows"] == ["angry"]
+    assert posecard.command("identity", c, out=tmp_path / "id.png")["shows"] == ["smiling", "angry", "ring"]
+    assert job(character="c.json", refs=["guide.png", "approved.png", "f.png"]) and job(character="c.json", refs=["guide.png", "id.png"])
+    Image.new("RGB", (64, 48), "black").save(tmp_path / "talk0.png")          # another face: the old sheet no longer counts
+    with pytest.raises(ValueError, match="riferimenti"):
+        job(character="c.json", refs=["guide.png", "f.png"])

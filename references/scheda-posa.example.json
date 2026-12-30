@@ -2,6 +2,16 @@
  "figure": "a thin man with a grey hat and a long brown coat, always the same words",
  "scale": 3,
  "identity": {
+  "faces": [
+   {
+    "file": "originals/talking-0.png",
+    "shows": "neutral, mouth closed"
+   },
+   {
+    "file": "originals/talking-3.png",
+    "shows": "angry, mouth open, head tilted"
+   }
+  ],
   "close_ups": [
    {
     "file": "originals/portrait.png",

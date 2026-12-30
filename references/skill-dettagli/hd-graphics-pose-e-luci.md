@@ -5,17 +5,20 @@ Tutto gira in locale e gratis. Le immagini del gioco restano nel repository priv
 
 ## Ridisegno locale
 `rstool.py gfx redraw lavoro.json --model <cartella pesi>` (esempio: `references/ridisegno.example.json`; prima `--dry-run`).
+- `character`: la scheda del personaggio (`null` se non ci sono figure). Senza un suo volto che parla tra i riferimenti il lavoro è rifiutato; di spalle `face_hidden: true`.
 - `refs`: per prima la guida, poi i riferimenti approvati. Lati multipli di 16.
 - Nel prompt: cosa ripulire, chi è il personaggio, e cosa **non** deve cambiare (posa, sagoma, lunghezza degli arti, colori, spessore delle linee).
 - La prima volta crea copie dei pesi a 8 bit (~8 GB su disco). Mai insieme a un altro modello.
 
 ## Personaggio
 La procedura, uguale per ogni personaggio, comparse comprese:
-1. **Raccogli i primi piani**: ritratti, menu, schermate intere, scene animate, manuale. Lì il gioco mostra ciò che lo sprite non può.
+1. **Raccogli i volti che parlano**: i ritratti animati dei dialoghi, **tutte** le espressioni, in tutte le parti del gioco. Di solito sono il volto più
+   grande che esista (4-5 volte la testa dello sprite). Poi gli altri primi piani: ritratti, menu, schermate intere, scene animate, manuale. Lì il gioco mostra ciò che lo sprite non può.
 2. **Scheda di identità**: volto, trucco, capelli, segni distintivi, vestiti, accessori e i colori misurati sull'originale.
 3. **Scheda di posa**: per ogni posa cosa fanno braccia, mani, testa, bocca, gambe; cosa tiene; cosa non si vede.
 4. **Modello principale HD**: fronte, lato e spalle, con i primi piani come riferimento. Si mostra all'utente prima di continuare.
-5. **Altre pose**: ognuna dal modello approvato, che porta già volto, trucco, segni e accessori; se un dettaglio si perde si aggiunge **un** primo piano, mai il quadro intero.
+5. **Altre pose**: ognuna dal modello approvato, che porta già volto, trucco, segni e accessori; più **un volto che parla** dove il volto si vede
+   (`gfx pose-card faces scheda.json 0 --out volto.png`), mai il quadro intero. Il disegno approvato da solo non basta: ciò che ha perso si perde in tutte le pose.
 6. **Colori**: ogni materiale riportato al tono dell'originale.
 7. **Controllo**: sagoma, mani, volto, segni e colori con l'originale accanto.
 8. **Animazione** con lo scheletro, con le stesse fasi dell'originale.
@@ -23,7 +26,8 @@ La procedura, uguale per ogni personaggio, comparse comprese:
 10. **Prova nel gioco**, con la luce della stanza.
 
 ### Le due schede (`references/scheda-posa.example.json`)
-- **Identità** (`identity`): `close_ups` sono i file con il riquadro da guardare e che cosa mostrano; `marks` i segni da non perdere (neo, trucco, unghie, anelli, cicatrici, toppe);
+- **Identità** (`identity`): `faces` sono i volti che parlano (se il gioco non ne ha, `no_faces` dice dove si è cercato: senza uno dei due la richiesta e il
+  ridisegno si fermano); danno lineamenti, occhi, lenti, capelli, orecchini, mentre espressione e bocca restano quelle dello sprite. `close_ups` sono i file con il riquadro da guardare e che cosa mostrano; `marks` i segni da non perdere (neo, trucco, unghie, anelli, cicatrici, toppe);
   `materials` i colori di ogni materiale, il primo è il tono medio **letto dalla tavolozza dello sprite**, non a occhio. `gfx pose-card identity scheda.json --out primi-piani.png`
   prepara il riferimento per il modello.
   - Un travestimento o un cambio d'abito è un'altra scheda di identità.
