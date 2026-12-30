@@ -62,7 +62,9 @@ piano; il `.wide.json` si scrive a mano, con `left` e `right` pari ai pixel aggi
 **Prima del modello, si guarda la scena come la compone il gioco** (una schermata, non il solo fondale):
 - siepi, sentieri e banconi possono essere **oggetti** disegnati sopra: la scena da allargare è quella composta, e le punte finali di quegli oggetti vanno tolte o restano a galleggiare;
 - ciò che è dritto o si ripete (strada, recinto, siepe, colonne) si continua con `rstool.py widescreen repeat`: secondi invece di minuti, prospettiva giusta, niente inventato. Il modello, se serve,
-  ripulisce solo le giunte partendo da quella bozza. Lasciato libero, il modello piega in prospettiva anche una strada vista di lato.
+  ripulisce solo le giunte partendo da quella bozza (prima si guarda la bozza da sola: spesso basta, e il ripasso cambia colori e forme);
+- gli oggetti fermi che fanno parte della scena (siepi, banchi, fontane) prendono **la stessa luce** del fondale nuovo, altrimenti si vede la toppa;
+- si prova anche una **dissolvenza**: dove prima c'era nero ora c'è disegno. Lasciato libero, il modello piega in prospettiva anche una strada vista di lato.
 
 ## Estensione di `open-static`: le altre tecniche locali
 Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/widescreen-estensione-open-static.md` quando generi le bande delle stanze aperte.

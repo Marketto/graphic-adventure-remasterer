@@ -63,3 +63,11 @@ Costo: circa 0,134 $ a immagine a 2K. Rimasto come alternativa più costosa.
 - **Si riparte sempre dal confine del disegno originale**, mai da una banda 16:9 già inventata: gli errori si sommano.
 - **Si continua ciò che c'è**: niente edifici, figure o porte nuove. Pareti, binari, cornici e pavimenti si prolungano
   con le ricette (`rows`, `shift`, `vanish`), non con il modello.
+
+## Scene tagliate in una forma su nero, e scene fatte di pezzi
+- Una scena disegnata dentro un trapezio o un riquadro su nero si dipinge per intero, non solo nelle bande: persone e veicoli attraversavano già il nero.
+- Prima si guarda come il gioco la **compone**. In un parco il fondale aveva solo alberi e cielo: siepi, sentiero e prato erano oggetti. Allargando il fondale da solo, il modello ha inventato un piazzale in
+  prospettiva sotto gli alberi. Composta la scena e continuata per righe con `widescreen repeat`, venti stanze sono andate a posto con tre fondali, in secondi.
+- Il passo si misura (`repeat` senza `period`): pali, rocce e guardrail ogni 204 pixel, mezzeria ogni 145. Fasce con passi diversi si danno separate.
+- Le punte finali degli oggetti si sfumano nell'alpha dello sprite HD; il fondale sotto ha già la continuazione.
+- Nel motore: il nero non dice niente di una dissolvenza (resta nero), quindi quelle zone seguono ciò che fa il resto della scena.

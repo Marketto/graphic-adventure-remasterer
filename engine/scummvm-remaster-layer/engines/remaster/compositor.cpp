@@ -1196,6 +1196,13 @@ const Graphics::Surface &Compositor::compose(const Graphics::Surface &bb, int sc
 			_wideMode = kGray;
 			_wideFactor = sum[kGray] / n[kGray];
 		}
+		// black cannot get darker, so it says nothing about a fade; but where a scene was cut in a shape on black the HD picture may go on
+		for (int i = 0; i < 256; i++) {
+			if (!_bgPal[i * 3] && !_bgPal[i * 3 + 1] && !_bgPal[i * 3 + 2] && _mode[i] == kSame) {
+				_mode[i] = _wideMode;
+				_factor[i] = _wideFactor;
+			}
+		}
 		for (uint i = 1; i < _slots.size(); i++)
 			spriteModes(_slots[i]);
 	}

@@ -589,6 +589,24 @@ public:
 				}
 				TS_ASSERT_EQUALS(px(out, (4 + 20) * 2 + 1, 0) == kInk, depth == 3);
 			}
+			// a scene cut in a shape on black, painted whole in HD: in a fade the parts that were black go with the others
+			pal[7 * 3] = pal[7 * 3 + 1] = pal[7 * 3 + 2] = 0;
+			comp.setPalette(pal, 0, 256);
+			memset(bb.getPixels(), 9, 20);
+			memset(bb.getPixels(), 7, 5);
+			comp.setBackground("room", bb, pal, 0, 0, true);
+			for (int faded = 0; faded < 2; faded++) {
+				byte now[768];
+				for (int i = 0; i < 768; i++)
+					now[i] = faded ? 0 : pal[i];
+				comp.setPalette(now, 0, 256);
+				comp.beginScene(20, 1);
+				comp.tickActors(true, true);
+				comp.setFluidTime(256);
+				const Graphics::Surface &out = comp.compose(bb, 0, 0);
+				for (int i = 0; i < 3; i++)		// a side area, a part that was black, one that was not
+					TS_ASSERT_EQUALS(px(out, i == 0 ? 2 : i == 1 ? 12 : 30, 0), faded ? 0xff000000 : kGround);
+			}
 			bb.free();
 		}
 		ConfMan.removeKey("path", Common::ConfigManager::kTransientDomain);
