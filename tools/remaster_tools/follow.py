@@ -252,7 +252,7 @@ class Follow:
         out = {True: None, "body": None, False: None}
         body = self.rest
         for r in self.st:
-            out[r.back] = r.at(t) if out[r.back] is None else _over(out[r.back], r.at(t))
+            out[r.back] = r.at(t, thighs) if out[r.back] is None else _over(out[r.back], r.at(t, thighs))
         for r in self.r:
             d = r.shift(t, thighs)
             if r.kind == "soft":

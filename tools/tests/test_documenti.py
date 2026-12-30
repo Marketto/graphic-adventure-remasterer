@@ -42,7 +42,9 @@ def parser_tree():
         if not subs:
             tree[g] = None  # positional action (project): not checked
             continue
-        tree[g] = {c: {o for a in cp._actions for o in a.option_strings} for c, cp in subs[0].choices.items()}
+        options = lambda q: {o for a in q._actions for o in a.option_strings}  # noqa: E731
+        steps = lambda q: next((a.choices for a in q._actions if isinstance(a, argparse._SubParsersAction)), None)  # noqa: E731
+        tree[g] = {c: {n: options(q) for n, q in steps(cp).items()} if steps(cp) else options(cp) for c, cp in subs[0].choices.items()}
     return tree
 
 
@@ -62,8 +64,15 @@ def test_cited_rstool_commands_and_options_exist():
             if c not in tree[g]:
                 bad.append(f"{rel}: comando inesistente «{g} {c}»")
                 continue
+            options = tree[g][c]
+            if isinstance(options, dict):                                        # a command with steps of its own
+                step = re.match(r"\s+([a-z][a-z0-9-]*)", rest)
+                if not step or step.group(1) not in options:
+                    bad.append(f"{rel}: passo inesistente «{g} {c}{rest[:20]}»")
+                    continue
+                options = options[step.group(1)]
             for o in re.findall(r"(?<![\w-])(--[a-z][a-z0-9-]*)", rest):
-                if o not in tree[g][c] and o != "--help":
+                if o not in options and o != "--help":
                     bad.append(f"{rel}: opzione inesistente «{g} {c} {o}»")
     assert not bad, "\n".join(sorted(set(bad)))
 

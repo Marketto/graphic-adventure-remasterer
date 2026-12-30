@@ -11,13 +11,15 @@ In `follow`, beside the other regions:
   bend     1 the lock turns all together, 2 (default) more and more towards the tip
   shade    colour of what shows between two locks that move apart, in parts of the hair colour (.5)
   behind   true (default "body"): as in the other regions. The hair never covers the body, it goes under it. false: in front (a fringe)
-  swing, damping, gain, tones   as in the other regions"""
+  swing, damping, gain, tones   as in the other regions
+  guide    "hair", "cloth", "heavy", "ribbon" or a dictionary: the locks follow a guide in 3D instead of turning by themselves (masses.py). It is the
+           way for long hair, skirts, coats and cloaks: the masses go together, only the tips part"""
 import os
 
 import numpy as np
 from scipy import ndimage as ndi
 
-KEYS = {"name", "kind", "mask", "image", "strands", "most", "late", "bend", "shade", "behind", "swing", "damping", "gain", "tones"}
+KEYS = {"name", "kind", "mask", "image", "strands", "most", "late", "bend", "shade", "behind", "swing", "damping", "gain", "tones", "guide"}
 
 
 def _curve(points, n=48):
@@ -72,7 +74,7 @@ class Lock:
     def __init__(self, line, own):
         self.p, self.length = _curve(line)
         self.own, self.u = own, np.linspace(0, 1, len(self.p))
-        self.angle = np.zeros(96)
+        self.angle, self.guided, self.open = np.zeros(96), None, (0., 0.)
 
     def place(self, full, area, pad, below=None):
         """cuts its own piece of the drawing and learns, for every pixel, which point of the centre line carries it"""
@@ -110,6 +112,9 @@ class Lock:
 
     def field(self, t):
         """displacement of every pixel of the box"""
+        if self.guided is not None:
+            from .masses import field
+            return field(self, t, self.open[0] * (1 - self.side) + self.open[1] * self.side)
         n = len(self.angle)
         a = np.interp(np.mod((t - self.late * self.u) * n, n), np.arange(n + 1), np.r_[self.angle, self.angle[:1]]) * self.u ** (self.bend - 1)
         c, s = np.cos(a), np.sin(a)
@@ -167,6 +172,13 @@ class Strands:
         if not (m * full[..., 3] > .5).any():
             raise no("la maschera non copre niente del disegno")
         self.locks = [Lock(q["line"], q) for q in rows]
+        self.guide = None
+        if spec.get("guide"):
+            from .masses import settings
+            self.guide = settings(spec["guide"], self.name)                              # says at once what is wrong
+        for q in self.locks:
+            lo, hi = min(v.p[-1, 0] for v in self.locks), max(v.p[-1, 0] for v in self.locks)
+            q.side = (q.p[-1, 0] - lo) / max(hi - lo, 1)
         self.shape = img.shape
 
     def cut(self, img, m):
@@ -184,31 +196,48 @@ class Strands:
         colour[..., 3] = 1
         for j, q in enumerate(self.locks):
             q.place(piece, own & (lab == j), int(np.ceil(reach)) + 5, None if self.src is not None else (whole, solid))
+        if self.guide:                                                                 # one cloth, led by many guides: near a border both lead, so it never cracks
+            soft = max(3., .011 * self.shape[0])
+            near = [np.exp(-(ndi.distance_transform_edt(~(own & (lab == j))) / soft) ** 2).astype(np.float32) for j in range(len(self.locks))]
+            total = np.maximum(sum(near), 1e-3)
+            for q, w in zip(self.locks, near):
+                q.weight = (w / total)[q.box]
+            below = None if self.src is not None else whole * ((ndi.distance_transform_edt(~own) < reach) & solid)[..., None]
+            self.sheet = piece, below
         self.own, self.depth, self.colour = own & solid, ndi.distance_transform_edt(solid if self.src is None else own), colour
         ys, xs = np.nonzero(own)
         self.box = np.s_[max(0, ys.min() - 12):ys.max() + 13, max(0, xs.min() - 12):xs.max() + 13]
         self.src = self.m = None
 
     def most(self, q):
-        return q.own.get("most", self.s.get("most", .06 * q.length))
+        return q.own.get("most", self.s.get("most", (.09 if self.guide else .06) * q.length))
 
     def drive(self, path):
         from .follow import spring
         far = np.zeros(self.shape[:2], np.float32)
+        if self.guide:
+            from .masses import Guide
+            Guide(self.locks, self.s["guide"], self.back is False, self.shape[0], self.name).drive(path)
         for j, q in enumerate(self.locks):
             vary = lambda k, by: 1 + by * np.sin(j * k + 1)  # noqa: E731               repeatable, never two alike
-            z = spring(path(*q.p[0]), self.s.get("swing", 1.6) * vary(2.4, .15), self.s.get("damping", .3)) * self.s.get("gain", 2.)
-            q.swing(z, self.most(q) * (1 if "most" in q.own else vary(3.1, .2)), q.own.get("late", self.s.get("late", .2) * vary(1.7, .3)),
-                    q.own.get("bend", self.s.get("bend", 2.)))
+            if not self.guide:
+                z = spring(path(*q.p[0]), self.s.get("swing", 1.6) * vary(2.4, .15), self.s.get("damping", .3)) * self.s.get("gain", 2.)
+                q.swing(z, self.most(q) * (1 if "most" in q.own else vary(3.1, .2)), q.own.get("late", self.s.get("late", .2) * vary(1.7, .3)),
+                        q.own.get("bend", self.s.get("bend", 2.)))
             for t in np.arange(0, 1, 1 / 12):
                 far[q.box] = np.maximum(far[q.box], np.hypot(*q.field(t)) * (q.img[..., 3] > .1))
         inside = np.clip((self.depth - 1.15 * far - 1) / 2, 0, 1) * self.own              # shows only where no lock will ever leave air
         self.under = self.colour * ndi.gaussian_filter(inside.astype(np.float32), .7)[..., None]
         return self
 
-    def at(self, t):
+    def at(self, t, thighs=None):
         from .walk import _over
+        if self.guide and self.guide["legs"] and thighs is not None:
+            for q in self.locks:
+                q.open = tuple(self.guide["legs"] * q.length * v for v in sorted(thighs))
         out = self.under.copy()
+        if self.guide:
+            return self._guided(t, out)
         now = [(q.box, *q.at(t)) for q in self.locks]
         for box, _, more in now:
             if more is not None:
@@ -219,6 +248,25 @@ class Strands:
         crack = ndi.binary_closing(a, iterations=6) & self.own[self.box]
         dark = self.colour[self.box] * crack[..., None]
         out[self.box] = _over(dark, out[self.box])
+        return out
+
+    def _guided(self, t, out):
+        from .walk import _over, _sample
+        k = int(np.ceil(max(self.most(q) for q in self.locks) + max(abs(v) for q in self.locks for v in q.open)))
+        box = np.s_[max(0, self.box[0].start - k):min(self.shape[0], self.box[0].stop + k), max(0, self.box[1].start - k):min(self.shape[1], self.box[1].stop + k)]
+        move = np.zeros((2, *self.shape[:2]), np.float32)
+        for q in self.locks:
+            for i, d in enumerate(q.field(t)):
+                move[i][q.box] += d * q.weight
+        y, x = np.mgrid[box].astype(np.float32)
+        px, py = x - move[0][box], y - move[1][box]
+        for _ in range(5):
+            v = [ndi.map_coordinates(d, [py, px], order=1, mode="nearest") for d in move]
+            px, py = x - v[0], y - v[1]
+        sheet, below = self.sheet
+        if below is not None:
+            out[box] = _over(out[box], _sample(below, px, py) * self.own[box][..., None])
+        out[box] = _over(out[box], _sample(sheet, px, py))
         return out
 
     def amount(self):

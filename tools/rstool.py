@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import importlib
 
-_MODULES = ("assets details posecard closeups walkmatch follow outpaint related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
+_MODULES = ("assets details posecard closeups walkmatch follow masses outpaint related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
             "loading manual plan platforms playthrough progress project qa rawframe recipe release report review style regia text theme timing "
             "symmetry transcribe usage video voice voiceref voiceseg walls widescreen work").split()
 
@@ -537,6 +537,17 @@ def main(argv=None):
     x = sg.add_parser("pack-small", help="versione lontana di un personaggio, ricavata dai disegni grandi approvati")
     x.add_argument("spec", help="JSON {groups: [{name, frames: [{raw, big}]}]}"); x.add_argument("--drawings", required=True, help="cartella dei disegni piccoli")
     x.add_argument("--out", required=True, help="remaster/gfx/spr"); x.set_defaults(fn=lambda a: out(_friendly(framepack.small, a.spec, a.drawings, a.out)))
+    x = sg.add_parser("masses", help="capelli e vestiti mossi da una guida 3D: completa il disegno dove il corpo lo copre, controlla il movimento (skill hair-and-cloth)")
+    ms = x.add_subparsers(dest="step", required=True)
+    y = ms.add_parser("blank", help="immagine per il modello: la parte sciolta approvata, con una tinta piatta dove il corpo la copriva")
+    y.add_argument("drawing"); y.add_argument("covered", help="PNG della stessa misura, bianco dove manca"); y.add_argument("--out", required=True); y.add_argument("--size", type=int, default=704)
+    y.add_argument("--what", default="long loose hair", help='in inglese: "an empty long raincoat", "a pleated skirt"...'); y.add_argument("--parts", default="wavy locks", help='"heavy folds"...')
+    y.set_defaults(fn=lambda a: out(_friendly(masses.blank, a.drawing, a.covered, a.out, a.size, a.what, a.parts)))
+    y = ms.add_parser("join", help="mette la parte ridisegnata solo dove mancava, con i colori di quella approvata")
+    y.add_argument("job", help="il .json scritto da blank"); y.add_argument("new"); y.add_argument("--out", required=True); y.add_argument("--shade", type=float, default=.9)
+    y.set_defaults(fn=lambda a: out(_friendly(masses.join, a.job, a.new, a.out, a.shade)))
+    y = ms.add_parser("check", help="radice ferma, niente che si allunga, niente strappi, punte che si muovono davvero; foglio da guardare")
+    y.add_argument("spec", help="lo stesso file di gfx walk"); y.add_argument("--out"); y.set_defaults(fn=lambda a: out(_friendly(masses.check, a.spec, a.out)))
     x = sg.add_parser("follow", help="capelli, gonne, mantelli e pance che seguono il corpo in ritardo, su disegni senza scheletro (dentro gfx walk basta `follow` nella vista)")
     x.add_argument("spec", help="references/seguito.example.json")
     x.add_argument("--out", required=True)

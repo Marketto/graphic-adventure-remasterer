@@ -92,7 +92,7 @@ Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/remaster-orchestrator-ese
 Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/remaster-orchestrator-fase-2-motore.md` quando lanci i pacchetti del motore (`engine-*`, `framerate`). Nessun asset va nel gioco senza un motore agganciato e provato.
 
 ## Fase 3 — Asset (pacchetti paralleli, anche insieme alla Fase 2)
-- `graphics-artist` → skill `hd-graphics` (fondali, sprite, UI, font HD, filmati);
+- `graphics-artist` → skill `hd-graphics` (fondali, sprite, UI, font HD, filmati) e `hair-and-cloth` (capelli e vestiti in movimento);
 - `widescreen-planner` → skill `widescreen` (estensioni; **cancello**: galleria di conferma);
 - `localizer` → skill `localization` (testi corretti, traduzioni, font con glifi);
 - `audio-engineer` → skill `audio-remaster` (fase 1: normalizzazione per gruppo; fase 2: mix);

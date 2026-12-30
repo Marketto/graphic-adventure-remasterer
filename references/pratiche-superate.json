@@ -8,5 +8,5 @@
  {"id": "fotogramma-per-fotogramma", "areas": ["personaggi"], "any": ["(ogni|un) fotogramma[^.\\n]{0,40}(generat|ridisegnat)", "frame by frame"],
   "why": "ogni fotogramma viene diverso dal precedente", "instead": "scheletro sui disegni approvati: `gfx walk`"},
  {"id": "capelli-elastici", "areas": ["personaggi"], "any": ["\"locks\"\\s*:"],
-  "why": "la chioma si deforma come gelatina", "instead": "`kind: strands`"}
+  "why": "la chioma si deforma come gelatina", "instead": "`kind: strands` con `guide`: skills/hair-and-cloth"}
 ]}

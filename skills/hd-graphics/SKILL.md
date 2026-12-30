@@ -75,8 +75,8 @@ ridisegnato: non è la consegna. Mai un fotogramma generato alla volta: si diseg
 - **Camminate e altre animazioni ridisegnate**: non si genera ogni fotogramma. `gfx walk` piega lungo le ossa i disegni approvati, con
   **un solo movimento 3D per tutte le direzioni**, a quanti fotogrammi servono. Procedura:
   `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/hd-graphics-animazioni.md`; misure e lezioni: `conoscenza/grafica/16-animazioni-con-lo-scheletro.md`.
-- **Né rigida né di gelatina**: il busto è un solido in 3D (petto, bacino e testa rigidi, vita e collo che si piegano), mai un disegno stirato; capelli lunghi in ciocche rigide (`strands`),
-  vestiti che seguono in ritardo (`follow`). Tutte le tecniche di movimento sono nella tabella in testa a `hd-graphics-animazioni.md`: per ogni personaggio si passano una per una. Si giudica in movimento.
+- **Né rigida né di gelatina**: il busto è un solido in 3D (petto, bacino e testa rigidi, vita e collo che si piegano), mai un disegno stirato; **capelli e vestiti sciolti con la skill `hair-and-cloth`**
+  (guida 3D sotto, disegno approvato sopra). Tutte le tecniche di movimento sono nella tabella in testa a `hd-graphics-animazioni.md`: per ogni personaggio si passano una per una. Si giudica in movimento.
 - Prima l'uso: solo i fotogrammi che il gioco carica (`usage scan` o `dumpall` del driver); spesso
   la maggior parte di quelli senza HD sta in file mai caricati.
 - Pipeline deterministica (`gfx sprites`): contorno smussato, inchiostro, colori fuori sagoma, PNG con alpha. Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/hd-graphics-pipeline-sprite.md` se il risultato ha
