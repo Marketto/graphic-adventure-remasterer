@@ -589,6 +589,27 @@ public:
 				}
 				TS_ASSERT_EQUALS(px(out, (4 + 20) * 2 + 1, 0) == kInk, depth == 3);
 			}
+			// water: two colours change place, the picture stays and only its brightness moves
+			comp.setPalette(pal, 0, 256);
+			memset(bb.getPixels(), 40, 20);
+			comp.setBackground("room", bb, pal, 0, 0, true);
+			for (int turned = 0; turned < 2; turned++) {
+				byte now[768];
+				memcpy(now, pal, 768);
+				if (turned) {
+					memcpy(now + 40 * 3, pal + 90 * 3, 3);
+					memcpy(now + 90 * 3, pal + 40 * 3, 3);
+				}
+				comp.setPalette(now, 0, 256);
+				comp.beginScene(20, 1);
+				comp.tickActors(true, true);
+				comp.setFluidTime(256);
+				const uint32 c = px(comp.compose(bb, 0, 0), 30, 0);
+				if (!turned)
+					TS_ASSERT_EQUALS(c, kGround);
+				if (turned)
+					TS_ASSERT_EQUALS((c >> 16) & 0xff, (uint32)(0x80 * ((90 + 24) * 256 / (40 + 24)) >> 8));
+			}
 			// a scene cut in a shape on black, painted whole in HD: in a fade the parts that were black go with the others
 			pal[7 * 3] = pal[7 * 3 + 1] = pal[7 * 3 + 2] = 0;
 			comp.setPalette(pal, 0, 256);

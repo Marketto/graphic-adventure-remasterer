@@ -172,6 +172,28 @@ void Compositor::computeModes(const byte *ref, byte *mode, uint16 *factor) const
 	}
 }
 
+/**
+ * Water, neon signs: the game turns the colours of a few entries of the palette. The picture keeps its drawing and its light, and each
+ * place changes as much as its colour does
+ */
+void Compositor::findCycles() {
+	const int kSoft = 24;			// added to both, or the dark components would jump
+	for (int i = 0; i < 256; i++) {
+		if (_mode[i] != kLowRes)
+			continue;
+		const byte *now = _curPal + i * 3, *was = _bgPal + i * 3;
+		bool turned = false;
+		for (int k = 0; k < 256 && !turned; k++)
+			turned = k != i && !memcmp(_bgPal + k * 3, now, 3);
+		if (!turned)
+			continue;
+		for (int c = 0; c < 3; c++)
+			_cycle[i][c] = (now[c] + kSoft) * 256 / (was[c] + kSoft);
+		_mode[i] = kCycle;
+		_factor[i] = i;
+	}
+}
+
 void Compositor::resampleTo(const Graphics::Surface &src, int srcScale, Graphics::Surface &dst) const {
 	// area average (alpha weighted) from srcScale x to _scale x; src and dst are ARGB
 	const int S = _scale;
@@ -1097,6 +1119,10 @@ uint32 Compositor::hdPixel(uint32 argb, byte mode, uint16 factor) const {
 	} else if (mode == kGray) {
 		int v = MIN(255, (MAX(r, MAX(g, b)) * factor) >> 8);
 		r = g = b = v;
+	} else if (mode == kCycle) {
+		r = MIN(255, (r * _cycle[factor][0]) >> 8);
+		g = MIN(255, (g * _cycle[factor][1]) >> 8);
+		b = MIN(255, (b * _cycle[factor][2]) >> 8);
 	}
 	return _fmt.RGBToColor(r, g, b);
 }
@@ -1203,6 +1229,7 @@ const Graphics::Surface &Compositor::compose(const Graphics::Surface &bb, int sc
 				_factor[i] = _wideFactor;
 			}
 		}
+		findCycles();
 		for (uint i = 1; i < _slots.size(); i++)
 			spriteModes(_slots[i]);
 	}

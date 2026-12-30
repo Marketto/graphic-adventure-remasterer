@@ -165,7 +165,7 @@ public:
 	Common::Point toScreen(const Common::Point &p) const;
 
 private:
-	enum Mode { kSame = 0, kFade = 1, kGray = 2, kLowRes = 3 };
+	enum Mode { kSame = 0, kFade = 1, kGray = 2, kLowRes = 3, kCycle = 4 };	// kCycle: only for the background, factor is the colour
 	struct Sprite {
 		Common::Array<uint32> px;	// ARGB at _scale
 		int w = 0, h = 0;
@@ -237,6 +237,8 @@ private:
 	byte _curPal[768];
 	uint32 _palPixel[256];
 	byte _mode[256];
+	uint16 _cycle[256][3];			// kCycle: how each component changes, 256 = as it was
+	void findCycles();
 	uint16 _factor[256];
 	bool _modesDirty = true;
 	bool _palSet = false;

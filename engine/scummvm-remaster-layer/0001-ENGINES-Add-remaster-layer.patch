@@ -32,6 +32,7 @@ Engine independent helper for remastering 8-bit adventure engines:
 - People and vehicles outside the original picture: drawn in the side
   areas, coming in from the edge of the wide view and going out of it,
   behind what covers the border of the scene (setCover)
+- Palettes that turn (water, signs) move the HD drawing
 - Keys (frameKey, textKey) compatible with the graphic-adventure-remasterer tools
 - Recorded music (music/<name>.ogg) with its own repeat points (loops.tsv);
   the toggle key also goes back to the original music
@@ -43,17 +44,17 @@ Assisted-by: Claude:claude-opus-5-6
  engines/module.mk               |    5 +
  engines/remaster/assetpack.cpp  |  359 ++++++++
  engines/remaster/assetpack.h    |  146 +++
- engines/remaster/compositor.cpp | 1468 +++++++++++++++++++++++++++++++
- engines/remaster/compositor.h   |  354 ++++++++
+ engines/remaster/compositor.cpp | 1495 +++++++++++++++++++++++++++++++
+ engines/remaster/compositor.h   |  356 ++++++++
  engines/remaster/keys.cpp       |   77 ++
  engines/remaster/keys.h         |   45 +
  engines/remaster/layer.cpp      |  452 ++++++++++
  engines/remaster/layer.h        |  203 +++++
  engines/remaster/playdriver.cpp |  200 +++++
  engines/remaster/playdriver.h   |   86 ++
- test/graphics/remaster.h        |  823 +++++++++++++++++
+ test/graphics/remaster.h        |  844 +++++++++++++++++
  test/module.mk                  |    6 +-
- 13 files changed, 4222 insertions(+), 2 deletions(-)
+ 13 files changed, 4272 insertions(+), 2 deletions(-)
  create mode 100644 engines/remaster/assetpack.cpp
  create mode 100644 engines/remaster/assetpack.h
  create mode 100644 engines/remaster/compositor.cpp
@@ -597,10 +598,10 @@ index 00000000..7481e331
 +#endif
 diff --git a/engines/remaster/compositor.cpp b/engines/remaster/compositor.cpp
 new file mode 100644
-index 00000000..41ef7c3f
+index 00000000..5dd033fb
 --- /dev/null
 +++ b/engines/remaster/compositor.cpp
-@@ -0,0 +1,1468 @@
+@@ -0,0 +1,1495 @@
 +/* ScummVM - Graphic Adventure Engine
 + *
 + * ScummVM is the legal property of its developers, whose names
@@ -772,6 +773,28 @@ index 00000000..41ef7c3f
 +			continue;
 +		}
 +		mode[i] = kLowRes;
++	}
++}
++
++/**
++ * Water, neon signs: the game turns the colours of a few entries of the palette. The picture keeps its drawing and its light, and each
++ * place changes as much as its colour does
++ */
++void Compositor::findCycles() {
++	const int kSoft = 24;			// added to both, or the dark components would jump
++	for (int i = 0; i < 256; i++) {
++		if (_mode[i] != kLowRes)
++			continue;
++		const byte *now = _curPal + i * 3, *was = _bgPal + i * 3;
++		bool turned = false;
++		for (int k = 0; k < 256 && !turned; k++)
++			turned = k != i && !memcmp(_bgPal + k * 3, now, 3);
++		if (!turned)
++			continue;
++		for (int c = 0; c < 3; c++)
++			_cycle[i][c] = (now[c] + kSoft) * 256 / (was[c] + kSoft);
++		_mode[i] = kCycle;
++		_factor[i] = i;
 +	}
 +}
 +
@@ -1700,6 +1723,10 @@ index 00000000..41ef7c3f
 +	} else if (mode == kGray) {
 +		int v = MIN(255, (MAX(r, MAX(g, b)) * factor) >> 8);
 +		r = g = b = v;
++	} else if (mode == kCycle) {
++		r = MIN(255, (r * _cycle[factor][0]) >> 8);
++		g = MIN(255, (g * _cycle[factor][1]) >> 8);
++		b = MIN(255, (b * _cycle[factor][2]) >> 8);
 +	}
 +	return _fmt.RGBToColor(r, g, b);
 +}
@@ -1806,6 +1833,7 @@ index 00000000..41ef7c3f
 +				_factor[i] = _wideFactor;
 +			}
 +		}
++		findCycles();
 +		for (uint i = 1; i < _slots.size(); i++)
 +			spriteModes(_slots[i]);
 +	}
@@ -2071,10 +2099,10 @@ index 00000000..41ef7c3f
 +} // End of namespace Remaster
 diff --git a/engines/remaster/compositor.h b/engines/remaster/compositor.h
 new file mode 100644
-index 00000000..7662ecf4
+index 00000000..5a71d830
 --- /dev/null
 +++ b/engines/remaster/compositor.h
-@@ -0,0 +1,354 @@
+@@ -0,0 +1,356 @@
 +/* ScummVM - Graphic Adventure Engine
 + *
 + * ScummVM is the legal property of its developers, whose names
@@ -2242,7 +2270,7 @@ index 00000000..7662ecf4
 +	Common::Point toScreen(const Common::Point &p) const;
 +
 +private:
-+	enum Mode { kSame = 0, kFade = 1, kGray = 2, kLowRes = 3 };
++	enum Mode { kSame = 0, kFade = 1, kGray = 2, kLowRes = 3, kCycle = 4 };	// kCycle: only for the background, factor is the colour
 +	struct Sprite {
 +		Common::Array<uint32> px;	// ARGB at _scale
 +		int w = 0, h = 0;
@@ -2314,6 +2342,8 @@ index 00000000..7662ecf4
 +	byte _curPal[768];
 +	uint32 _palPixel[256];
 +	byte _mode[256];
++	uint16 _cycle[256][3];			// kCycle: how each component changes, 256 = as it was
++	void findCycles();
 +	uint16 _factor[256];
 +	bool _modesDirty = true;
 +	bool _palSet = false;
@@ -3530,10 +3560,10 @@ index 00000000..97d15e20
 +#endif
 diff --git a/test/graphics/remaster.h b/test/graphics/remaster.h
 new file mode 100644
-index 00000000..6e37e055
+index 00000000..a6297216
 --- /dev/null
 +++ b/test/graphics/remaster.h
-@@ -0,0 +1,823 @@
+@@ -0,0 +1,844 @@
 +#include <cxxtest/TestSuite.h>
 +
 +#include "common/config-manager.h"
@@ -4124,6 +4154,27 @@ index 00000000..6e37e055
 +					out = comp.compose(bb, 0, 0);
 +				}
 +				TS_ASSERT_EQUALS(px(out, (4 + 20) * 2 + 1, 0) == kInk, depth == 3);
++			}
++			// water: two colours change place, the picture stays and only its brightness moves
++			comp.setPalette(pal, 0, 256);
++			memset(bb.getPixels(), 40, 20);
++			comp.setBackground("room", bb, pal, 0, 0, true);
++			for (int turned = 0; turned < 2; turned++) {
++				byte now[768];
++				memcpy(now, pal, 768);
++				if (turned) {
++					memcpy(now + 40 * 3, pal + 90 * 3, 3);
++					memcpy(now + 90 * 3, pal + 40 * 3, 3);
++				}
++				comp.setPalette(now, 0, 256);
++				comp.beginScene(20, 1);
++				comp.tickActors(true, true);
++				comp.setFluidTime(256);
++				const uint32 c = px(comp.compose(bb, 0, 0), 30, 0);
++				if (!turned)
++					TS_ASSERT_EQUALS(c, kGround);
++				if (turned)
++					TS_ASSERT_EQUALS((c >> 16) & 0xff, (uint32)(0x80 * ((90 + 24) * 256 / (40 + 24)) >> 8));
 +			}
 +			// a scene cut in a shape on black, painted whole in HD: in a fade the parts that were black go with the others
 +			pal[7 * 3] = pal[7 * 3 + 1] = pal[7 * 3 + 2] = 0;
