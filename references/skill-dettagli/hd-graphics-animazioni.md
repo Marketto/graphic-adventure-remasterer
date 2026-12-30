@@ -23,6 +23,9 @@ Tutte partono dai disegni approvati e non generano fotogrammi. **Per ogni person
 | Pose senza scheletro (fronte e spalle a due pose, pose speciali) | capelli, S e inclinazione sulla posa ferma | `gfx follow` |
 | Versione lontana, travestimento | derivate dai disegni animati, stesse fasi | `gfx pack-small`, stesso movimento |
 
+**Verso della torsione**, se il movimento non viene da `gfx walk` (un modello 3D fatto a parte): a passo aperto l'anca avanti è quella della gamba avanti, la spalla indietro è quella del braccio indietro. Si stampa la posizione di
+anca e spalla vicine accanto a piede e braccio: con un segno sbagliato le due torsioni si annullano e il busto sembra un asse, anche con angoli giusti.
+
 **Controllo del busto**: si guarda il ciclo in movimento, a velocità vera, e si cercano due difetti opposti. **Asse**: petto e bacino girano insieme. **Gelatina o foglio**: qualcosa si allunga,
 si schiaccia o ondeggia. Il secondo è peggiore. Mai correggere un busto rigido deformando il disegno: si aumenta la rotazione (`turn`), non l'elasticità.
 

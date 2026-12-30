@@ -1,0 +1,10 @@
+{
+  "_nota": "Bozza per `widescreen mirror`, esempio inventato: scena 320x200, 80 colonne per lato. Coordinate della scena: x sotto 0 = banda sinistra, oltre 320 = banda destra. Si disegna nell'ordine dell'elenco, prima ciò che sta lontano. axis = centro dell'edificio (`widescreen axis`); area = la parte mancante, fino a dove l'edificio FINISCE; scale > 1 se quel lato è più vicino a chi guarda; at = dove cade l'asse nella copia, se l'edificio gemello sta altrove; once = cose uniche che non si ripetono. colour = [r, g, b] oppure [x, y], il colore letto lì nella scena.",
+  "sky": [210, 90],
+  "ground": {"y": 176, "colour": [200, 190]},
+  "parts": [
+    {"area": [[-46, 38], [0, 30], [0, 180], [-46, 178]], "axis": 62.5, "scale": 1.1, "once": [[118, 120, 130, 150]]},
+    {"line": [[0, 30], [-46, 38], [-46, 178]], "colour": [40, 36, 34], "width": 1.5},
+    {"area": [[320, 60], [352, 54], [352, 182], [320, 180]], "colour": [300, 110]}
+  ]
+}
