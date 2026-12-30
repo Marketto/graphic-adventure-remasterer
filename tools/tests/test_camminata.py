@@ -97,6 +97,21 @@ def test_facing_views_use_depth(puppet):
     assert low[0] - low[1] >= 2
 
 
+def test_hands_on_the_hips_and_bare_legs(puppet, tmp_path):
+    """arms that do not swing stay with the trunk, and under a bare leg the shoe leaves no gap"""
+    s = json.load(open(puppet))
+    for v in ("front", "back"):
+        for k in ("arm_left", "arm_right"):
+            s["views"][v].pop(k)
+        s["views"][v].update(lap=4, sole=False)
+    p = os.path.join(os.path.dirname(str(puppet)), "hips.json")
+    json.dump(s, open(p, "w"))
+    v = walk.load(p)[0]
+    for k in ("front", "back"):
+        f = v[k](0.)
+        assert f[..., 3].max() > .9 and np.abs(f - v[k](1.)).max() < 1e-3
+
+
 def test_a_limb_can_be_its_own_picture_and_long_shoes_are_not_cut(puppet, tmp_path):
     s = json.loads(puppet.read_text())
     im = Image.new("RGBA", (120, 176))

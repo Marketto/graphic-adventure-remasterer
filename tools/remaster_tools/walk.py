@@ -414,7 +414,9 @@ class Profile:
 
 
 class Facing:
-    """front (depth = 1) or back (depth = -1). Every limb is read row by row, with the length and the width it has in depth"""
+    """front (depth = 1) or back (depth = -1). Every limb is read row by row, with the length and the width it has in depth.
+    Without `arm_left` and `arm_right` the arms do not swing (hands on the hips, something carried): they are drawn with the trunk and turn with it.
+    `sole: false`: shoes with a heel, whose sole is not seen; `lap`: how much of the shoe goes on under a bare leg (cut the leg along the edge of the shoe)"""
 
     def __init__(self, spec, base, motion, low, low_height):
         self.m, self.s, self.low, self.low_height = motion, spec, low, low_height
@@ -425,14 +427,18 @@ class Facing:
         self.d = 1 if spec["facing"] == "front" else -1
         h, w = img.shape[:2]
         self.y, self.x = np.mgrid[0:h, 0:w].astype(float)
-        mk = {k: _mask(img.shape, spec[k]["mask"]) for k in ("arm_left", "arm_right", "leg_left", "leg_right")}
+        self.swing = "arm_left" in spec or "arm_right" in spec
+        mk = {k: _mask(img.shape, spec[k]["mask"]) if k in spec else np.zeros(img.shape[:2], np.float32) for k in ("arm_left", "arm_right", "leg_left", "leg_right")}
         arms = np.maximum(mk["arm_left"], mk["arm_right"])
         solid, n = img[..., 3] > .5, max(1, int(13 * self.u))               # as wide as the shoulders may open
         cut = ndi.binary_dilation(arms > .5, iterations=3) & ndi.binary_dilation((arms <= .5) & solid, iterations=5)
         self.part = {k: _crumbs(img * mk[k][..., None], cut, 5 * self.u) for k in ("arm_left", "arm_right")}
         for k in ("leg_left", "leg_right"):
             self.part[k] = _whole(img * (mk[k] * (1 - arms))[..., None])
-            self.part[k + "_shoe"] = img * (_mask(img.shape, spec[k]["shoe"]) * (1 - mk[k]))[..., None]
+            leg, lap = mk[k], int(spec.get("lap", 0) * self.u)
+            if lap:                                                                # bare legs: the shoe goes on under the skin, or a gap opens when they move apart
+                leg = ndi.minimum_filter(leg, 2 * lap + 1)
+            self.part[k + "_shoe"] = img * (_mask(img.shape, spec[k]["shoe"]) * (1 - leg))[..., None]
         self.body = _whole(img * ((1 - arms) * np.clip(spec["crotch"] + 1.5 - self.y, 0, 1))[..., None])
         edge = ndi.binary_dilation((arms > .5) & solid, iterations=n) & ndi.binary_dilation((arms <= .5) & solid, iterations=n)
         edge &= solid & (self.y < spec["waist"] - 30 * self.u)
@@ -443,6 +449,9 @@ class Facing:
         self.follow = follow.Follow(self.body, spec.get("follow", []), base).drive(self._path)
         limb = self.part["arm_left"] + self.part["arm_right"]                       # behind the armpit goes on the arm: never a hole, nor a smear of shirt
         paint = (limb[..., 3] > .9) & (limb[..., :3].max(2) > 70)
+        if not paint.any():
+            self.under = np.zeros(self.shape, np.float32)
+            return
         at = ndi.distance_transform_edt(~paint, return_distances=False, return_indices=True)
         self.under = np.dstack([ndi.gaussian_filter(limb[..., :3][tuple(at)], (3 * self.u, 3 * self.u, 0)) * .8 * e, e])
 
@@ -482,7 +491,7 @@ class Facing:
         o = _sample(self.part[name + "_shoe"], x0 + (self.x - x1) / (size * nx), y0 + (self.y - y1) / (size * q))
         o[..., :3] *= 1 - .1 * back
         length = 84 * u * size * (np.sin(-p) - .07 * np.cos(p))
-        if self.d < 0 and length > 24 * u:                                    # heel up, seen from behind: that is the sole
+        if self.d < 0 and length > 24 * u and self.s.get("sole") is not False:                                    # heel up, seen from behind: that is the sole
             o = self._sole(x1, y1, size * u, length, p, self.s.get("sole", [176, 178, 186]))
         return o
 
@@ -537,6 +546,8 @@ class Facing:
             behind = float(self.d * (1.3 * np.sin(np.radians(a)) + np.sin(np.radians(b))) < 0)
             o, y1, size, z = self._limb(k, [a, b], (j[0][0], j[1][0] + (track - j[2][0]) * .45, track), behind)
             legs.append((z, _over(self._shoe(k, track, y1, size, f, behind), o)))
+            if not self.swing:
+                continue
             k = "arm_" + name
             a, b, h = m.arm_angles(ph)
             ahead = np.clip((np.sin(np.radians(a)) + np.sin(np.radians(b))) * .8, -1, 1)

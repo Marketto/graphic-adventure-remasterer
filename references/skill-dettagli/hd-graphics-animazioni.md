@@ -37,7 +37,11 @@ si schiaccia o ondeggia. Il secondo è peggiore. Mai correggere un busto rigido 
    - **Destra e sinistra non sono sempre speculari**: ciuffo su un occhio, benda, cicatrice. Si guardano i fotogrammi delle due direzioni; se sono diversi la sinistra ha
      disegni suoi (`faces: left`). Conviene partire dal disegno approvato specchiato e far cambiare al modello solo la parte diversa, ingrandita: se riparte da zero copia la vista di fronte.
    - Il corpo senza braccia si ottiene chiedendo al modello la stessa figura "con le braccia dietro la schiena": completa da solo il vestito che il braccio copriva.
-   - Quando di fronte e di spalle i fotogrammi sono due e le braccia non oscillano (mani sui fianchi), bastano due pose ridisegnate: lo scheletro serve di lato.
+   - **Di fronte e di spalle anche se i fotogrammi originali sono due**: due pose bastano per fermarsi, non per 24 pose intermedie. Braccia che non oscillano (mani sui fianchi, un oggetto portato):
+     si tolgono `arm_left` e `arm_right` e restano disegnate col busto, che ruota comunque. Basta il disegno della posa ferma: niente generazioni.
+   - **Gambe nude**: la maschera della gamba segue il bordo della scarpa (il tratto d'inchiostro nasconde la giuntura) e `lap` 8 fa continuare la scarpa sotto la pelle, se no si apre una riga vuota. Tacchi: `sole: false`.
+   - `track`: metà distanza tra i piedi. 27 è il passo normale; 15 è la passerella, coi piedi quasi in fila. Si legge dai fotogrammi originali, non si sceglie a gusto.
+   - Un costume diverso sullo stesso corpo riusa le stesse maschere, spostate: si misura lo scarto tra le due sagome dalla vita in giù.
 3. **Descrivi le viste** in `camminata.json` (`references/camminata.example.json`): maschera e articolazioni di ogni arto. Le maschere seguono la linea
    d'inchiostro tra arto e corpo; in alternativa l'arto si prepara come immagine a parte (`"image"` dentro `leg` o `arm`), completato dove era coperto; la maschera della gamba sale sotto la maglia, così la giuntura resta coperta.
 3b. **Ciò che il corpo si trascina dietro** (`follow` nella vista, oppure `gfx follow` per le pose senza scheletro; esempio `references/seguito.example.json`). Obbligatorio per ogni personaggio:
