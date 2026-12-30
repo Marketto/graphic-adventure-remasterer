@@ -1,6 +1,7 @@
 """Report of a remaster: sections, revisions, marks of the user, page. Pictures made here."""
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -207,3 +208,98 @@ def test_a_note_alone_is_read_and_not_approved_in_silence(data, tmp_path):
                       {"id": "review", "data": {"round": 1, "seen": {"oggetti--lamp": 1, "oggetti--door": 1}}}])
     assert got["comments"] == [{"id": "oggetti--lamp", "name": "lamp", "note": "più scura?"}] and not got["to_fix"]
     assert {i["id"]: i["state"] for i in r.section(d, "oggetti")["items"]} == {"lamp": "ready", "door": "approved"}
+
+
+ASK = {"question": "Quale lampada?", "options": [{"id": "ok", "label": "Questa", "then": "ok"}, {"id": "no", "label": "Da rifare", "then": "fix"}, {"id": "b", "label": "Prova la rossa"}]}
+
+
+def test_a_decision_is_taken_on_the_page(data, tmp_path):
+    d = r.load(data)
+    a = pic(tmp_path / "a.png", "red")
+    r.merge(d, "oggetti", [{"id": "lamp", "name": "Lampada", "after": a, "ask": ASK}])
+    lamp = lambda: r.section(d, "oggetti")["items"][0]  # noqa: E731
+    say = lambda c, rev=1, **k: r.notes(d, [{"id": "oggetti--lamp", "data": {"choice": c, "rev": rev, **k}}])  # noqa: E731
+    assert [q["id"] for q in r.questions(d)] == ["oggetti--lamp"] and "Quale lampada?" in r.table(d)
+    got = r.notes(d, [{"id": "review", "data": {"round": 1, "seen": {"oggetti--lamp": 1}}}])
+    assert got["still_to_look_at"] == ["oggetti--lamp"] and lamp()["state"] == "ready"      # silence is not an answer
+    got = say("no", text="più alta")
+    assert lamp()["state"] == "fix" and got["to_fix"][0]["asked"] == "Da rifare · più alta" and got["answers"][0]["choice"] == "no"
+    say("ok")
+    assert lamp()["state"] == "approved" and r.questions(d) == []
+    say("b")
+    assert lamp()["state"] == "ready" and lamp()["answer"]["label"] == "Prova la rossa"
+    say("")
+    assert "answer" not in lamp() and say("", text="boh")["comments"][0]["note"] == "boh"
+    r.set_ask(d, "oggetti", "lamp", {**ASK, "question": "E adesso?"})
+    say("ok")                                                           # given to the question before
+    assert r.questions(d) and lamp()["state"] == "ready"
+    say("ok", rev=2)
+    assert lamp()["state"] == "approved"
+    pic(tmp_path / "a.png", "blue")
+    r.merge(d, "oggetti", [{"id": "lamp", "name": "Lampada", "after": a}])
+    assert "ask" not in lamp() and "answer" not in lamp() and lamp()["state"] == "ready"
+
+
+@pytest.mark.parametrize("ask", [{"question": "", "options": ASK["options"]}, {"question": "X", "options": ASK["options"][:1]},
+                                 {"question": "X", "options": [{"id": "a", "label": "A"}, {"id": "a", "label": "B"}]},
+                                 {"question": "X", "options": [{"id": "a", "label": "A", "then": "boh"}, {"id": "b", "label": "B"}]}])
+def test_a_question_without_real_answers_is_refused(data, tmp_path, ask):
+    d = r.load(data)
+    with pytest.raises(ValueError):
+        r.merge(d, "oggetti", [{"id": "lamp", "name": "Lampada", "after": pic(tmp_path / "a.png", "red"), "ask": ask}])
+
+
+def test_an_animation_moves_beside_the_original(data, tmp_path):
+    d = r.load(data)
+    new = [pic(tmp_path / f"n{k}.png", (k * 50, 0, 0), (60, 90)) for k in range(4)]
+    old = [pic(tmp_path / f"o{k}.png", (0, k * 90, 0), (12, 18)) for k in range(2)]
+    item = {"id": "walk", "name": "Camminata", "anim": {"after": new, "before": old, "ms": 800}, "ask": ASK}
+    r.merge(d, "protagonisti", [item])
+    r.save(d, data)
+    out = str(tmp_path / "pagina")
+    assert r.build(data, out)["questions"][0]["name"] == "Camminata"
+    j = json.load(open(os.path.join(out, "data.json"), encoding="utf-8"))
+    it = next(s for s in j["sections"] if s["id"] == "protagonisti")["items"][0]
+    assert (len(it["anim"]["after"]), len(it["anim"]["before"]), it["ms"]) == (4, 2, 800)
+    assert it["after"] == it["anim"]["after"][0] and it["before"] == it["anim"]["before"][0]
+    f, _, _, x, y, w, h = it["anim"]["before"][1]
+    assert Image.open(os.path.join(out, f)).convert("RGB").getpixel((x + 3, y + 3)) == (0, 90, 0)
+    pic(tmp_path / "n3.png", "white", (60, 90))
+    assert r.merge(d, "protagonisti", [item]) == ["walk"]               # one frame changed: a new revision
+    pic(tmp_path / "n3.png", "white", (61, 90))
+    r.save(d, data)
+    with pytest.raises(ValueError):
+        r.build(data, out)
+
+
+def test_ask_from_the_command_line(tmp_path):
+    run = lambda *a: subprocess.run([sys.executable, RSTOOL, "report", *a], cwd=tmp_path, capture_output=True, text=True)  # noqa: E731
+    run("init", "--title", "Prova")
+    pic(tmp_path / "x.png", "green")
+    (tmp_path / "i.json").write_text(json.dumps([{"id": "x", "name": "X", "anim": {"after": ["x.png", "x.png"]}}]))
+    assert run("items", "oggetti", "i.json").returncode == 0
+    q = run("ask", "oggetti", "x", "--question", "Va bene?", "--option", "si|Sì|ok", "--option", "no|No|fix|dimmi che cosa cambiare")
+    assert q.returncode == 0, q.stderr
+    assert "Va bene?" in run("questions").stdout and run("build").returncode == 0
+    assert run("ask", "oggetti", "x", "--question", "Va bene?", "--option", "si|Sì").returncode != 0
+    assert run("ask", "oggetti", "x", "--clear").returncode == 0 and "Va bene?" not in run("questions").stdout
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="serve node")
+def test_the_script_of_the_page_can_be_read(data, tmp_path):
+    r.build(data, str(tmp_path / "pagina"))
+    page = (tmp_path / "pagina" / "index.html").read_text(encoding="utf-8")
+    (tmp_path / "p.mjs").write_text(page.rsplit("<script>", 1)[1].split("</script>")[0], encoding="utf-8")
+    q = subprocess.run(["node", "--check", str(tmp_path / "p.mjs")], capture_output=True, text=True)
+    assert q.returncode == 0, q.stderr
+
+
+def test_a_cut_out_figure_gets_a_light_ground(data, tmp_path):
+    d = r.load(data)
+    Image.new("RGBA", (30, 40), (0, 0, 0, 0)).save(tmp_path / "f.png")
+    r.merge(d, "oggetti", [{"id": "fig", "name": "Figura", "after": str(tmp_path / "f.png")}, {"id": "box", "name": "Scatola", "after": pic(tmp_path / "b.png", "red")}])
+    r.save(d, data)
+    r.build(data, str(tmp_path / "pagina"))
+    j = json.load(open(tmp_path / "pagina" / "data.json", encoding="utf-8"))
+    fig, box = next(s for s in j["sections"] if s["id"] == "oggetti")["items"]
+    assert fig["cut"] and "cut" not in box and len(fig["after"]) == 7

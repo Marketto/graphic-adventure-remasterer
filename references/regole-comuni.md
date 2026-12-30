@@ -10,7 +10,7 @@ Valgono per tutte le skill e gli agenti. Le skill le richiamano con una riga e n
    - Ogni spesa si registra con `project spend`.
 3. **Motore e contenuto separati.** Nel motore vanno solo meccanismi generici: nessuna eccezione per una stanza, una battuta o un oggetto. Le correzioni stanno nei file della patch. I file originali non si toccano.
 4. **Stile da preservare.** Alfabeti finti, accenti e parlate dei personaggi, gag nei testi e refusi voluti non si correggono.
-5. **Scelte dell'utente su una pagina.** Tra più varianti l'utente sceglie da una pagina locale (`rstool.py review choose`, o la galleria specifica dell'area come `review gallery` per il 16:9): variante, "altro" o nota per ogni voce, poi incolla in chat il messaggio pronto.
+5. **Scelte dell'utente su una pagina.** Tra più varianti l'utente sceglie dal report (regola 17; se non si può pubblicare, da una pagina locale: `rstool.py review choose`, o la galleria specifica dell'area come `review gallery` per il 16:9): variante, "altro" o nota per ogni voce, poi incolla in chat il messaggio pronto.
    - Si propone senza sostituire: l'originale o la versione di prima restano tra le scelte.
 6. **Chi parla davvero.** Ritratto mostrato, personaggi giocabili, genere ed età della voce: `voice speaker-audit` prima di ogni lotto.
 7. **Repository.**
@@ -39,6 +39,8 @@ Valgono per tutte le skill e gli agenti. Le skill le richiamano con una riga e n
     zona e descrizione nei testi originali: se il gioco lo nomina, vale quello, anche contro una scelta fatta a occhio.
 17. **Un report solo, e l'utente segnala solo ciò che non va.** Con le prove nasce il report del progetto (skill
     `remaster-report`); ogni avanzamento ne cambia i dati, non la pagina. Ciò che è solo ingrandito si chiama "ingrandito".
+    **Ogni giudizio si chiede lì**, in qualunque fase e anche per un prototipo solo: scelte da toccare (`report ask`), cursore con l'originale, note. Mai una
+    domanda in chat con immagini o video sciolti. Se il report non c'è ancora, si crea in quel momento.
 18. **I colori di un disegno sono quelli della stanza in cui si vede.** Se uno stesso disegno compare in più stanze, si usa la
     tavolozza di quella normale, non di una schermata speciale citata per prima, e si guarda un foglio di tutti i disegni.
 19. **Prima si guarda l'originale, poi si disegna, poi si riconfronta.** Mani, occhi, bocca, oggetti tenuti, scritte: si annotano prima e si

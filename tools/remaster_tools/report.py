@@ -8,6 +8,10 @@ Section: {id, title, glyph, goal, unit, counts {state: n}, items [...]}. Things 
 only counted (hundreds of frames) go in `counts`. Item: {id, name, group, state, note, before, after, audio, n, rev, made}.
 `made`: what was done to it, in words ("Ridisegnato", "Ingrandito ×3"): the page writes it on every item and counts it.
 The user marks only what is wrong. A mark is tied to the revision it was put on: when the item changes, it is answered.
+`ask` {question, options [{id, label, hint, then}]}: a decision the user takes on the page, looking at the thing itself. `then` says
+what the answer means: "ok" approves the item, "fix" sends it back, nothing just records the choice.
+`before_name`: what the picture on the other side of the slider is, when it is not the original ("Versione attuale").
+`anim` {after [frames], before [frames], ms}: the item moves, original and new in step; `ms` is the length of the whole cycle.
 """
 import datetime as _dt
 import hashlib
@@ -215,6 +219,48 @@ def made(item):
     return list(item.get("done") or []) or (["Ingrandito"] if item["state"] == "enlarged" else ["Originale"] if item["state"] == "todo" else [])
 
 
+def check_ask(ask):
+    """a question with at least two answers, each with its own id"""
+    opts = (ask or {}).get("options") or []
+    if not (ask.get("question") or "").strip() or len(opts) < 2:
+        raise ValueError("una domanda vuole il testo e almeno due risposte")
+    ids = [o.get("id", "") for o in opts]
+    if len(set(ids)) < len(ids) or not all(_ID.fullmatch(i) for i in ids) or not all((o.get("label") or "").strip() for o in opts):
+        raise ValueError("ogni risposta vuole un id diverso (minuscole, cifre e trattini) e un testo")
+    if {o.get("then") for o in opts} - {None, "ok", "fix"}:
+        raise ValueError("`then` è «ok» (approva), «fix» (da correggere) o manca (si registra e basta)")
+    return ask
+
+
+def set_ask(data, sid, iid, ask):
+    """puts a question on an item already in the report; None takes it away. A new question has no answer yet"""
+    it = next((i for i in section(data, sid)["items"] if i["id"] == iid), None)
+    if it is None:
+        raise ValueError(f"voce sconosciuta: {iid}")
+    if ask is None:
+        it.pop("ask", None)
+        it.pop("answer", None)
+    elif check_ask(ask) != it.get("ask"):
+        it["ask"] = ask
+        _ask_again(it)
+    return it
+
+
+def _ask_again(it):
+    """the marks on the page are tied to the revision: a new question is a new revision, or an old answer would fit it"""
+    it["rev"] += 1
+    it.pop("answer", None)
+    it.pop("asked", None)
+    if it["state"] in ("approved", "fix"):
+        it["state"] = "ready"
+
+
+def questions(data):
+    """decisions still waiting for the user: they are taken on the page, never in words in the chat"""
+    return [{"id": f"{s['id']}--{i['id']}", "name": i["name"], "question": i["ask"]["question"]}
+            for s in data["sections"] for i in s["items"] if i.get("ask") and not i.get("answer")]
+
+
 def set_section(data, sid, goal=None, note=None, counts=None, title=None, steps=None):
     s = section(data, sid)
     if steps is not None:
@@ -234,8 +280,7 @@ def set_section(data, sid, goal=None, note=None, counts=None, title=None, steps=
 
 def _digest(base, item):
     h = hashlib.sha1()
-    for k in ("after", "audio"):
-        p = item.get(k)
+    for p in [item.get("after"), item.get("audio"), *((item.get("anim") or {}).get("after") or [])]:
         if p:
             with open(p if os.path.isabs(p) else os.path.join(base, p), "rb") as f:
                 h.update(f.read())
@@ -252,6 +297,10 @@ def merge(data, sid, items, base="."):
             raise ValueError(f"id non valido: {new.get('id')!r} (minuscole, cifre e trattini)")
         if new.get("state", "ready") not in STATES:
             raise ValueError(f"{new['id']}: stato sconosciuto {new['state']!r}")
+        if new.get("ask"):
+            check_ask(new["ask"])
+        if new.get("anim") and not new["anim"].get("after"):
+            raise ValueError(f"{new['id']}: un'animazione vuole i fotogrammi nuovi (anim.after)")
         old = have.get(new["id"])
         it = {**(old or {"rev": (s.get("gone") or {}).get(new["id"], 0)}), **new}
         dig = _digest(base, it)
@@ -261,11 +310,16 @@ def merge(data, sid, items, base="."):
             it["done"] = new.get("done", [])        # another picture has to go through every step again
             it.pop("asked", None)
             it.pop("held", None)
+            it.pop("answer", None)
+            if "ask" not in new:                        # the question was about the old picture
+                it.pop("ask", None)
             if "made" not in new:                       # what was said of the old picture is not true of this one
                 it.pop("made", None)
             if not it["done"]:
                 it.pop("done")
             changed.append(it["id"])
+        elif it.get("ask") and it["ask"] != old.get("ask"):
+            _ask_again(it)
         elif old.get("state") in ("approved", "fix") and new.get("state") in ("ready", "enlarged"):
             it["state"] = old["state"]              # same picture as before: the judgement stays
         it["digest"] = dig
@@ -295,14 +349,33 @@ def remove(data, sid, ids):
 def notes(data, docs):
     """marks of the user, as read from the database of the page: [{id, data {bad, tags, text, rev, at}}] plus
     `review` {round, seen {id: rev}, at} when the review is finished: then what was on the page, in that very revision, and
-    without a mark or a note is approved. What the page had not shown, or has changed since, still waits. Returns what to correct."""
+    without a mark or a note is approved. What the page had not shown, or has changed since, still waits. `choice` is the answer to the
+    question of an item, and counts at once; a question without an answer is never approved in silence. Returns what to correct."""
     items = {f"{s['id']}--{i['id']}": i for s in data["sections"] for i in s["items"]}
     review = next((d.get("data") or {} for d in docs if d["id"] == "review" and (d.get("data") or {}).get("round") == data["round"]), None)
-    todo, waiting, comments = [], [], []
+    todo, waiting, comments, answers = [], [], [], []
     for d in docs:
         it, v = items.get(d["id"]), d.get("data") or {}
         if it is None or v.get("rev") != it["rev"]:
             continue                                # put on an older picture: already answered
+        opt = next((o for o in (it.get("ask") or {}).get("options", []) if o["id"] == v.get("choice")), None)
+        if it.get("ask"):
+            text = (v.get("text") or "").strip()
+            was = it.pop("answer", None)
+            if it["state"] == "fix" or was and it["state"] == "approved":
+                it["state"] = "ready"               # the answer can change until the picture does
+                it.pop("asked", None)
+            if opt:
+                it["answer"] = {"choice": opt["id"], "label": opt["label"], **({"text": text} if text else {})}
+                answers.append({"id": d["id"], "name": it["name"], "question": it["ask"]["question"], **it["answer"]})
+                if opt.get("then") == "fix":
+                    it["state"], it["asked"] = "fix", " · ".join(x for x in (opt["label"], text) if x)
+                    todo.append({"id": d["id"], "name": it["name"], "asked": it["asked"]})
+                elif opt.get("then") == "ok" and it["state"] in ("ready", "enlarged"):
+                    it["state"] = "approved"
+            elif text:
+                comments.append({"id": d["id"], "name": it["name"], "note": text})
+            continue
         if not v.get("bad"):
             if (v.get("text") or "").strip():       # a note without the mark: to be read, and never approved in silence
                 comments.append({"id": d["id"], "name": it["name"], "note": v["text"].strip()})
@@ -316,13 +389,16 @@ def notes(data, docs):
     if review is not None:
         seen = review.get("seen") or {}
         for k, it in items.items():
-            if it["state"] in ("ready", "enlarged"):    # an enlargement nobody complains about is good enough
+            if it.get("ask"):
+                if not it.get("answer"):
+                    waiting.append(k)
+            elif it["state"] in ("ready", "enlarged"):    # an enlargement nobody complains about is good enough
                 if seen.get(k) == it["rev"] and k not in {c["id"] for c in comments}:
                     it["state"] = "approved"
                 else:
                     waiting.append(k)
         data["round"] += 1
-    return {"to_fix": todo, "comments": comments, "review_closed": review is not None, "still_to_look_at": waiting}
+    return {"answers": answers, "to_fix": todo, "comments": comments, "review_closed": review is not None, "still_to_look_at": waiting}
 
 
 def totals(s):
@@ -345,7 +421,15 @@ def table(data):
     for s in data["sections"]:
         c = totals(s)
         rows.append(f"| {s['title']} | {percent(c)}% | " + (", ".join(f"{v} {COUNTED[k]}" for k, v in c.items()) or "—") + " |")
+    ask = questions(data)
+    if ask:
+        rows += ["", "Da decidere nel report: " + "; ".join(f"{q['name']}: {q['question']}" for q in ask)]
     return "\n".join(rows)
+
+
+def _picture(p):
+    im = Image.open(p)
+    return im.convert("RGBA" if im.mode in ("RGBA", "LA", "P") and im.convert("RGBA").getextrema()[3][0] < 255 else "RGB")
 
 
 class _Sheets:
@@ -373,7 +457,7 @@ class _Sheets:
         return self._put(self.sheets[-1], self.sheets[-1]["rows"][0], im)
 
     def _put(self, sh, row, im):
-        cell = [self.sheets.index(sh), row["x"], row["y"], im.width, im.height]
+        cell = [self.sheets.index(sh), row["x"], row["y"], im.width, im.height, im.mode == "RGBA"]
         sh["put"].append((im, row["x"], row["y"]))
         row["x"] += im.width + 2
         self.cells.append(cell)
@@ -394,7 +478,7 @@ class _Sheets:
             os.replace(tmp, os.path.join(self.folder, name))
             sh["file"] = {"f": f"media/{name}", "w": w, "h": h}
         # a cell becomes [file, sheet width, sheet height, x, y, w, h]
-        return [[self.sheets[c[0]]["file"]["f"], self.sheets[c[0]]["file"]["w"], self.sheets[c[0]]["file"]["h"], *c[1:]] for c in self.cells]
+        return [[self.sheets[c[0]]["file"]["f"], self.sheets[c[0]]["file"]["w"], self.sheets[c[0]]["file"]["h"], *c[1:5]] for c in self.cells]
 
 
 def build(path, folder, base=None):
@@ -413,21 +497,35 @@ def build(path, folder, base=None):
         news, olds = _Sheets(media, s["id"]), _Sheets(media, s["id"] + "-orig")
         rows, where, tally = [], [], {}
         for it in s["items"]:
-            r = {k: it[k] for k in ("id", "name", "group", "state", "note", "asked", "rev", "n", "square") if it.get(k) not in (None, "")}
+            r = {k: it[k] for k in ("id", "name", "group", "state", "note", "asked", "rev", "n", "square", "before_name") if it.get(k) not in (None, "")}
             slot = {}
             for k, sheet in (("after", news), ("before", olds)):
                 if it.get(k):
-                    im = Image.open(at(it[k]))
-                    im = im.convert("RGBA" if im.mode in ("RGBA", "LA", "P") and "A" in im.convert("RGBA").getbands()
-                                    and im.convert("RGBA").getextrema()[3][0] < 255 else "RGB")
+                    im = _picture(at(it[k]))
                     slot[k] = len(sheet.cells)
                     sheet.add(im, lossless=k == "before")
+                frames = [_picture(at(p)) for p in (it.get("anim") or {}).get(k) or []]
+                if len({f.size for f in frames}) > 1:
+                    raise ValueError(f"{it['id']}: i fotogrammi di anim.{k} hanno misure diverse: vanno sulla stessa tela, con i piedi nello stesso punto")
+                if frames:
+                    slot["f" + k] = range(len(sheet.cells), len(sheet.cells) + len(frames))
+                    for f in frames:
+                        sheet.add(f, lossless=k == "before")
+                    slot.setdefault(k, slot["f" + k][0])
             if it.get("audio"):
                 with open(at(it["audio"]), "rb") as f:
                     name = f"{s['id']}-{it['id']}-{hashlib.sha1(f.read()).hexdigest()[:8]}{os.path.splitext(it['audio'])[1].lower()}"
                 shutil.copyfile(at(it["audio"]), os.path.join(media, name))
                 r["audio"] = f"media/{name}"
                 used.add(name)
+            if "after" in slot and news.cells[slot["after"]][5]:
+                r["cut"] = True                         # a cut-out figure: its black outline needs a light ground
+            if it.get("ask"):
+                r["ask"] = it["ask"]
+                if it.get("answer"):
+                    r["answer"] = it["answer"]["choice"]
+            if it.get("anim"):
+                r["ms"] = it["anim"].get("ms", 1000)
             r["made"] = made(it)
             for m in r["made"]:
                 tally[m] = tally.get(m, 0) + it.get("n", 1)
@@ -438,8 +536,12 @@ def build(path, folder, base=None):
         cells = {"after": news.write(), "before": olds.write()}
         for r, slot in zip(rows, where):
             for k, i in slot.items():
-                r[k] = cells[k][i]
-                used.add(os.path.basename(cells[k][i][0]))
+                got = cells[k.removeprefix("f")]
+                if k in cells:
+                    r[k] = got[i]
+                else:
+                    r.setdefault("anim", {})[k[1:]] = [got[j] for j in i]
+                used.update(os.path.basename(got[j][0]) for j in (i if k not in cells else [i]))
         c = totals(s)
         out["sections"].append({**{k: s.get(k, "") for k in ("id", "title", "glyph", "goal", "note", "unit")}, "counts": c, "percent": percent(c), "made": tally, "items": rows})
     out["pages"] = pages(out["sections"])
@@ -468,7 +570,7 @@ def build(path, folder, base=None):
     seen = os.path.join(folder, ".published.json")
     old = load(seen) if os.path.exists(seen) else {}
     res = {"folder": os.path.abspath(folder), "publish": [r for r in now if old.get(r) != now[r]], "remove": [r for r in old if r not in now],
-           "bytes": sum(os.path.getsize(os.path.join(folder, r)) for r in now)}
+           "bytes": sum(os.path.getsize(os.path.join(folder, r)) for r in now), "questions": questions(data)}
     with open(os.path.join(folder, ".next.json"), "w", encoding="utf-8") as f:
         json.dump(now, f)
     return res

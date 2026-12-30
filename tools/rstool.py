@@ -1041,8 +1041,13 @@ def main(argv=None):
     x.add_argument("--steps", nargs="*", help="passaggi obbligatori: una voce a cui ne manca uno (campo `done`) resta in corso")
     x.set_defaults(fn=cmd_report_set)
     x = sg.add_parser("items", help="aggiunge o aggiorna gli elementi di una sezione da un JSON"); rep(x)
-    x.add_argument("section"); x.add_argument("items", help="[{id, name, group, state, note, before, after, audio, n, done [passaggi fatti]}], percorsi relativi al JSON")
+    x.add_argument("section"); x.add_argument("items", help="[{id, name, group, state, note, before, after, audio, n, done [passaggi fatti], ask {question, options}, anim {after [], before [], ms}}], percorsi relativi al JSON")
     x.set_defaults(fn=cmd_report_items)
+    x = sg.add_parser("ask", help="mette su una voce una domanda con risposte da toccare; la decisione si prende sulla pagina"); rep(x)
+    x.add_argument("section"); x.add_argument("id"); x.add_argument("--question"); x.add_argument("--clear", action="store_true", help="toglie la domanda")
+    x.add_argument("--option", action="append", default=[], metavar="ID|TESTO[|ok|fix[|SPIEGAZIONE]]", help="una per risposta: ok approva la voce, fix la rimanda in lavorazione")
+    x.set_defaults(fn=cmd_report_ask)
+    x = sg.add_parser("questions", help="decisioni che aspettano ancora l'utente"); rep(x); x.set_defaults(fn=lambda a: out(report.questions(report.load(a.data))))
     x = sg.add_parser("remove", help="toglie voci che non fanno più parte della sezione"); rep(x)
     x.add_argument("section"); x.add_argument("ids", nargs="+"); x.set_defaults(fn=cmd_report_remove)
     x = sg.add_parser("notes", help="segnalazioni dell'utente lette dal database della pagina"); rep(x)
@@ -1309,10 +1314,14 @@ def cmd_report_set(a):
 def cmd_report_items(a):
     data, items = report.load(a.data), _json(a.items)
     root, here = os.path.dirname(os.path.abspath(a.data)), os.path.dirname(os.path.abspath(a.items))
+    rel = lambda p: os.path.relpath(p if os.path.isabs(p) else os.path.join(here, p), root)  # noqa: E731
     for i in items:
         for k in ("before", "after", "audio"):
             if i.get(k):
-                i[k] = os.path.relpath(i[k] if os.path.isabs(i[k]) else os.path.join(here, i[k]), root)
+                i[k] = rel(i[k])
+        for k in ("before", "after"):
+            if (i.get("anim") or {}).get(k):
+                i["anim"][k] = [rel(p) for p in i["anim"][k]]
     changed = _friendly(report.merge, data, a.section, items, root)
     report.save(data, a.data)
     out({"changed": len(changed), "ids": changed[:20], "counts": report.totals(report.section(data, a.section))})
@@ -1323,6 +1332,16 @@ def cmd_report_change(a, change):
     done = _friendly(change, data)
     report.save(data, a.data)
     out({"done": done})
+
+
+def cmd_report_ask(a):
+    data, opts = report.load(a.data), []
+    for o in a.option:
+        v = [x.strip() for x in o.split("|", 3)] + [""] * 3
+        opts.append({k: x for k, x in zip(("id", "label", "then", "hint"), v) if x})
+    it = _friendly(report.set_ask, data, a.section, a.id, None if a.clear else {"question": a.question or "", "options": opts})
+    report.save(data, a.data)
+    out({"id": it["id"], "ask": it.get("ask")})
 
 
 def cmd_report_remove(a):
