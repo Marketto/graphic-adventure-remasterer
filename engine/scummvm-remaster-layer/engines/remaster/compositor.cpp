@@ -177,7 +177,7 @@ void Compositor::computeModes(const byte *ref, byte *mode, uint16 *factor) const
  * place changes as much as its colour does
  */
 void Compositor::findCycles() {
-	const int kSoft = 24;			// added to both, or the dark components would jump
+	const int kSoft = 96;			// added to both: a component that is almost missing would jump, and the hue with it
 	for (int i = 0; i < 256; i++) {
 		if (_mode[i] != kLowRes)
 			continue;

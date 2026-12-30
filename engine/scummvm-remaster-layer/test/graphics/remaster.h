@@ -608,7 +608,7 @@ public:
 				if (!turned)
 					TS_ASSERT_EQUALS(c, kGround);
 				if (turned)
-					TS_ASSERT_EQUALS((c >> 16) & 0xff, (uint32)(0x80 * ((90 + 24) * 256 / (40 + 24)) >> 8));
+					TS_ASSERT_EQUALS((c >> 16) & 0xff, (uint32)(0x80 * ((90 + 96) * 256 / (40 + 96)) >> 8));
 			}
 			// a scene cut in a shape on black, painted whole in HD: in a fade the parts that were black go with the others
 			pal[7 * 3] = pal[7 * 3 + 1] = pal[7 * 3 + 2] = 0;
