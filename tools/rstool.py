@@ -16,7 +16,7 @@ import importlib
 
 _MODULES = ("assets details posecard closeups walkmatch follow outpaint related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
             "loading manual plan platforms playthrough progress project qa rawframe recipe release report review style regia text theme timing "
-            "transcribe usage video voice voiceref voiceseg walls widescreen work").split()
+            "symmetry transcribe usage video voice voiceref voiceseg walls widescreen work").split()
 
 
 class _Lazy:
@@ -159,6 +159,12 @@ def cmd_wide_joints(a):
             rows.append(_friendly(walls.joints, p, src, a.side, a.warn))
     rows.sort(key=lambda r: -max(r["left"] or 0, r["right"] or 0))
     out({"checked": len(rows), "to_look_at": [r for r in rows if r["look"]], "all": rows})
+
+
+def cmd_wide_axis(a):
+    from PIL import Image
+    with Image.open(a.img) as im:
+        out(_friendly(symmetry.axis, im.convert("RGB"), [int(v) for v in a.box.split(",")]))
 
 
 def cmd_wide_vanish(a):
@@ -692,6 +698,13 @@ def main(argv=None):
     x.add_argument("src"); x.add_argument("--out", required=True); x.add_argument("--side", type=int, required=True, help="pixel per lato, alla scala dell'immagine")
     x.add_argument("--size", help="LxA a cui lavora il modello, multipli di 16"); x.add_argument("--vignette", action="store_true", help="stanza a riquadro su nero: si dipinge anche il nero")
     x.set_defaults(fn=lambda a: out(_friendly(outpaint.canvas, a.src, a.out, a.side, [int(v) for v in a.size.split("x")] if a.size else None, a.vignette)))
+    x = sg.add_parser("axis", help="il centro di un edificio tagliato dal bordo, misurato su porta, insegna o finestre")
+    x.add_argument("img"); x.add_argument("--box", required=True, help="x0,y0,x1,y1 sulla parte simmetrica che si vede"); x.set_defaults(fn=cmd_wide_axis)
+    x = sg.add_parser("mirror", help="bozza larga: ogni edificio tagliato si completa rispetto al SUO asse e finisce, poi cielo e terra (la rifinisce il modello)")
+    x.add_argument("src"); x.add_argument("--out", required=True); x.add_argument("--side", type=int, required=True)
+    x.add_argument("--spec", required=True, help="JSON o file: references/simmetria.example.json"); x.add_argument("--size", help="LxA a cui lavora il modello")
+    x.set_defaults(fn=lambda a: out(_friendly(symmetry.mirror, a.src, a.out, a.side, json.load(open(a.spec, encoding="utf-8")) if os.path.exists(a.spec) else json.loads(a.spec),
+                                              [int(v) for v in a.size.split("x")] if a.size else None)))
     x = sg.add_parser("repeat", help="strade, recinti, file di colonne: continua ciò che la scena già ripete, dritto e senza inventare (niente modello)")
     x.add_argument("src"); x.add_argument("--out", required=True); x.add_argument("--side", type=int, required=True)
     x.add_argument("--bands", required=True, help='JSON o file: [{"rows": [y0,y1], "inside": [x0,x1], "period": n, "from": x, "sky": true}]; senza period si misura')

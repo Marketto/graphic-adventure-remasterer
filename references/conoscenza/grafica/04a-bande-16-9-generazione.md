@@ -21,6 +21,21 @@ se il gioco era concepito per un monitor che li allungava: si decide da data di 
 piattaforma di destinazione, monitor dell'epoca e origine dell'arte (disegnata su quel monitor o
 digitalizzata a pixel quadrati), e si verifica guardando oggetti tondi affiancati.
 
+## Edifici tagliati dal bordo: prima il centro, poi la metà mancante
+Richiesta dell'utente, 30/12/2026, dopo una piazza in cui il modello aveva allungato due palazzi fino al bordo inventando finestre e vetri: «prima identificare il centro di ogni edificio
+che va completato, poi completarlo in modo speculare». Un edificio tagliato quasi sempre mostra già il suo centro: quindi si sa anche dove **finisce**.
+1. **Elenco**: gli edifici tagliati, uno per uno. Ognuno ha il suo asse; mai un asse solo per tutta la scena.
+2. **Asse**: `widescreen axis <scena> --box …` sulla parte con porta, insegna, tettoia o finestre. Ciò che si ripete (finestre, schermi in fila) dà più candidati alla stessa distanza: vince quello che
+   coincide con la porta o con il centro della tettoia. Punteggio sotto 0,3: si controlla a occhio.
+3. **Fine dell'edificio**: il contorno visibile ribaltato sull'asse. Il lato più vicino a chi guarda si allarga (`scale` 1,05-1,15). Oltre la fine: cielo e terra, non altri palazzi.
+4. **Bozza**: `widescreen mirror <scena> --side N --spec simmetria.json --size LxA` (`references/simmetria.example.json`). Ribalta i pixel veri; `once` toglie ciò che è unico (insegne, cassette, persone).
+   Reticoli e cornici che al bordo non combaciano si tracciano con `line`: devono partire dai punti in cui la linea vera esce dal quadro. In prospettiva una cornice prosegue con la **sua** pendenza e finisce alla
+   larghezza simmetrica: si ribalta la larghezza, non la fuga.
+5. **Gemelli**: se la facciata intera è simmetrica (due torri, due ali), dall'altro lato va la copia dell'ala che si vede (`axis`, `at`, `scale`), non una inventata.
+6. **Si guarda la bozza**, poi il modello la rifinisce tutta insieme, con la scena al centro; `widescreen merge` e `joints` come sempre. La descrizione dice che l'edificio finisce.
+Non vale per pareti di stanze e strade in fuga: lì `vanish` e `wall`. Oggetti tagliati dal bordo (un monitor, un tavolino) seguono la stessa idea: prima che cos'è e com'è fatto, poi la forma completa disegnata in
+geometria nella bozza; lasciati al modello diventano un oggetto diverso.
+
 ## LaMa direttamente sull'HD (scartato)
 Lavorando sull'HD, LaMa (big-lama TorchScript, ~200 MB) produce bande molto sfocate.
 
