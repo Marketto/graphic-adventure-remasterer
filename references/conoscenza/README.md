@@ -13,6 +13,7 @@ Regole trasversali: `../regole-comuni.md`. Se una nota e una skill divergono, la
 | | `25` partita completa, varianti, originale emulato, telefono, audio, memoria e valgrind | QA di tutto il gioco |
 | | `26` caricamenti veloci e segnale di attesa nello stile del gioco | stanze lente, web, telefono |
 | | `27` completamento dei giochi nel motore, in tabella e in pagina; codice del motore per autore | "a che punto siamo?", rapporti |
+| | `28` lavoro fatto una volta sola: ordine delle decisioni, cosa rifare davvero, pochi token | prima di ogni lotto |
 | | `19` camera, veicoli e navigazione · `20` effetti di scena, dissolvenze, filtri · `21` contenuti tagliati (extended) · `22` launcher e salvataggi nel cloud | funzioni avanzate |
 | `grafica/` | `01` ambiente · `02` upscaler · `03` sfondi · `04a-d` bande 16:9 (generazione, prima con il modello locale, controlli, classificazione, proporzione dei pixel) | sfondi e 16:9 |
 | | `05` scritte e insegne · `06` sprite · `07` font · `08` sfondi alti · `09` revisione e costi · `10` controlli · `11` oggetti, icone, puntatori, animazioni · `12` riferimenti incrociati (zoom, ritratti, vestiti) · `13` coerenza tra pose · `14` scene ridisegnate e luci · `15` modello su misura (addestramento, pubblicazione) · `16` animazioni con lo scheletro (camminate) · `17` leggibilità di etichette e sottotitoli (colori, bordo, spazio tra lettere e righe) | sprite, testi, revisione |

@@ -14,9 +14,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import importlib
 
-_MODULES = ("assets details posecard closeups walkmatch outpaint related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
+_MODULES = ("assets details posecard closeups walkmatch follow outpaint related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
             "loading manual plan platforms playthrough progress project qa rawframe recipe release report review style regia text theme timing "
-            "transcribe usage video voice voiceref voiceseg widescreen").split()
+            "transcribe usage video voice voiceref voiceseg walls widescreen work").split()
 
 
 class _Lazy:
@@ -48,7 +48,20 @@ class _Lazy:
 globals().update({_n: _Lazy(_n) for _n in _MODULES})
 
 
+BRIEF = None     # --brief: the short answer on the screen, the whole one in this file
+
+
 def out(obj):
+    if BRIEF:
+        os.makedirs(os.path.dirname(BRIEF), exist_ok=True)
+        with open(BRIEF, "w", encoding="utf-8") as f:
+            json.dump(obj, f, ensure_ascii=False, indent=2)
+        full = json.dumps(obj, ensure_ascii=False)
+        short = json.dumps(work.brief(obj), ensure_ascii=False)
+        print(short if len(short) < len(full) else full)
+        if len(short) < len(full):
+            print(f"(tutto in {BRIEF})")
+        return
     print(json.dumps(obj, ensure_ascii=False, indent=2))
 
 
@@ -66,6 +79,12 @@ def _klein(path):
     return path
 
 
+def cmd_aspect_verify(a):
+    res = _friendly(lambda: platforms.aspect_verify(project.load("."), a.w, a.h, a.shots, a.engine))
+    out(res)
+    return 0 if res["ok"] else 1
+
+
 def cmd_aspect_auto(a):
     res = platforms.aspect_auto(a.platform, a.w, a.h, a.year, a.art, a.evidence, a.measure, a.sheet)
     if a.record:
@@ -74,6 +93,101 @@ def cmd_aspect_auto(a):
         project.save(data, a.workdir)
         res["recorded"] = project.path(a.workdir)
     out(res)
+
+
+def cmd_aspect_decide(a):
+    data = need_project(a.workdir)
+    pa = _friendly(lambda: platforms.decide_aspect(data, a.stretch, a.why))
+    project.save(data, a.workdir)
+    out(pa)
+
+
+def cmd_work_ready(a):
+    res = _friendly(work.ready, need_project(a.workdir), a.job)
+    out(res)
+    return 0 if res["ok"] else 1
+
+
+def cmd_work_sync(a):
+    res = _friendly(work.sync, need_project(a.workdir), a.workdir, a.fix)
+    out(res)
+    return 0 if res["ok"] else 1
+
+
+def cmd_wide_paths(a):
+    res = work.paths(a.logs, a.w)
+    for s in res.values():
+        s["words"] = work.path_words([k for k in s if k in ("left", "right")])
+    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
+    with open(a.out, "w", encoding="utf-8") as f:
+        json.dump(res, f, ensure_ascii=False, indent=1)
+    out({"out": a.out, "scenes": {k: {s: {"feet": q["feet"], "far": q["far"]} for s, q in v.items() if s != "words"} for k, v in res.items()}})
+
+
+def cmd_wide_status(a):
+    side = a.side if a.side is not None else widescreen.geometry(
+        a.w, a.h, _friendly(platforms.stretch_of, need_project(a.workdir)), _friendly(widescreen.parse_aspect, a.aspect))["left"]
+    out(work.wide_status(a.bg, side, a.scenes, a.fixed))
+
+
+def cmd_wide_joints(a):
+    rows = []
+    for p in a.wide:
+        n = os.path.basename(p).split(".")[0]
+        src = next((q for e in ("png", "webp", "jpg") for q in [os.path.join(a.src, f"{n}.{e}")] if os.path.exists(q)), None)
+        if src:
+            rows.append(_friendly(walls.joints, p, src, a.side, a.warn))
+    rows.sort(key=lambda r: -max(r["left"] or 0, r["right"] or 0))
+    out({"checked": len(rows), "to_look_at": [r for r in rows if r["look"]], "all": rows})
+
+
+def cmd_wide_vanish(a):
+    from PIL import Image
+    with Image.open(a.img) as im:
+        out(_friendly(walls.vanishing, im, [int(v) for v in a.box.split(",")]))
+
+
+def cmd_wide_turn(a):
+    import numpy as np
+    from PIL import Image
+    if a.index.endswith(".png"):
+        with Image.open(a.index) as im:
+            if im.mode not in ("P", "L"):
+                raise SystemExit("errore: serve l'immagine a 8 bit con la tavolozza del gioco, non quella a colori pieni")
+            ix = np.asarray(im)
+    else:
+        ix = np.fromfile(a.index, np.uint8).reshape(a.h, a.w)
+    colours = [v for c in a.colours.split(",") for v in range(int(c.split("-")[0]), int(c.split("-")[-1]) + 1)]
+    boxes = [[int(v) for v in b.split(",")] for b in a.box] if a.box else None
+    out(_friendly(outpaint.turn_map, ix, colours, a.wide, a.side, a.out, boxes=boxes, period=a.period))
+
+
+def cmd_wide_wall(a):
+    from PIL import Image, ImageOps
+    with Image.open(a.img) as im:
+        im = im.convert("RGB")
+        im = ImageOps.mirror(im) if a.mirror else im
+    s = json.load(open(a.spec, encoding="utf-8")) if os.path.exists(a.spec) else json.loads(a.spec)
+    w = _friendly(walls.wall, im.size, **s)
+    im.paste(w, (0, 0), w)
+    (ImageOps.mirror(im) if a.mirror else im).save(a.out)
+    out({"out": a.out, "size": list(im.size)})
+
+
+def cmd_review_sheet(a):
+    from PIL import Image, ImageOps
+    from remaster_tools import imaging
+    ims = []
+    for p in a.images:
+        with Image.open(p) as im:
+            im = im.convert("RGB")
+            if a.crop:
+                im = im.crop([int(v) for v in a.crop.split(",")])
+            ims.append(ImageOps.contain(im, (a.thumb, a.thumb)))
+    sheet = imaging.contact_sheet(ims, a.cols, a.thumb, [os.path.basename(p).split(".")[0] for p in a.images], max(i.height for i in ims))
+    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
+    sheet.save(a.out)
+    out({"out": a.out, "images": len(ims), "size": list(sheet.size)})
 
 
 def need_project(workdir):
@@ -217,7 +331,15 @@ def cmd_plan(a):
 def main(argv=None):
     p = argparse.ArgumentParser(prog="rstool", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--workdir", default=".", help="cartella del progetto (remaster.json)")
+    p.add_argument("--brief", action="store_true", help="risposta corta su una riga; quella intera in .tmp/rstool/ultima.json (per gli agenti: meno token)")
     g = p.add_subparsers(dest="group", required=True)
+
+    s = g.add_parser("work", help="lavoro fatto una volta sola: cosa decidere prima, cosa è fatto e non consegnato")
+    sg = s.add_subparsers(dest="action", required=True)
+    x = sg.add_parser("ready", help="prima di un lotto: decisioni ancora aperte (uscita 1 se ce ne sono)")
+    x.add_argument("job", choices=["draw", "widen", "animate", "voice"]); x.set_defaults(fn=cmd_work_ready)
+    x = sg.add_parser("sync", help="ciò che è stato fatto è arrivato dappertutto? (remaster.json, deliveries)")
+    x.add_argument("--fix", action="store_true", help="copia ciò che manca, se il formato è lo stesso"); x.set_defaults(fn=cmd_work_sync)
 
     s = g.add_parser("project", help="stato del progetto (remaster.json)")
     s.add_argument("action", choices=["init", "show", "set", "get", "decide", "phase", "missing", "next", "spend", "roadmap", "hooks"],
@@ -374,9 +496,20 @@ def main(argv=None):
     x = sg.add_parser("pack-frames", help="mette i fotogrammi ridisegnati nel pacchetto al posto degli originali, con sagoma propria e luce della scena")
     x.add_argument("spec", help="references/fotogrammi.example.json"); x.add_argument("--out", required=True, help="remaster/gfx/spr: l'indice esistente si aggiorna")
     x.set_defaults(fn=lambda a: out(_friendly(framepack.pack, a.spec, a.out)))
+    x = sg.add_parser("settle", help="oggetti fermi che fanno parte della scena (siepi, banchi, fontane): stessa luce del fondale nuovo, punte tagliate sfumate")
+    x.add_argument("sprite", help="disegno HD senza luce (RGBA)"); x.add_argument("--out", required=True)
+    x.add_argument("--flat", nargs="+", required=True, help="scena prima delle luci (una o più stanze)"); x.add_argument("--lit", nargs="+", required=True, help="la stessa, dopo")
+    x.add_argument("--at", required=True, help="x,y nel gioco, in pixel originali contati dal bordo dell'immagine"); x.add_argument("--scale", type=int, default=3)
+    x.add_argument("--trim", help="x0,x1: fuori sfuma"); x.add_argument("--bottom", type=float, help="riga dove sfuma in basso")
+    x.set_defaults(fn=lambda a: out(_friendly(lighting.settle, a.sprite, a.flat, a.lit, a.out, [int(v) for v in a.at.split(",")], a.scale,
+                                              [float(v) for v in a.trim.split(",")] if a.trim else None, a.bottom)))
     x = sg.add_parser("pack-small", help="versione lontana di un personaggio, ricavata dai disegni grandi approvati")
     x.add_argument("spec", help="JSON {groups: [{name, frames: [{raw, big}]}]}"); x.add_argument("--drawings", required=True, help="cartella dei disegni piccoli")
     x.add_argument("--out", required=True, help="remaster/gfx/spr"); x.set_defaults(fn=lambda a: out(_friendly(framepack.small, a.spec, a.drawings, a.out)))
+    x = sg.add_parser("follow", help="capelli, gonne, mantelli e pance che seguono il corpo in ritardo, su disegni senza scheletro (dentro gfx walk basta `follow` nella vista)")
+    x.add_argument("spec", help="references/seguito.example.json")
+    x.add_argument("--out", required=True)
+    x.set_defaults(fn=lambda a: out(_friendly(follow.still, a.spec, a.out)))
     x = sg.add_parser("walk-match", help="quale fase di `gfx walk` è ciascun fotogramma originale della camminata: stesso piede avanti, stesso passo")
     x.add_argument("phases", help="cartella delle fasi (gfx walk --frames 24)")
     x.add_argument("originals", nargs="+", help="fotogrammi .raw nell'ordine del passo, senza quello fermo")
@@ -408,7 +541,8 @@ def main(argv=None):
     x.add_argument("--out", help="read e audit: foglio da guardare; identity e faces: riferimento per il modello; recolour: disegno corretto")
     x.add_argument("--by", help="confirm: chi ha guardato")
     x.add_argument("--mark", nargs="*", default=[], help="recolour: segni troppo piccoli per il modello, x,y,diametro,#colore (un neo, un orecchino)")
-    x.set_defaults(fn=lambda a: out(_friendly(posecard.command, a.action, a.card, a.ids, a.out, a.by, a.mark)))
+    x.set_defaults(fn=lambda a: out(_friendly(lambda: (a.action == "prompt" and os.path.exists(project.FILE) and platforms.stretch_of(project.load(".")),
+                                                    posecard.command(a.action, a.card, a.ids, a.out, a.by, a.mark))[1])))
     x = sg.add_parser("closeups-find", help="cerca in tutto l'estratto i disegni più dettagliati di una figura: volti che parlano, primi piani, schermate")
     x.add_argument("figure", help="sprite originale (.raw o .png trasparente)"); x.add_argument("places", nargs="+", help="cartelle o file dove cercare")
     x.add_argument("--part", choices=list(closeups.PARTS), default="head"); x.add_argument("--out", required=True); x.add_argument("--sheet", help="foglio da guardare")
@@ -479,6 +613,20 @@ def main(argv=None):
     x.add_argument("--sheet", default="review/aspect.png", help="foglio di confronto (prodotto solo se si deve chiedere)")
     x.add_argument("--record", action="store_true", help="scrive graphics.pixel_aspect in remaster.json (e la decisione, se automatica)")
     x.set_defaults(fn=cmd_aspect_auto)
+    x = sg.add_parser("aspect-decide", help="registra la scelta dell'utente quando aspect-auto ha lasciato un dubbio; una misura successiva non la cambia")
+    x.add_argument("stretch", type=float, help="1 pixel quadrati, 1.2 monitor 4:3 a 320x200")
+    x.add_argument("--why", required=True, help="parole dell'utente e che cosa gli è stato mostrato")
+    x.set_defaults(fn=cmd_aspect_decide)
+    x = sg.add_parser("aspect-verify", help="la proporzione decisa vale davvero nel motore e sullo schermo? (obbligatorio prima di disegnare e prima di un rilascio)")
+    x.add_argument("--w", type=int, required=True, help="colonne mostrate, bande comprese"); x.add_argument("--h", type=int, required=True)
+    x.add_argument("--engine", nargs="+", default=[], help="patch o sorgenti dove si imposta pixelAspect"); x.add_argument("--shots", nargs="+", default=[], help="schermate del remaster in gioco")
+    x.set_defaults(fn=cmd_aspect_verify)
+    for name, back, text in (("to-display", False, "riferimenti e guide come li vedrà il giocatore: si disegna solo qui"), ("to-pack", True, "disegno finito → pixel del pacchetto: la correzione del motore lo rimette com'era")):
+        x = sg.add_parser(name, help=text)
+        x.add_argument("image"); x.add_argument("--out", required=True); x.add_argument("--stretch", type=float, help="predefinito: quello deciso in remaster.json")
+        x.add_argument("--size", help="LxA esatti dell'immagine nel pacchetto")
+        x.set_defaults(fn=lambda a, back=back: out(_friendly(lambda: platforms.to_display(a.image, a.out, a.stretch or platforms.stretch_of(project.load(".")), back,
+                                                                                         [int(v) for v in a.size.lower().split("x")] if a.size else None))))
     x = sg.add_parser("aspect-sheet", help="stesse scene a pixel quadrati e allungati, affiancate")
     x.add_argument("images", nargs="+"); x.add_argument("--out", default="review/aspect.png")
     x.add_argument("--stretch", type=float, nargs="+", default=[1.0, 1.2])
@@ -507,10 +655,40 @@ def main(argv=None):
     x.add_argument("--screen-h", type=int, required=True); x.add_argument("--playfield-h", type=int, required=True)
     x.add_argument("--par", type=float, default=1.0)
     x.set_defaults(fn=lambda a: out(widescreen.bar_check(a.captures, a.screen_w, a.screen_h, a.playfield_h, a.par)))
+    x = sg.add_parser("paths", help="dal log del motore (livello 5): dove persone e veicoli attraversano il bordo di ogni stanza, prima di disegnare le bande")
+    x.add_argument("logs", nargs="+"); x.add_argument("--w", type=int, required=True, help="larghezza dello schermo originale")
+    x.add_argument("--out", default="analysis/paths.json"); x.set_defaults(fn=cmd_wide_paths)
+    x = sg.add_parser("status", help="quali bande vanno davvero rifatte: bastano, strette, mancanti, immagine persa. Da rilanciare quando cambia proporzione o finestra")
+    x.add_argument("bg", help="cartella dei fondali del pacchetto"); x.add_argument("--w", type=int, default=320); x.add_argument("--h", type=int, default=200)
+    x.add_argument("--aspect", default="16:9"); x.add_argument("--side", type=int, help="colonne per lato, senza calcolarle")
+    x.add_argument("--scenes", nargs="*"); x.add_argument("--fixed", nargs="*", default=[], help="scene che restano 4:3")
+    x.set_defaults(fn=cmd_wide_status)
     x = sg.add_parser("canvas", help="pagina larga da dare al modello locale: la scena al suo posto, in grigio ciò che manca")
     x.add_argument("src"); x.add_argument("--out", required=True); x.add_argument("--side", type=int, required=True, help="pixel per lato, alla scala dell'immagine")
     x.add_argument("--size", help="LxA a cui lavora il modello, multipli di 16"); x.add_argument("--vignette", action="store_true", help="stanza a riquadro su nero: si dipinge anche il nero")
     x.set_defaults(fn=lambda a: out(_friendly(outpaint.canvas, a.src, a.out, a.side, [int(v) for v in a.size.split("x")] if a.size else None, a.vignette)))
+    x = sg.add_parser("repeat", help="strade, recinti, file di colonne: continua ciò che la scena già ripete, dritto e senza inventare (niente modello)")
+    x.add_argument("src"); x.add_argument("--out", required=True); x.add_argument("--side", type=int, required=True)
+    x.add_argument("--bands", required=True, help='JSON o file: [{"rows": [y0,y1], "inside": [x0,x1], "period": n, "from": x, "sky": true}]; senza period si misura')
+    x.add_argument("--sky", help='JSON [[r,g,b],[r,g,b]]: cielo al posto del nero nelle righe con "sky"')
+    x.set_defaults(fn=lambda a: out(_friendly(outpaint.repeat, a.src, a.out, a.side, json.load(open(a.bands, encoding="utf-8")) if os.path.exists(a.bands) else json.loads(a.bands),
+                                              json.loads(a.sky) if a.sky else None)))
+    x = sg.add_parser("joints", help="le giunzioni tengono? Dove la scena originale finisce davvero (anche una striscia su nero) e quanto cambia lì il disegno")
+    x.add_argument("wide", nargs="+"); x.add_argument("--src", required=True, help="cartella dei disegni 4:3 con gli stessi nomi")
+    x.add_argument("--side", type=int, required=True, help="colonne aggiunte per lato, nei pixel dell'immagine larga")
+    x.add_argument("--warn", type=float, default=2.0); x.set_defaults(fn=cmd_wide_joints)
+    x = sg.add_parser("vanish", help="punto di fuga di una parete, dalle sue assi o dai suoi mattoni")
+    x.add_argument("img"); x.add_argument("--box", required=True, help="x0,y0,x1,y1 su un pezzo di parete pulito"); x.set_defaults(fn=cmd_wide_vanish)
+    x = sg.add_parser("wall", help="continua una parete verso chi guarda, dal suo bordo fino al lato dell'immagine")
+    x.add_argument("img", help="immagine larga"); x.add_argument("--out", required=True); x.add_argument("--mirror", action="store_true", help="lato destro (le misure sono sull'immagine specchiata)")
+    x.add_argument("--spec", required=True, help='JSON o file: {"edge", "point": [x,y], "course", "start", "colour": [r,g,b], "joint", "top", "foot"}')
+    x.set_defaults(fn=cmd_wide_wall)
+    x = sg.add_parser("turn", help="acqua, insegne e lampadine animate ruotando la tavolozza: la mappa che le fa muovere anche nelle bande (<scena>.wide.turn)")
+    x.add_argument("index", help="fondale originale a 8 bit: PNG con tavolozza, o byte grezzi con --w e --h"); x.add_argument("--w", type=int, default=320); x.add_argument("--h", type=int, default=200)
+    x.add_argument("--colours", required=True, help="voci della tavolozza che ruotano, es. 24-28,30-31"); x.add_argument("--wide", required=True, help="immagine larga PRIMA delle luci")
+    x.add_argument("--side", type=int, required=True, help="colonne originali aggiunte per lato"); x.add_argument("--out", required=True)
+    x.add_argument("--box", action="append", help="x0,y0,x1,y1 sull'immagine larga: solo lì (si ripete)"); x.add_argument("--period", type=int, help="passo di ciò che è in fila, es. lampadine")
+    x.set_defaults(fn=cmd_wide_turn)
     x = sg.add_parser("merge", help="scena larga: al centro il disegno approvato, attorno solo la parte nuova con i colori accordati")
     x.add_argument("src"); x.add_argument("painted", help="risposta del modello"); x.add_argument("--out", required=True)
     x.add_argument("--side", type=int, required=True); x.add_argument("--vignette", action="store_true")
@@ -579,6 +757,10 @@ def main(argv=None):
     x = sg.add_parser("gallery"); x.add_argument("--widescreen", required=True); x.add_argument("--variants", default="review/widescreen")
     x.add_argument("--out", default="review/widescreen.html"); x.add_argument("--title", default="Revisione 16:9")
     x.set_defaults(fn=lambda a: out(review.widescreen_gallery(a.widescreen, a.variants, a.out, a.title)))
+    x = sg.add_parser("sheet", help="tante immagini in un foglio solo con i nomi: si guarda una volta invece di aprirle una per una")
+    x.add_argument("images", nargs="+"); x.add_argument("--out", required=True); x.add_argument("--cols", type=int, default=4)
+    x.add_argument("--thumb", type=int, default=480); x.add_argument("--crop", help="x0,y0,x1,y1 uguale per tutte, es. solo ciò che si vede in 16:9")
+    x.set_defaults(fn=cmd_review_sheet)
     x = sg.add_parser("diff", help="regressione visiva: schermate con lo stesso nome in due passate")
     x.add_argument("before"); x.add_argument("after"); x.add_argument("--out", default="review/diff.html")
     x.add_argument("--threshold", type=float, default=0.002)
@@ -840,6 +1022,13 @@ def main(argv=None):
     x.add_argument("section"); x.add_argument("ids", nargs="+"); x.set_defaults(fn=cmd_report_remove)
     x = sg.add_parser("notes", help="segnalazioni dell'utente lette dal database della pagina"); rep(x)
     x.add_argument("notes", help="JSON [{id, data}]"); x.set_defaults(fn=cmd_report_notes)
+    x = sg.add_parser("add-section", help="aggiunge una sezione standard a un report già creato"); rep(x)
+    x.add_argument("section"); x.set_defaults(fn=lambda a: cmd_report_change(a, lambda d: report.add_section(d, a.section)))
+    x = sg.add_parser("aspect", help="proporzione dei pixel con cui la pagina mostra le immagini: la stessa del motore"); rep(x)
+    x.add_argument("stretch", type=float); x.set_defaults(fn=lambda a: cmd_report_change(a, lambda d: report.set_aspect(d, a.stretch)))
+    x = sg.add_parser("move", help="sposta un gruppo di voci in un'altra sezione, con i giudizi dell'utente"); rep(x)
+    x.add_argument("source"); x.add_argument("target"); x.add_argument("--group"); x.add_argument("--ids", nargs="+", default=[])
+    x.set_defaults(fn=lambda a: cmd_report_change(a, lambda d: report.move(d, a.source, a.target, a.group, a.ids)))
     x = sg.add_parser("table", help="avanzamento per la chat"); rep(x); x.set_defaults(fn=lambda a: print(report.table(report.load(a.data))))
     x = sg.add_parser("build", help="cartella da pubblicare; dice quali file sono cambiati"); rep(x)
     x.add_argument("--out", default="report/pagina"); x.set_defaults(fn=lambda a: out(_friendly(report.build, a.data, a.out)))
@@ -1003,6 +1192,8 @@ def main(argv=None):
                                                 a.keys.split(",") if a.keys else None)))
 
     a = p.parse_args(argv)
+    global BRIEF
+    BRIEF = os.path.join(a.workdir, ".tmp", "rstool", "ultima.json") if a.brief else None
     _project_defaults(a)
     return a.fn(a)
 
@@ -1100,6 +1291,13 @@ def cmd_report_items(a):
     changed = _friendly(report.merge, data, a.section, items, root)
     report.save(data, a.data)
     out({"changed": len(changed), "ids": changed[:20], "counts": report.totals(report.section(data, a.section))})
+
+
+def cmd_report_change(a, change):
+    data = report.load(a.data)
+    done = _friendly(change, data)
+    report.save(data, a.data)
+    out({"done": done})
 
 
 def cmd_report_remove(a):

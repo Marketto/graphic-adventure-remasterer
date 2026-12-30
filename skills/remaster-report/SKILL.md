@@ -41,6 +41,13 @@ rstool.py report set ambientazioni --goal "<che cosa si farà, in una frase>" --
 3. `rstool.py report build` prepara la cartella e dice in `publish` e `remove` quali file sono cambiati: si pubblicano **solo
    quelli**, sullo stesso artifact privato, con la funzione database attiva. Poi `rstool.py report published`.
 
+## Menu
+La prima schermata è il **riepilogo**: per ogni voce avanzamento, quanti finiti e totale. Il menu apre Scenari, Personaggi, Oggetti, Interfaccia (menu, inventario, fumetti, sottotitoli, etichette, puntatore), Musiche,
+Effetti sonori, Avvio e caricamento, Doppiaggio, Motore. Una sezione aggiunta diventa una voce da sola. Un report già creato si adegua con `report add-section <id>` e `report move <da> <a> --group <gruppo>` (o `--ids`): i giudizi restano.
+Una sezione vuota si legge "Da decidere": spiega nel `--note` che cosa serve per partire.
+
+`rstool.py report aspect <valore>`: le immagini si mostrano con la proporzione dei pixel del motore. Le schermate, già corrette, hanno `"square": true`.
+
 ## Stati
 | Stato | Quando |
 |---|---|
@@ -58,7 +65,7 @@ voce. Aggiunti dopo, riaprono anche le voci approvate: va detto all'utente.
 Per i personaggi: `--steps "Ridisegno" "Viste coerenti" "Posa fedele" "Colori e luce" "Nel gioco"`; "Posa fedele" si dichiara solo con `gfx pose-card audit` in ordine.
 
 ## Segnalazioni
-L'utente tocca "Non va" e, se vuole, sceglie il motivo o scrive una nota. "Ho finito la revisione" approva il resto (`ready` e
+Sotto **ogni** immagine c'è una nota sempre aperta, che si salva da sola: da sola è un commento (`comments` di `report notes`: si legge e si risponde, quella voce non si approva in silenzio). L'utente tocca "Non va" per chiedere una correzione e, se vuole, sceglie il motivo. "Ho finito la revisione" approva il resto (`ready` e
 `enlarged`), ma solo ciò che la pagina ha mostrato, in quella revisione: `still_to_look_at` elenca le voci che aspettano ancora.
 Ciò che è `todo` o `doing` non si approva mai così. Leggi la raccolta `notes` del database e salvala come `[{id, data}]`:
 ```

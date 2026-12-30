@@ -590,6 +590,10 @@ def aspect_auto(platform, width, height, year=None, art=None, evidence=None, mea
 def record_aspect(data, res):
     """Write the result of `aspect_auto` in remaster.json (graphics.pixel_aspect) and, when
     automatic, a dated decision."""
+    old = data.get("graphics", {}).get("pixel_aspect") or {}
+    if old.get("decided_by") == "user":     # a later measurement never undoes the user's choice
+        old["evidence"] = res["evidence"]
+        return old
     pa = {"stretch": res["stretch"], "decided_by": res["decided_by"], "confidence": res["confidence"],
           "reasons": res["reasons"], "evidence": res["evidence"]}
     if res.get("sheet"):
@@ -603,6 +607,19 @@ def record_aspect(data, res):
             "date": _dt.datetime.now().replace(microsecond=0).isoformat(),
             "decision": f"proporzione dei pixel {res['stretch']:g} (automatica)",
             "why": "; ".join(res["reasons"])})
+    return pa
+
+
+def decide_aspect(data, stretch, why):
+    """The user's choice between the pictures of the comparison: closes the doubt left by `aspect_auto`."""
+    if not 0.5 <= stretch <= 2.0:
+        raise ValueError("allungamento fuori misura: 1 pixel quadrati, 1.2 per 320x200 su monitor 4:3")
+    import datetime as _dt
+    pa = data.setdefault("graphics", {}).setdefault("pixel_aspect", {})
+    pa.update(stretch=float(stretch), decided_by="user", confidence="alta")
+    pa.pop("proposed", None)
+    data.setdefault("decisions", []).append({"date": _dt.datetime.now().replace(microsecond=0).isoformat(),
+                                             "decision": f"proporzione dei pixel {stretch:g} (scelta dell'utente)", "why": why})
     return pa
 
 
@@ -674,3 +691,53 @@ def machine_speed(measures, target, tolerance=0.05):
     else:
         advice = "la velocità non dipende dalla macchina: " + ("un passo fisso basta" if same else "passo per scena, legato all'attesa dello schermo")
     return {"target": target, "scenes": rows, "advice": advice}
+
+
+# ------------------------------------------------------------------ the decision has to hold everywhere
+def stretch_of(data):
+    """the decided stretch, or an error: no picture is drawn before it"""
+    pa = ((data or {}).get("graphics") or {}).get("pixel_aspect") or {}
+    if not pa.get("stretch"):
+        raise ValueError("proporzione dei pixel non decisa: «rstool.py widescreen aspect-auto … --record», poi la scelta dell'utente se resta un dubbio. "
+                         "Prima di questo non si disegna niente: ogni disegno andrebbe rifatto")
+    return float(pa["stretch"])
+
+
+def aspect_verify(data, w, h, shots=(), engine=(), tolerance=.01):
+    """One stretch, the decided one, in the engine and on the screen. shots: screenshots of the running remaster in a scene without side
+    areas, or with them (w: columns shown, bands included). engine: source files or patches where pixelAspect is set."""
+    import re
+    want, rows, bad = stretch_of(data), [], []
+    for p in engine:
+        with open(p, encoding="utf-8", errors="ignore") as f:
+            text = f.read()
+        found = [float(v) for v in re.findall(r"^\+?\s*\w+\.pixelAspect\s*=\s*([0-9.]+)f?;", text, re.M)]
+        rows += [{"where": p, "stretch": v} for v in found]
+    for p in shots:
+        with Image.open(p) as im:
+            rows.append({"where": p, "stretch": round((im.height / h) / (im.width / w), 3), "size": [im.width, im.height]})
+    for r in rows:
+        r["ok"] = abs(r["stretch"] - want) <= tolerance * want
+        if not r["ok"]:
+            bad.append(f"{r['where']}: {r['stretch']:g} invece di {want:g}")
+    if not rows:
+        bad.append("niente da controllare: servono --engine o --shots")
+    return {"decided": want, "checked": rows, "ok": not bad, "wrong": bad}
+
+
+def to_display(src, out, stretch, back=False, size=None):
+    """The space where one draws. References and guides go through here BEFORE anybody looks at them or redraws them: rows stretched as the
+    player will see them. back: the finished drawing returns to the pixels of the pack, so that the correction of the engine gives exactly
+    the drawing. size (w, h): the exact size of the pack picture."""
+    im = Image.open(src)
+    im = im.convert("RGBA" if im.mode in ("RGBA", "LA", "P") and "transparency" in im.info or im.mode in ("RGBA", "LA") else "RGB")
+    if size:
+        to = tuple(size)
+    else:
+        to = (im.width, max(1, round(im.height * (1 / stretch if back else stretch))))
+    if im.mode == "RGBA":                                                       # the colour of what is transparent stays out
+        im = im.convert("RGBa").resize(to, Image.LANCZOS).convert("RGBA")
+    else:
+        im = im.resize(to, Image.LANCZOS)
+    im.save(out)
+    return {"out": out, "size": list(to), "space": "pack" if back else "display"}

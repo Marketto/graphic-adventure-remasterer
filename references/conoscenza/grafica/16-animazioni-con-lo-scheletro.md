@@ -23,8 +23,23 @@ Provato su due personaggi molto diversi (uno magro, uno massiccio e ingobbito), 
 - **Prova onesta**: originale, HD con gli stessi fotogrammi e HD fluido affiancati, anche rallentati, con tacche a terra che scorrono alla velocità del passo.
 - **Dove si perde tempo**: nel completare ciò che gli arti coprivano (schiena, fianco, tasca, cintura) e nelle maschere. Un arto largo lascia vedere il bordo sotto appena si sposta: si ridisegna il contorno del corpo dietro pugni e braccia prima di animare.
 - **Limiti**: serve un disegno approvato per ogni vista; rotazioni oltre 20-25° dalla vista disegnata mostrano parti che il disegno non ha. Per girarsi, sedersi o prendere oggetti servono altri disegni chiave.
-- **Nel motore**: più fotogrammi dell'originale richiedono un aggancio che scelga il fotogramma HD in base al tempo o alla distanza percorsa. Senza, si usa la versione con gli stessi fotogrammi.
+- **Nel motore**: le 24 pose entrano con `gfx pack-frames`, voce `fluid` del gruppo (`gfx/spr/fluid.tsv`). Misurato: un ciclo di 6-8 fotogrammi durava 360-480 ms, quindi a 60 immagini al secondo si vedono quasi tutte le 24 pose; con due pose per ciclo (240 ms) il salto è ancora più evidente. Peso: ~20 KB a posa.
 - **Tempi**: ~2,5 s a fotogramma alti 1300 px su 2 core, quattro direzioni a 24 fotogrammi in circa 4 minuti.
 - **Versione lontana del personaggio** (la figura rimpicciolita, circa 30 pixel): non si ingrandisce, si impasta. Si ricava dai disegni grandi
   approvati, fotogramma per fotogramma, con `gfx pack-small`: una sola misura e posizione per direzione. Prima si controlla che le due serie
   abbiano le stesse pose nello stesso ordine. Vale anche se il disegno grande è solo ingrandito.
+- **Chi si allontana rimpicciolendo a ogni passo** (`gfx pack-small`, gruppo con `"each": true`): misura e posizione si leggono fotogramma per fotogramma. In `big` si può dare un elenco di disegni:
+  viene preso quello con la sagoma più vicina: utile quando i disegni sono ben diversi. Con pose simili la sola sagoma ripete sempre la stessa: allora l'ordine si scrive, un piede e poi l'altro. Per una camminata alla stessa distanza resta una misura sola per gruppo, altrimenti la figura trema.
+- **Travestimenti e cambi d'abito**: stesse pose, altra identità. Si riparte dalle viste approvate e si cambiano solo testa e vestito, con la scheda di identità nuova; braccia, gambe e movimento restano quelli.
+- **Capelli, vestiti e parti morbide** (`gfx follow`): una molla smorzata tirata dal punto in cui sono attaccati, risolta sull'intero ciclo. Nessun fotogramma generato, nessun salto alla fine del giro.
+  - La molla va tirata dal movimento **vero** di quel punto (schiena, torsione, oscillazione, altezza dei piedi), non da un'onda scelta a occhio: di fronte la torsione del busto conta più dell'oscillazione, e senza di essa i capelli andavano al contrario.
+  - Il bacino può andare di lato, il piede d'appoggio no: lo spostamento si annulla lungo la gamba.
+  - Ordine degli strati: ciò che pende dietro sta dietro **anche a gambe e braccio lontano**; ciò che pende davanti sta sopra gli occhi e sopra le scritte.
+  - Dove una zona si stacca dal corpo si vede un buco: sotto resta il disegno fermo, senza il suo bordo libero.
+- **Il busto è un solido, non un disegno da stirare.** Provato in due modi, solo il secondo regge:
+  - Bocciato: petto che si allarga, tronco che si comprime, spalle inclinate di lato, tutto deformando il disegno. Giudizio: "sembrano gelatine", "si muove come un foglio". Nei fotogrammi fermi sembrava buono: il difetto si vede solo in movimento.
+  - Un numero aveva dato ragione all'errore: misurava quanto il tronco cambia forma, e la gelatina ha il punteggio più alto. Non si ottimizza una misura che premia il difetto.
+  - Tenuto: petto, bacino e testa blocchi rigidi, uniti da vita e collo. La sagoma diventa una pila di ellissi con uno spessore; girando, la superficie scorre e il bordo resta. Distanze costanti dentro ogni blocco: è un test.
+  - Stesso movimento 3D di gambe e braccia, visto dall'angolo del disegno. Di lato l'oscillazione laterale **non si vede**: chi la aggiunge inventa un'onda.
+- **Capelli lunghi: tante ciocche, non una molla.** Con una molla sola la chioma è stata giudicata "un blocco di plastica che ondeggia". Servono pesi e ritardi diversi per ciocca, radice ferma, onda che scende, e due ciocche vicine che scorrono senza accavallarsi.
+- **Più rotazione apre fessure alle ascelle.** Sotto va il colore del **braccio**, sotto a tutto: la media dei colori vicini mescolava la maglia bianca e lasciava un velo chiaro, l'inchiostro sembrava una bretella.

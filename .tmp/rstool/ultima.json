@@ -1,0 +1,73 @@
+{
+  "out": "/home/claude/work/wide/o_tgz.png",
+  "size": [
+    1284,
+    600
+  ],
+  "bands": [
+    {
+      "rows": [
+        0,
+        150
+      ],
+      "period": 204,
+      "likeness": null
+    },
+    {
+      "rows": [
+        150,
+        240
+      ],
+      "period": 204,
+      "likeness": null
+    },
+    {
+      "rows": [
+        240,
+        364
+      ],
+      "period": 204,
+      "likeness": null
+    },
+    {
+      "rows": [
+        364,
+        412
+      ],
+      "period": 204,
+      "likeness": null
+    },
+    {
+      "rows": [
+        412,
+        470
+      ],
+      "period": 145,
+      "likeness": null
+    },
+    {
+      "rows": [
+        470,
+        498
+      ],
+      "period": 145,
+      "likeness": null
+    },
+    {
+      "rows": [
+        498,
+        572
+      ],
+      "period": 145,
+      "likeness": null
+    },
+    {
+      "rows": [
+        572,
+        600
+      ],
+      "period": 145,
+      "likeness": null
+    }
+  ]
+}

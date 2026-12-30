@@ -8,7 +8,15 @@ description: Porta le scene di un'avventura 2D al 16:9 (proporzione dei pixel, c
 Regole trasversali (uso prima del lavoro, spese, motore/contenuto, scelte, repository): `${CLAUDE_PLUGIN_ROOT}/references/regole-comuni.md`.
 
 ## Geometria e proporzione dei pixel
-Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/widescreen-geometria-e-proporzione.md` prima di fissare risoluzione, estensione e proporzione dei pixel. Se è previsto il telefono, le bande si fanno subito a 20:9.
+Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/widescreen-geometria-e-proporzione.md` prima di fissare risoluzione, estensione e proporzione dei pixel. Le bande si disegnano una volta sola per la finestra più larga (20:9), salvo `graphics.widescreen.phones` false: il motore ne ritaglia il 16:9.
+Se in `remaster.json` la proporzione è già decisa, di quel file basta la parte finale (larghezza delle bande).
+
+## Prima di allargare, e quando cambia qualcosa
+1. `rstool.py work ready widen`: proporzione, telefono sì o no, passaggi ai bordi. Se si ferma, si decide prima.
+2. `rstool.py widescreen paths <log della partita automatica> --w W --out analysis/paths.json` (il motore va avviato con livello di debug 5): dove persone e veicoli attraversano il bordo. La frase `words` di ogni stanza
+   va nella richiesta al modello. Chi passava dietro qualcosa al bordo resta dietro anche nella banda (`setCover` nel motore): la banda deve continuare quella stessa cosa.
+3. **Cambiata la proporzione o la finestra**: `rstool.py widescreen status <pacchetto>/gfx/bg --w W --h H [--aspect 20:9] --fixed <menu…>`. Una banda più larga del necessario **non si rifà**: il motore
+   la ritaglia. Si rifanno solo `narrow`, `missing` e `picture_lost`. Poi `review sheet *.wide.png --crop <parte visibile>`: un'occhiata sola al nuovo taglio.
 
 ## Classificazione (`rstool.py widescreen classify <dump>/bg --screen-w W --screen-h H --par <allungamento deciso> [--names bg/names.json] [--playfield-h H]`)
 Per ogni scena il tool propone una classe; tu verifichi guardando l'immagine (Read):
@@ -50,6 +58,15 @@ stanze aperte, chiuse e a riquadro. Si provano 3 o 4 stanze diverse, si guardano
 Un servizio a pagamento non si propone: si usa solo se lo chiede l'utente.
 Le scene fatte così si guardano nel report (`remaster-report`, prima e dopo) invece che nella galleria qui sotto, che mostra solo le varianti del
 piano; il `.wide.json` si scrive a mano, con `left` e `right` pari ai pixel aggiunti alla scala dell'originale.
+
+**Prima del modello, si guarda la scena come la compone il gioco** (una schermata, non il solo fondale):
+- siepi, sentieri e banconi possono essere **oggetti** disegnati sopra: la scena da allargare è quella composta, e le punte finali di quegli oggetti vanno tolte o restano a galleggiare;
+- ciò che è dritto o si ripete (strada, recinto, siepe, colonne) si continua con `rstool.py widescreen repeat`: secondi invece di minuti, prospettiva giusta, niente inventato. Il modello, se serve,
+  ripulisce solo le giunte partendo da quella bozza (prima si guarda la bozza da sola: spesso basta, e il ripasso cambia colori e forme);
+- una **parete** che esce di lato si continua con `widescreen vanish` (dove convergono assi o mattoni) e `widescreen wall`: mai lasciare al modello una striscia su nero, ci affianca un'altra strada;
+- finito il lotto, `widescreen joints` su tutte: ogni giunzione segnalata si guarda **ingrandita**, non in miniatura;
+- gli oggetti fermi che fanno parte della scena (siepi, banchi, fontane) prendono **la stessa luce** del fondale nuovo con `rstool.py gfx settle`, che ne sfuma anche le punte tagliate; altrimenti si vede la toppa;
+- si prova anche una **dissolvenza**: dove prima c'era nero ora c'è disegno. Lasciato libero, il modello piega in prospettiva anche una strada vista di lato.
 
 ## Estensione di `open-static`: le altre tecniche locali
 Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/widescreen-estensione-open-static.md` quando generi le bande delle stanze aperte.

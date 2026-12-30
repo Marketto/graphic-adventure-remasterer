@@ -392,7 +392,7 @@ def test_canary_pack_and_coverage(dump, tmp_path):
     assert cov["coverage"]["text/it"]["orphans"] == 1 and cov["problems"]
 
 
-def test_project_asks_fal_only_after_the_analysis(tmp_path):
+def test_project_never_proposes_paid_side_areas(tmp_path):
     data = project.init("Avventura di prova", str(tmp_path))
     assert data["extras"]["manual"] and data["extras"]["hints"]  # free: on by default
     project.set_key(data, "goal.kind", "nuovo")
@@ -402,7 +402,7 @@ def test_project_asks_fal_only_after_the_analysis(tmp_path):
     assert project.missing_answers(data) == ["analisi (fase 1) e stime"]
     project.set_key(data, "analysis.done", True)
     project.set_key(data, "analysis.counts", "analysis/conti.json")
-    assert "fal.ai per le bande 16:9 (con preventivo)" in project.missing_answers(data)
+    assert not [m for m in project.missing_answers(data) if "16:9" in m]
     assert data["graphics"]["widescreen"]["fill"] == "local"
 
 

@@ -175,3 +175,28 @@ def faithful(new, ref, out, low=.09, high=.15, sigma=.0075, restore=()):
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     Image.fromarray((o.clip(0, 1) * 255 + .5).astype(np.uint8)).save(out)
     return {"written": out, "from_original": round(float(m.mean()), 3)}
+
+
+def settle(sprite, flat, lit, out, at, scale, trim=None, bottom=None, feather=6):
+    """A still thing that is part of the scene (a hedge, a counter, a fountain): the light the new background has there, and no cut ends.
+    sprite: the HD drawing before any light. flat, lit: pictures of the scene before and after the light (lists: the scenes it is seen in).
+    at: place in the original picture, in original pixels, from the first column of the pictures. trim: [x0, x1], outside the ends fade and
+    the background, which goes on with the same thing, shows. bottom: the row where it ends in the same way."""
+    s = np.asarray(Image.open(sprite).convert("RGBA")).astype(np.float32).copy()
+    h, w = s.shape[:2]
+    x0, y0 = at[0] * scale, at[1] * scale
+    ys, xs = np.arange(y0, y0 + h), np.arange(x0, x0 + w)
+    q = 0
+    for f, l in zip(flat, lit):
+        a, b = _rgb(f), _rgb(l)
+        if a.shape != b.shape:
+            raise ValueError(f"{f} e {l}: misure diverse")
+        r = (np.stack([_blur(b[..., c], 14) for c in range(3)], -1) + 4) / (np.stack([_blur(a[..., c], 14) for c in range(3)], -1) + 4)
+        q = q + r[np.clip(ys, 0, a.shape[0] - 1)][:, np.clip(xs, 0, a.shape[1] - 1)] / len(flat)
+    s[..., :3] = np.clip(s[..., :3] * q, 0, 255)
+    if trim:
+        s[..., 3] *= np.clip(np.minimum(xs - trim[0] * scale, trim[1] * scale - 1 - xs) / feather, 0, 1)[None]
+    if bottom is not None:
+        s[..., 3] *= np.clip((bottom * scale - ys) / feather, 0, 1)[:, None]
+    Image.fromarray(s.round().astype(np.uint8), "RGBA").save(out)
+    return {"out": out, "light": [round(float(v), 2) for v in np.asarray(q).reshape(-1, 3).mean(0)]}

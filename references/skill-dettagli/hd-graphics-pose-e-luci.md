@@ -12,6 +12,8 @@ Tutto gira in locale e gratis. Le immagini del gioco restano nel repository priv
 
 ## Personaggio
 La procedura, uguale per ogni personaggio, comparse comprese:
+0. **Proporzione dei pixel decisa e verificata** (`widescreen aspect-auto`, `aspect-verify`). Se è diversa da 1, riferimenti e guide passano prima da `widescreen to-display` e il disegno finito da `to-pack`
+   (`widescreen-geometria-e-proporzione.md`): il motore corregge anche l'HD.
 1. **Raccogli i volti che parlano**: i ritratti animati dei dialoghi, **tutte** le espressioni, in tutte le parti del gioco. Di solito sono il volto più
    grande che esista (4-5 volte la testa dello sprite). Poi gli altri primi piani: ritratti, menu, schermate intere, scene animate, manuale. Lì il gioco mostra ciò che lo sprite non può.
 2. **Scheda di identità**: volto, trucco, capelli, segni distintivi, vestiti, accessori e i colori misurati sull'originale.
@@ -22,7 +24,8 @@ La procedura, uguale per ogni personaggio, comparse comprese:
    (`gfx pose-card faces scheda.json 0 --out volto.png`), mai il quadro intero. Il disegno approvato da solo non basta: ciò che ha perso si perde in tutte le pose.
 6. **Colori**: ogni materiale riportato al tono dell'originale.
 7. **Controllo**: sagoma, mani, volto, segni e colori con l'originale accanto.
-8. **Animazione** con lo scheletro, con le stesse fasi dell'originale.
+8. **Animazione** con lo scheletro, con le stesse fasi dell'originale. Tre cose sempre: **movimento fluido** (ritardi tra i segmenti, 24 fasi da cui scegliere), **corpo non rigido** (petto e bacino
+   solidi che girano in 3D uno contro l'altro, mai un disegno stirato), **capelli e vestiti che seguono** (`follow`). Si guarda in movimento, non su un foglio.
 9. **Versioni derivate**: travestimenti (con la loro scheda di identità), versione lontana, ritratti.
 10. **Prova nel gioco**, con la luce della stanza.
 

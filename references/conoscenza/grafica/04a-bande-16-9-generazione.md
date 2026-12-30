@@ -63,3 +63,16 @@ Costo: circa 0,134 $ a immagine a 2K. Rimasto come alternativa più costosa.
 - **Si riparte sempre dal confine del disegno originale**, mai da una banda 16:9 già inventata: gli errori si sommano.
 - **Si continua ciò che c'è**: niente edifici, figure o porte nuove. Pareti, binari, cornici e pavimenti si prolungano
   con le ricette (`rows`, `shift`, `vanish`), non con il modello.
+
+## Scene tagliate in una forma su nero, e scene fatte di pezzi
+- Una scena disegnata dentro un trapezio o un riquadro su nero si dipinge per intero, non solo nelle bande: persone e veicoli attraversavano già il nero.
+- Prima si guarda come il gioco la **compone**. In un parco il fondale aveva solo alberi e cielo: siepi, sentiero e prato erano oggetti. Allargando il fondale da solo, il modello ha inventato un piazzale in
+  prospettiva sotto gli alberi. Composta la scena e continuata per righe con `widescreen repeat`, venti stanze sono andate a posto con tre fondali, in secondi.
+- Il passo si misura (`repeat` senza `period`): pali, rocce e guardrail ogni 204 pixel, mezzeria ogni 145. Fasce con passi diversi si danno separate.
+- Le punte finali degli oggetti si sfumano nell'alpha dello sprite HD; il fondale sotto ha già la continuazione.
+- L'acqua e le insegne animate ruotando i colori della tavolozza si muovono sul disegno HD (il Layer applica a ogni punto la variazione del suo colore); nelle bande serve la mappa `<scena>.wide.turn` (`widescreen turn`), altrimenti restano ferme e si vede lo stacco. Le voci che ruotano si leggono dai dati del gioco; la mappa si guarda sempre colorata sopra la scena: il colore dell'acqua può stare anche in cielo o su un muro, e allora si indica la zona.
+- L'elenco delle scene che restano 4:3 si controlla con i nomi del gioco: una stanza «di prova» era una stanza vera della storia, e se n'è accorto solo il foglio di tutte le stanze visitate.
+- Nel motore: il nero non dice niente di una dissolvenza (resta nero), quindi quelle zone seguono ciò che fa il resto della scena.
+- **Una striscia stretta su nero** (un vicolo largo metà schermo): il modello ha incollato due strade ai lati, e in miniatura era passata. L'ha vista l'utente. `widescreen joints` cerca la giunzione dove il disegno
+  finisce davvero, non al bordo dello schermo, e confronta il salto con quello che c'è intorno; sopra 2 si ingrandisce. Una giunzione su un pilastro può dare un falso allarme: decide l'occhio.
+- **Pareti**: le assi e i mattoni dicono il punto di fuga e il passo; con quelli la parete si disegna fino al bordo e combacia riga per riga. La parete più vicina a chi guarda va un po' più scura.

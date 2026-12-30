@@ -34,7 +34,7 @@ prove e tabella (o le prove tra loro) si contraddicono, o con arte digitalizzata
 prepara il foglio di confronto (`--sheet`, default `review/aspect.png`) con le scene dove ha
 trovato più forme, e `rstool.py project missing` elenca la domanda finché l'utente non risponde
 (`rstool.py project set graphics.pixel_aspect.stretch 1.2 graphics.pixel_aspect.decided_by user`
-e una decisione con `project decide`).
+o meglio `widescreen aspect-decide`, che scrive anche la decisione).
 
 Nei casi dubbi aiutano: `rstool.py widescreen aspect-sheet <3-4 fondali con oggetti tondi, volti,
 ruote, lune, testo disegnato> --out review/aspect.png` (scene a pixel quadrati e allungati
@@ -44,8 +44,21 @@ dall'alto, ruota, luna, oblò), anche divisa tra più stanze:
 `rstool.py widescreen aspect-measure <img...> [--compose 2x2] [--box x,y,w,h] [--color #rrggbb]
 --out review/aspect-misura.png` dà larghezza/altezza sui pixel originali (riquadro e momenti,
 quanto somiglia a un'ellisse piena) e il candidato più vicino; salvane il JSON e ripassalo ad
-`aspect-auto --measure`. Se resta il dubbio guarda l'originale sull'emulatore di riferimento
+`aspect-auto --measure`. Se l'utente ha scelto dal confronto: `aspect-decide <valore> --why "…"` (da lì in poi le misure non la cambiano). Se resta il dubbio guarda l'originale sull'emulatore di riferimento
 (skill `engine-integration` §1b) con la correzione d'aspetto dell'epoca.
+**Quando prove e tabella si contraddicono** (artisti che lavoravano a pixel quadrati per un gioco poi mostrato allungato) si mostrano all'utente due schermate **del gioco in funzione**,
+una per proporzione, con volti e una forma tonda ingrandita, e si dice che cosa comporta ogni scelta: con i pixel quadrati gli originali tornano giusti senza
+ridisegnare niente e le bande si stringono; con l'allungamento ogni disegno HD va fatto nello spazio corretto. Non si imposta mai 1,2 per abitudine.
+
+**La decisione vale ovunque, e si controlla**: `rstool.py widescreen aspect-verify --w <colonne mostrate> --h <righe> --engine <patch> --shots <schermate>` confronta la proporzione decisa con quella
+scritta nel motore e con le schermate vere. Si esegue prima del primo disegno, dopo ogni modifica al motore grafico e prima di un rilascio.
+
+**Come si disegna in HD con un allungamento diverso da 1.** Il motore corregge **tutto**, anche i disegni HD: uno fatto a pixel quadrati esce allungato, con volti e ruote ovali.
+1. Riferimenti, guide, maschere e primi piani passano da `rstool.py widescreen to-display <immagine> --out …`: sono come li vedrà il giocatore.
+2. Si disegna, si anima, si giudica e si mostra all'utente **solo** in quello spazio. Mai un confronto tra un'immagine corretta e una no.
+3. Il disegno finito torna al pacchetto con `rstool.py widescreen to-pack <disegno> --out … --size LxA`: la correzione del motore lo rimette esattamente com'era.
+4. Il report mostra le immagini con la stessa proporzione (`rstool.py report aspect <valore>`); le schermate, già corrette, portano `"square": true`.
+
 Default: **pixel quadrati** (`stretch` 1.0). Se l'allungamento serve, imposta
 `Desc::pixelAspect`: il Layer scala in verticale con righe filtrate (320x200 a 3x con 1,2 →
 960x720), allarga la viewport 16:9 di conseguenza e converte il mouse; `remaster_aspect=false`

@@ -37,41 +37,7 @@ Alternative locali e gratuite al servizio a pagamento, con il metodo per confron
 - Mono 44,1 kHz, -18 LUFS, silenzi tolti a inizio e fine (livelli del mix: skill `audio-remaster`).
 
 ## 1. Censimento: chi parla (prima di ogni capitolo)
-Il personaggio **non si deduce mai dal nome della stanza o del file** (le battute di una stanza
-chiamata come un personaggio possono essere di una comparsa).
-**L'attribuzione dagli script statici è una prima stima**: dove l'attore è un numero riassegnato
-da scena a scena o sta in una variabile, la mappa attore → nome per stanza sbaglia in parte
-(antagonisti finiti sotto nomi generici). La **conferma** viene dal driver di test, che con il
-Layer registra il nome dell'attore nel momento in cui la battuta va a schermo: prima di generare
-un capitolo, confronta le due attribuzioni e risolvi le differenze.
-1. **Dalla struttura dello script**: file del dialogo e domande → personaggio non giocante;
-   risposte, esami degli oggetti → personaggio giocante della stanza (attenzione ai
-   travestimenti: alias); commenti di stanza → narratore; un file con due persone → separale
-   (es. dal numero del ritratto); stesso personaggio con due nomi → una voce; eccezioni
-   verificate a mano in una tabella. Scrivi l'estrattore per il motore (modello:
-   un estrattore che legga la struttura dei dialoghi) che produca `voice/script-<lang>.tsv`.
-   Trappole viste: un'eccezione manuale vale **solo per la riga indicata** (non per la risposta
-   con lo stesso id di domanda); i nomi dei file di dialogo con simboli (`&`) vanno normalizzati
-   bene, o un personaggio resta senza voce senza che nessuno se ne accorga; nelle scene animate
-   parla chi muove la bocca dopo il comando di testo; il copione si estrae dall'edizione
-   dell'utente.
-2. **Dall'audio originale**, dove esiste (spesso solo intro/filmati): altezza media e timbro
-   (embedding Resemblyzer) di ogni battuta confrontati con i personaggi noti; segnala chi non
-   somiglia a nessuno.
-3. **Revisione indipendente**: un secondo agente, che non ha preparato il lotto, rilegge
-   attribuzioni e indicazioni di regia rispetto alla scena.
-4. **Audit prima di ogni lotto**: `rstool.py voice speaker-audit voice/script-<lang>.tsv --cast
-   voice/cast.json --voice-dir remaster/voice/<lang> --players A,B,C`. Colonne `shown` (ritratto o
-   nome mostrato) e `players` (`*` = zona usabile da chiunque giochi) dall'estrattore. Segnala ritratto
-   diverso da chi parla (si corregge con `text/dialogue.tsv`), voce di genere o età incoerente, copie
-   mancanti `<chiave>_<personaggio>` per le zone fuori dalle condizioni sul personaggio. Pronuncia di
-   nomi e sigle: provino a 2 grafie su una battuta vera. Chi finge un'altra persona la imita con la
-   propria voce, in modo palesemente finto (`01e-chi-parla-davvero.md`).
-4. All'utente arrivano **solo i casi dubbi**, con l'audio originale da confrontare.
-5. Escludi o componi a pezzi (§5b): frasi con valori variabili (`%nome` e simili), messaggi per i tester, testi senza
-   lettere. Stessa chiave detta da due personaggi → segnalala.
-Scrivi `docs/censimento-voci.md` (personaggi, battute e caratteri per capitolo, varianti dello
-stesso personaggio, oggetti parlanti, personaggi in più capitoli → stessa voce).
+Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/voice-dubbing-censimento-chi-parla.md` prima di ogni capitolo: `voice speaker-audit` dice chi parla davvero.
 
 ## 2. Casting
 - Per ogni personaggio nuovo una scheda (età, timbro, accento voluto, ruolo comico) e
@@ -101,34 +67,7 @@ stesso personaggio, oggetti parlanti, personaggi in più capitoli → stessa voc
 Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/voice-dubbing-voce-opera-d-origine.md` solo per i personaggi con `imitate_voice` true.
 
 ## 3. Regia
-- **Per battuta, non per personaggio**: il tono si ricava dal testo e dal contesto (scena,
-  battuta prima e dopo, interlocutore, situazione, carattere del personaggio dalla scheda); mai
-  un tag fisso uguale per tutte le battute di un personaggio, mai copiato dal doppiaggio
-  originale (per i personaggi del §2b i toni vengono dai riferimenti dell'opera d'origine,
-  descritti senza citare la persona).
-- Scheda di contesto e proposta: `rstool.py voice direct voice/copione.tsv --out voice/regia.tsv
-  --context 2 --cast voice/cast.json [--rules voice/regole-regia.json]`. Per ogni battuta:
-  chiave, personaggio, scena, le N battute prima/dopo con chi parla, interlocutore, durata
-  stimata e limite (colonna `limit_s` del copione, se c'è) e un `tag` proposto da euristiche
-  semplici (puntini, domande, esclamazioni, parole chiave per lingua nel file di regole) con il
-  motivo. È solo un punto di partenza: il voice-director **rivede ogni riga** leggendo il
-  contesto, toglie i tag inutili e corregge quelli sbagliati. I tag scritti a mano restano
-  (`--retag` per riproporli).
-- **Tag sobri, al massimo uno per battuta** (il generatore rifiuta righe con più tag); nessun
-  tag se la battuta si recita bene da sola. Per le **voci gravi** (`"register": "deep"` nel
-  cast) niente tag che alzano energia o registro (`[excited]`, `[shouting]`...) salvo che il
-  contesto lo richieda davvero: lo strumento non li propone e lo scrive nel motivo.
-- Generazione: `rstool.py voice generate voice/copione.tsv --cast voice/cast.json --direction
-  voice/regia.tsv ...` legge colonne `tag` e `recita` della regia e il modello per personaggio
-  dal progetto (`--dry-run` mostra crediti e modelli).
-- **Testo recitato ≠ sottotitolo** dove la sintesi sbaglierebbe: sigle ("ONU" → "o enne u", "TV" → "tivù"), simboli ("Rossi & Figli" → "Rossi e Figli"),
-  numeri, codici ("007" → "zero zero sette"), ore, numeri romani, unità, nomi stranieri in grafia
-fonetica, parole tutte maiuscole (la sintesi le compita); punteggiatura pensata per
-  l'intonazione. Il sottotitolo a schermo resta quello corretto.
-- Continuità: nelle **scene in sequenza** (sottotitoli di filmati) ogni richiesta passa la battuta
-  prima e quella dopo dello stesso personaggio (`previous_text` / `next_text`). **Nei dialoghi no**:
-  le battute corte copiavano parole da quelle vicine.
-- Gli audio tag si mandano solo ai modelli che li recitano (v3/v4); i precedenti li leggono.
+Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/voice-dubbing-regia.md` quando scrivi le indicazioni di recitazione delle battute.
 
 ## 4. Tempi
 - **Pause**: 0,6 s dopo una battuta che finisce con `. ! ? …`; 0,15 s se la frase continua nella

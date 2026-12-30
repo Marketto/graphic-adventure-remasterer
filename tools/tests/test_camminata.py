@@ -220,6 +220,33 @@ def test_redrawn_frames_enter_the_pack(tmp_path):
     assert len(framepack_groups(p, out)["cut_at_the_border"]) == 2
 
 
+def test_poses_in_between_enter_the_pack(tmp_path):
+    from remaster_tools import framepack, rawframe
+    pal, keys = bytes(range(256)) * 3, []
+    for i in range(3):
+        px = np.zeros((20, 10), np.uint8)
+        px[4:18, 3:7] = 5 + i
+        f = rawframe.RawFrame(10, 20, 0, pal, px)
+        rawframe.write_raw(str(tmp_path / f"{i}.raw"), f)
+        keys.append(f.key)
+    for i in range(6):
+        a = np.zeros((60, 30, 4), np.uint8)
+        a[12:54, 6 + i:20 + i] = 255
+        Image.fromarray(a, "RGBA").save(tmp_path / f"p{i}.png")
+    g = {"name": "right", "frames": [{"raw": f"{i}.raw", "image": f"p{j}.png"} for i, j in enumerate((0, 3, 5))],
+         "fluid": {"name": "hero-right", "images": [f"p{i}.png" for i in range(6)], "at": [0, 3, None]}}       # the third one stands still
+    p = tmp_path / "s.json"
+    p.write_text(json.dumps({"scale": 3, "groups": [g]}))
+    r = framepack.pack(str(p), str(tmp_path / "spr"))
+    assert r["groups"][0]["in_between"] == {"pictures": 6, "cut_at_the_border": []}
+    assert sorted(os.listdir(tmp_path / "spr/fluid")) == [f"hero-right-{i:02d}.png" for i in range(6)]
+    assert set((tmp_path / "spr/fluid.tsv").read_text().split("\n")) - {""} == {f"{keys[0]}\thero-right\t6\t0", f"{keys[1]}\thero-right\t6\t3"}
+    g["fluid"]["at"] = [0, 6, None]
+    p.write_text(json.dumps({"scale": 3, "groups": [g]}))
+    with pytest.raises(ValueError, match="fluid"):
+        framepack.pack(str(p), str(tmp_path / "spr2"))
+
+
 def framepack_groups(spec, out):
     from remaster_tools import framepack
     return framepack.pack(str(spec), str(out))["groups"][0]
@@ -269,3 +296,89 @@ def test_small_version_comes_from_the_big_drawings(tmp_path):
     assert g["cut_at_the_border"] == [] and abs(g["feet_off"]) < .5
     im = Image.open(next((tmp_path / "o").glob("*.png")))
     assert im.size == (48, 96) and im.getbbox()[1] in (5, 6, 7) and im.getpixel(((im.getbbox()[0] + im.getbbox()[2]) // 2, 50)) == (200, 40, 30, 255)
+
+
+def test_small_version_of_somebody_who_walks_away(tmp_path):
+    """every frame smaller than the one before, and the foot in front chosen by the silhouette"""
+    from remaster_tools import framepack, rawframe
+
+    def man(k, right):
+        im = Image.new("RGBA", (48 * k, 64 * k))
+        d = ImageDraw.Draw(im)
+        d.rectangle([20 * k, 2 * k, 28 * k - 1, 44 * k - 1], fill=(200, 40, 30, 255))
+        d.rectangle([(26 if right else 12) * k, 44 * k, (36 if right else 22) * k - 1, 62 * k - 1], fill=(200, 40, 30, 255))
+        return im
+    man(10, False).save(tmp_path / "l.png")
+    man(10, True).save(tmp_path / "r.png")
+    frames = []
+    for n, z in enumerate((1., .75, .5)):
+        a = np.asarray(man(1, n % 2 == 1).resize((round(48 * z), round(64 * z)), Image.NEAREST).getchannel("A")) > 127
+        rawframe.write_raw(str(tmp_path / f"{n}.raw"), rawframe.RawFrame(a.shape[1], a.shape[0], 0, bytes(range(256)) * 3, (a * 9).astype(np.uint8)))
+        frames.append({"raw": f"{n}.raw", "big": ["l.png", "r.png"]})
+    (tmp_path / "s.json").write_text(json.dumps({"groups": [{"name": "away", "each": True, "frames": frames}]}))
+    framepack.small(str(tmp_path / "s.json"), str(tmp_path / "d"), str(tmp_path / "o"))
+    for n in range(3):
+        r = rawframe.read_raw(str(tmp_path / f"{n}.raw"))
+        got = np.asarray(Image.open(tmp_path / "o" / f"{r.key}.png").getchannel("A").resize((r.w, r.h), Image.BOX)) > 127
+        want = r.pixels > 0
+        assert (got & want).sum() / (got | want).sum() > .85
+
+
+def _side(puppet, **more):
+    s = json.loads(puppet.read_text())
+    v = next(k for k, x in s["views"].items() if "spine" in x)
+    s["views"] = {v: {**s["views"][v], **more}}
+    f = os.path.join(os.path.dirname(str(puppet)), "side.json")
+    json.dump(s, open(f, "w"))
+    fn = walk.load(f)[0][v]
+    return getattr(fn, "func", fn).__self__
+
+
+def test_chest_and_pelvis_are_solid_blocks(puppet):
+    """distances inside a block do not change: the trunk is neither jelly nor a sheet that waves"""
+    v = _side(puppet)
+    sp = v.s["spine"]
+    ribs = sp["shoulder"] + .55 * (sp["waist"] - sp["shoulder"])
+    for t in np.arange(0, 1, .1):
+        f = v._spine(t)
+        a, b = (np.array(v._at(60, y, f, False)) for y in (sp["shoulder"], ribs))
+        assert abs(np.hypot(*(a - b)) - (ribs - sp["shoulder"])) < .02 * (ribs - sp["shoulder"]) + .1
+
+
+def test_the_surface_turns_and_the_outline_stays(puppet):
+    v = _side(puppet)
+    y = int(v.s["spine"]["shoulder"]) + 4
+    f = v._spine(.04)                                                    # near leg in front: the near shoulder goes back
+    mid, half = v.mid[y], v.half[y]
+    slide = [v._at(mid + k * half, y, f)[0] - v._at(mid + k * half, y, f, False)[0] for k in (-.99, 0, .99)]
+    assert slide[1] < -.5 and abs(slide[1]) > 3 * abs(slide[0]) and abs(slide[1]) > 3 * abs(slide[2])
+    _, size = v._slide(np.full(v.shape[0], 20.))
+    assert 1 < size[y] < 1.12
+
+
+def test_a_mark_on_the_skin_goes_where_its_point_goes(puppet):
+    v = _side(puppet, angle=60)
+    y, x = int(v.s["spine"]["shoulder"]) + 6, 58
+    dot = np.zeros((*v.shape[:2], 4), np.float32)
+    dot[y - 1:y + 2, x - 1:x + 2] = 1
+    for t in (0, .2, .55, .8):
+        f = v._spine(t)
+        a = v._bent(v._turned(dot, f[3]), f)[..., 3]
+        yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
+        px, py = v._at(x, y, f)
+        assert abs((a * xx).sum() / a.sum() - px) < .8 and abs((a * yy).sum() / a.sum() - py) < .8
+
+
+def test_slivers_beside_an_arm_go_and_a_hand_stays():
+    a = np.zeros((200, 100, 4), np.float32)
+    a[10:150, 20:60] = (14, 14, 14, 1)
+    a[14:146, 24:56] = (240, 150, 60, 1)                 # the arm, with its ink
+    a[70:74, 30:50] = (14, 14, 14, 1)
+    a[80:90, 30:40] = (90, 40, 30, 1)                    # a dark palm in the middle: another colour, not on the cut
+    a[100:140, 60:80] = (14, 14, 14, 1)
+    a[104:114, 73:80] = (60, 120, 200, 1)                # trousers caught by the mask
+    cut = np.zeros(a.shape[:2], bool)
+    cut[90:150, 76:82] = True
+    o = walk._crumbs(a, cut, 5)
+    assert o[109, 76, 3] < .05 and o[125, 78, 3] < .05
+    assert np.allclose(o[85, 35], a[85, 35], atol=.01) and np.allclose(o[30, 21], a[30, 21], atol=.2)

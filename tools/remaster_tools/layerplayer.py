@@ -55,7 +55,7 @@ class LayerPlayer:
         open(orders, "w").close()
         with open(cfg, "w") as f:
             f.write("[scummvm]\n" + "\n".join(self.CONFIG) + "\n")
-        env = {**os.environ, "REMASTER_PLAY": orders, "REMASTER_PLAY_SPEED": str(self.speed), "SDL_AUDIODRIVER": "dummy"}
+        env = {"SDL_AUDIODRIVER": "dummy", **os.environ, "REMASTER_PLAY": orders, "REMASTER_PLAY_SPEED": str(self.speed)}
         env.update({"DISPLAY": display} if display else {"SDL_VIDEODRIVER": "dummy"})
         self.log = open(os.path.join(self.out, "engine.log"), "w", encoding="utf-8")
         self.p = subprocess.Popen([os.path.abspath(scummvm) if os.path.exists(scummvm) else scummvm, f"--config={cfg}", f"--savepath={self.saves}", f"--path={os.path.abspath(game)}",

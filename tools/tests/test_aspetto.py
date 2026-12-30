@@ -6,6 +6,7 @@ import subprocess
 import sys
 
 import numpy as np
+import pytest
 from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -129,3 +130,45 @@ def test_record_and_questions(tmp_path):
     assert plan._stretch({}, data) == 1.2  # the proposal counts in the estimate until answered
     data["graphics"]["pixel_aspect"].update(stretch=1.0, decided_by="user")
     assert project.pixel_aspect_question(data) == []
+
+
+def test_the_decision_holds_in_the_engine_and_on_the_screen(tmp_path):
+    with pytest.raises(ValueError):
+        platforms.stretch_of({"graphics": {"pixel_aspect": {"stretch": None, "proposed": 1.0}}})
+    data = {"graphics": {"pixel_aspect": {"stretch": 1.2}}}
+    code = tmp_path / "hook.patch"
+    code.write_text("+\t\td.pixelAspect = 1.2f;\t// 4:3\n")
+    good, bad = tmp_path / "good.png", tmp_path / "bad.png"
+    Image.new("RGB", (1284, 720)).save(good)
+    Image.new("RGB", (1284, 600)).save(bad)
+    assert platforms.aspect_verify(data, 428, 200, [str(good)], [str(code)])["ok"]
+    r = platforms.aspect_verify(data, 428, 200, [str(bad)], [str(code)])
+    assert not r["ok"] and len(r["wrong"]) == 1
+    assert not platforms.aspect_verify(data, 428, 200)["ok"]
+
+
+def test_a_drawing_made_as_the_player_sees_it_comes_back_the_same(tmp_path):
+    """a circle drawn in the display space is a circle again after the correction of the engine"""
+    im = Image.new("RGBA", (240, 288), (0, 0, 0, 0))
+    ImageDraw.Draw(im).ellipse((40, 64, 200, 224), fill=(200, 30, 30, 255))
+    im.save(tmp_path / "d.png")
+    r = platforms.to_display(str(tmp_path / "d.png"), str(tmp_path / "p.png"), 1.2, back=True)
+    assert r["size"] == [240, 240]
+    shown = Image.open(tmp_path / "p.png").resize((240, 288))                  # what the engine does
+    x0, y0, x1, y1 = shown.getchannel("A").point(lambda v: 255 * (v > 127)).getbbox()
+    assert abs((x1 - x0) - (y1 - y0)) <= 2
+    assert platforms.to_display(str(tmp_path / "p.png"), str(tmp_path / "e.png"), 1.2)["size"] == [240, 288]
+
+
+def test_the_users_choice_closes_the_doubt_and_stays():
+    data = {"graphics": {"pixel_aspect": {"stretch": None, "decided_by": "ask", "proposed": 1.0, "evidence": {}}}}
+    with pytest.raises(ValueError):
+        platforms.stretch_of(data)
+    with pytest.raises(ValueError):
+        platforms.decide_aspect(data, 12, "typo")
+    platforms.decide_aspect(data, 1.0, "chose the second picture")
+    assert platforms.stretch_of(data) == 1.0
+    assert "proposed" not in data["graphics"]["pixel_aspect"] and len(data["decisions"]) == 1
+    platforms.record_aspect(data, {"stretch": 1.2, "decided_by": "auto", "confidence": "alta", "reasons": [], "evidence": {"new": 1}})
+    assert platforms.stretch_of(data) == 1.0 and len(data["decisions"]) == 1
+    assert data["graphics"]["pixel_aspect"]["evidence"] == {"new": 1}

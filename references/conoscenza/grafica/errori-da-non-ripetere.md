@@ -35,3 +35,5 @@
 - **Non mettere tre primi piani in una sola immagine di riferimento per una posa:** il modello li ridisegna accanto alla figura e aggiunge mani. Il quadro intero serve per il modello principale; per le altre pose bastano il modello approvato, che i segni li ha già, e al massimo un volto. Nella richiesta: "una sola figura, nessun riquadro".
 - **Non specchiare anelli, bracciali, cicatrici:** nella scheda si scrive "la SUA mano destra" e si controlla in ogni vista, spalle comprese.
 - **Non aspettarsi un neo dal modello:** ne disegna tre o nessuno. Si toglie il di più e si mette con `gfx pose-card recolour --mark x,y,diametro,#colore`.
+- **Non animare solo le ossa:** con capelli lunghi e gonna immobili la figura sembra di cartone, anche se il passo è giusto.
+- **Non ritagliare capelli lunghi da un disegno unico:** vicino ad ascelle e collo restano schegge. Disegno a parte, completato sotto.

@@ -72,8 +72,9 @@ DEFAULT = {
                  # "ask" (in doubt: asked with the comparison sheet), "user" (answered)
                  "pixel_aspect": {"stretch": None, "reason": None, "decided_by": None},
                  # fill: local methods (LaMa 1x + quilting + recipes); fal_ai: paid outpainting,
-                 # asked only after the analysis with the quote (None = not asked yet)
-                 "widescreen": {"enabled": True, "aspect": "16:9", "fill": "local", "fal_ai": None,
+                 # never proposed: true only if the user asks for it, then with a quote.
+                 # phones: side areas drawn once for the widest window (20:9), cropping them is free
+                 "widescreen": {"enabled": True, "aspect": "16:9", "fill": "local", "fal_ai": False, "phones": True,
                                 "closed_static": "extend"},
                  "framerate": {"enabled": True, "target": 60}},
     "ui_theme": {"enabled": True},
@@ -483,9 +484,6 @@ def missing_answers(data):
     out += ["opera d'origine: " + p for p in source_work_problems(data)]
     g = data.get("graphics", {})
     out += pixel_aspect_question(data)
-    ws = g.get("widescreen", {})
-    if area_on(data, "formato") and g.get("enabled") and ws.get("enabled") and ws.get("fal_ai") is None:
-        out.append("fal.ai per le bande 16:9 (con preventivo)")
     out += ui_bar_question(data)
     v = data.get("voice", {})
     if area_on(data, "voci") and v.get("enabled") is None and needs_dub_question(data):

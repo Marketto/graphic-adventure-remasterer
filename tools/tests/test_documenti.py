@@ -104,3 +104,9 @@ def test_example_recipe_steps_parse():
             assert g in tree and c in tree[g], step["name"]
             for o in [x for x in step["rstool"] if x.startswith("--")]:
                 assert o in tree[g][c], (step["name"], o)
+
+
+def test_skills_stay_short():
+    """A skill is read whole every time: what is needed only in some cases goes to references/skill-dettagli/."""
+    big = {os.path.relpath(p, ROOT): os.path.getsize(p) for p in glob.glob(os.path.join(ROOT, "skills", "*", "SKILL.md")) if os.path.getsize(p) > 12288}
+    assert not big, big

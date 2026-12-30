@@ -54,6 +54,11 @@ remaster/
   gfx/spr/timed.tsv        sprite HD a tempo: "<key>\t<n fotogrammi>\t<ms>" → <key>_<n>.png  [hook per motore]
   gfx/spr/freeform.tsv     una chiave per riga: sprite la cui immagine ha una sagoma propria, dentro il
                            rettangolo del fotogramma (PNG con alpha)
+  gfx/bg/<scena>.wide.turn facoltativo, byte grezzi (larghezza originale + left + right) x altezza: per ogni pixel la voce della
+                           tavolozza con cui si muove (0: nessuna). L'acqua animata ruotando i colori continua nelle bande. `widescreen turn`
+  gfx/spr/fluid.tsv        pose intermedie: "<key>\t<movimento>\t<n pose del giro>\t<quale posa è questo fotogramma>"; le immagini
+                           sono gfx/spr/fluid/<movimento>-<nn>.png, grandi quanto il fotogramma. Le chiavi stanno anche in
+                           freeform.tsv. Lo scrive `gfx pack-frames` (voce "fluid" di un gruppo)
   gfx/spr/roomlight.tsv    una chiave per riga: sprite che tengono i colori HD e prendono la luce media
                            della palette della scena (giochi con una palette per stanza)
   ui/cursor/<nome>.png     puntatori HD RGBA (hotspot in <nome>.json); l'oggetto in mano usa la sua
