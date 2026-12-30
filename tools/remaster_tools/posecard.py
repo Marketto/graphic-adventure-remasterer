@@ -4,20 +4,22 @@ hands on the hips hang down, an arm hidden behind the body appears.
 
 card.json (private repository of the game):
 {"figure": "who it is, always the same words", "scale": 3, "colors": {"pelle": "#d08050", ...},
-  "identity": {"close_ups": [{"file": "portrait.raw|png", "box": [x0, y0, x1, y1], "shows": "face, make-up, earrings"}, ...],
+  "identity": {"faces": [{"file": "talking-0.raw|png", "box": [x0, y0, x1, y1], "shows": "smiling, mouth open"}, ...],
+              "close_ups": [{"file": "portrait.raw|png", "box": [x0, y0, x1, y1], "shows": "face, make-up, earrings"}, ...],
               "marks": ["small beauty mark under the left corner of the mouth", "red nails", ...],
               "materials": {"skin": ["#mid", "#light", "#shadow"], "hair": [...], "dress": [...]}},
  "poses": [{"id": "jump-1", "original": "x.raw|png", "drawing": "y.png", "view": "...", "arms": "...", "hands": "...", "head": "...",
             "mouth": "...", "legs": "...", "holds": "...", "hidden": "...", "look_at": {"mano": [x, y]}, "accept": "why a difference is wanted"}]}
 `identity`: who the character is, read where the game shows it larger than in the sprite (portraits, close-ups, full-screen pictures,
-menus). It is the same for every pose; the first colour of a material is its middle tone.
+menus). `faces`: the talking heads of the dialogues, every expression; usually the largest drawing of the face in the game. If the game
+has none, `"no_faces": "where they were looked for"`. The card is the same for every pose; the first colour of a material is its middle tone.
 Texts are in the language the model reads best; paths are relative to the card. `look_at`: points of the original to enlarge."""
 import hashlib
 import json
 import os
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, PngImagePlugin
 from scipy import ndimage as ndi
 
 NEEDED = ("view", "arms", "hands", "head", "mouth", "legs", "holds", "hidden")
@@ -28,6 +30,7 @@ LUMP = 7
 # near the points of `look_at` (hands, face) a pointing finger is only two or three pixels: there the bar is lower
 FINE, REACH = 2, 6
 GREY = (110, 112, 116)
+FACES = "talking-heads"                                                    # mark in the sheets that carry the faces of the card
 
 
 def load(path):
@@ -40,6 +43,12 @@ def load(path):
     return c
 
 
+def save(path, card):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({k: v for k, v in card.items() if k != "_at"}, f, ensure_ascii=False, indent=1)
+        f.write("\n")
+
+
 def lacking(pose):
     return [k for k in NEEDED if not str(pose.get(k, "")).strip()]
 
@@ -47,6 +56,74 @@ def lacking(pose):
 def lacking_identity(card):
     who = card.get("identity") or {}
     return [k for k in ("close_ups", "marks", "materials") if not who.get(k)]
+
+
+def lacking_faces(card):
+    """the talking heads are the best face the game has: either they are in the card, or it says where they were looked for"""
+    who = card.get("identity") or {}
+    if not who.get("faces") and not str(who.get("no_faces", "")).strip():
+        return ["faces"]
+    return [f["file"] for f in who.get("faces", []) if not os.path.exists(os.path.join(card["_at"], f["file"]))]
+
+
+def need_faces(card):
+    if lacking_faces(card):
+        raise ValueError(f"volti che parlano mancanti ({', '.join(lacking_faces(card))}): si cercano i ritratti dei dialoghi, tutte le espressioni, e si "
+                         "mettono in identity.faces; se il gioco non ne ha, si scrive dove si è cercato in identity.no_faces")
+
+
+def elements(card):
+    """the drawings with more detail than the sprite: (f0, talking head), ... (c0, close-up), ..."""
+    who = card.get("identity") or {}
+    return [(f"{k[0]}{i}", e) for k in ("faces", "close_ups") for i, e in enumerate(who.get(k, []))]
+
+
+def pictures(card, e):
+    """original, part of it and redraw: a confirmation holds for these only"""
+    return [_digest(os.path.join(card["_at"], e["file"])), e.get("box"), _digest(os.path.join(card["_at"], e["hd"]))]
+
+
+def not_ready(card, e):
+    if str(e.get("keep_original", "")).strip():
+        return False
+    if not e.get("hd") or not os.path.exists(os.path.join(card["_at"], e["hd"])):
+        return True
+    return (e.get("confirmed") or {}).get("pictures") != pictures(card, e)
+
+
+def unfinished(card):
+    return [i for i, e in elements(card) if not_ready(card, e)]
+
+
+def need_details(card):
+    """first round: the detailed elements; second round: the whole figures, which take them as reference"""
+    need_faces(card)
+    if unfinished(card):
+        raise ValueError(f"elementi più dettagliati ancora da migliorare o confermare ({', '.join(unfinished(card))}): prima il giro su quelli "
+                         "(gfx closeups job, gfx redraw, gfx closeups check, confirm), poi le figure intere; se uno va tenuto com'è: keep_original con il motivo")
+
+
+def best(card, e):
+    """the redraw of an element, or the original when that was the choice"""
+    return e["file"] if str(e.get("keep_original", "")).strip() else e["hd"]
+
+
+def _faces_id(card):
+    h = hashlib.sha256()
+    for f in card["identity"].get("faces", []):
+        with open(os.path.join(card["_at"], best(card, f)), "rb") as g:
+            h.update(g.read() + json.dumps(f.get("box")).encode())
+    return h.hexdigest()
+
+
+def shows_face(card, path):
+    """is this reference a talking head of the card, already improved, or a sheet made from them?"""
+    if os.path.realpath(path) in {os.path.realpath(os.path.join(card["_at"], best(card, f))) for f in card["identity"].get("faces", [])}:
+        return True
+    if path.endswith(".raw"):
+        return False
+    with Image.open(path) as im:
+        return im.info.get(FACES) == _faces_id(card)
 
 
 def _pose(card, pid):
@@ -71,10 +148,13 @@ def prompt(card, pid, style="1990s comic style, clean ink outlines, painted shad
         raise ValueError(f"{pid}: scheda incompleta ({', '.join(lacking(p))}): prima si guarda l'originale ingrandito (gfx pose-card read)")
     if lacking_identity(card):
         raise ValueError(f"scheda di identità incompleta ({', '.join(lacking_identity(card))}): prima si cercano ritratti, primi piani e schermate intere del personaggio")
+    need_details(card)
     marks = "; ".join(card["identity"]["marks"])
+    face = ("The large portraits decide the features: eyes, glasses, nose, hair, earrings. Expression and mouth are those of image 1. "
+            if card["identity"].get("faces") else "")
     return (f"Redraw the figure of image 1 cleanly: {card['figure']}. Always present, where visible in this view: {marks}. "
             "Skin, hair, make-up and clothes keep exactly the colours of image 1. The other images show the same character: same face, clothes, proportions. "
-            + " ".join(f"{TITLE[k]}: {str(p[k]).rstrip('.')}." for k in NEEDED)
+            + face + " ".join(f"{TITLE[k]}: {str(p[k]).rstrip('.')}." for k in NEEDED)
             + " Keep exactly the same pose, silhouette, size and position of image 1; hands exactly as described. " + style)
 
 
@@ -146,10 +226,24 @@ def identity(card, out, height=384):
     """the close-ups of the character side by side, enlarged: the reference that goes to the model with every pose where they are seen"""
     if lacking_identity(card):
         raise ValueError(f"scheda di identità incompleta: {', '.join(lacking_identity(card))}")
+    need_details(card)
+    return _sheet(card, card["identity"].get("faces", []) + card["identity"]["close_ups"], out, height)
+
+
+def faces(card, out, ids=(), height=256):
+    """only the talking heads (or those numbered in `ids`): small enough to go along with the approved drawing in every pose"""
+    need_details(card)
+    every = card["identity"].get("faces", [])
+    if not every:
+        raise ValueError("il gioco non ha volti che parlano per questo personaggio: si usa pose-card identity")
+    return _sheet(card, [every[int(k)] for k in ids] if ids else every, out, height)
+
+
+def _sheet(card, parts, out, height):
     ims = []
-    for c in card["identity"]["close_ups"]:
-        im = _open(card, c["file"])
-        if c.get("box"):
+    for c in parts:
+        im = _open(card, best(card, c))
+        if c.get("box") and best(card, c) == c["file"]:
             im = im.crop(c["box"])
         flat = Image.new("RGB", im.size, GREY)
         flat.paste(im, (0, 0), im)
@@ -159,8 +253,11 @@ def identity(card, out, height=384):
     for i in ims:
         o.paste(i, (x, 0))
         x += i.width
-    o.save(out)
-    return {"written": out, "shows": [c.get("shows", "") for c in card["identity"]["close_ups"]]}
+    mark = PngImagePlugin.PngInfo()
+    if card["identity"].get("faces"):
+        mark.add_text(FACES, _faces_id(card))
+    o.save(out, format="PNG", pnginfo=mark)
+    return {"written": out, "shows": [c.get("shows", "") for c in parts]}
 
 
 OFF = 16                    # distance in Lab from the middle tone of the original: beyond it a skin or a dress is another colour
@@ -179,6 +276,8 @@ def _materials(card, im):
     mats = card["identity"]["materials"]
     names = list(mats)
     tones = [(i, [int(c.lstrip("#")[k:k + 2], 16) for k in (0, 2, 4)]) for i, n in enumerate(names) for c in mats[n]]
+    first = {i: next(k for k, t in enumerate(tones) if t[0] == i) for i in range(len(names))}
+    tones = [t for k, t in enumerate(tones) if max(t[1]) >= 48 or first[t[0]] == k]                # a shade as black as the ink is not a sign of the material
     a = np.asarray(im.convert("RGBA")).astype(np.float32)
     lab, ref = _lab(a[..., :3]), _lab(np.array([t for _, t in tones]))
     d = np.stack([np.linalg.norm((lab - r) * (.6, 1, 1), axis=-1) for r in ref], -1)         # light and shade count less than hue
@@ -308,10 +407,7 @@ def confirm(path, ids, by):
         if lacking(p):
             raise ValueError(f"{pid}: prima si completa la scheda")
         p["confirmed"] = {"by": by, "drawing": _digest(os.path.join(c["_at"], p["drawing"]))}
-    c.pop("_at")
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(c, f, ensure_ascii=False, indent=1)
-        f.write("\n")
+    save(path, c)
     return {"confirmed": ids}
 
 
@@ -322,8 +418,10 @@ def command(action, path, ids=(), out=None, by=None, marks=()):
             raise ValueError("confirm: servono le pose guardate e --by")
         return confirm(path, ids, by)
     card = load(path)
-    if action in ("identity", "recolour") and not out:
+    if action in ("identity", "faces", "recolour") and not out:
         raise ValueError(f"{action}: serve --out")
+    if action == "faces":
+        return faces(card, out, ids)
     if action == "identity":
         return identity(card, out)
     if action == "recolour":

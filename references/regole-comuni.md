@@ -37,7 +37,7 @@ Valgono per tutte le skill e gli agenti. Le skill le richiamano con una riga e n
    - Un gioco di prova si affronta con la suite com'è; dove non basta si completa la suite, non si prende una scorciatoia da un altro progetto.
 16. **Che cos'è un oggetto lo dice il gioco.** Prima di ridisegnare un oggetto o un quadro poco leggibile si cercano nome,
     zona e descrizione nei testi originali: se il gioco lo nomina, vale quello, anche contro una scelta fatta a occhio.
-17. **Un report solo, e l'utente segnala solo ciò che non va.** Dopo il piano approvato nasce il report del progetto (skill
+17. **Un report solo, e l'utente segnala solo ciò che non va.** Con le prove nasce il report del progetto (skill
     `remaster-report`); ogni avanzamento ne cambia i dati, non la pagina. Ciò che è solo ingrandito si chiama "ingrandito".
 18. **I colori di un disegno sono quelli della stanza in cui si vede.** Se uno stesso disegno compare in più stanze, si usa la
     tavolozza di quella normale, non di una schermata speciale citata per prima, e si guarda un foglio di tutti i disegni.
@@ -50,3 +50,5 @@ Valgono per tutte le skill e gli agenti. Le skill le richiamano con una riga e n
     (`widescreen status`), non si rifà tutto. A fine lotto `rstool.py work sync`: ciò che è fatto è arrivato nel pacchetto e nel repository?
 22. **Pochi token.** `rstool.py --brief …` (risposta corta, quella intera in un file); un foglio solo con `review sheet` invece di tante immagini; delle guide si legge la sezione che serve;
     le attese lunghe in un comando solo. Metodo e misure: `references/conoscenza/motore/28-lavoro-una-volta-sola.md`.
+23. **Una domanda per volta, con le risposte da selezionare.** Mai due domande nello stesso messaggio né elenchi a cui rispondere scrivendo: da 2 a 4
+    risposte brevi, il consiglio per primo, "Altro" sempre possibile. I risultati da giudicare si guardano nel report, poi arriva la domanda.

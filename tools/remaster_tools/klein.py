@@ -8,6 +8,8 @@ import json
 import os
 import time
 
+from . import posecard
+
 DEPS = "servono torch, diffusers (con Flux2KleinPipeline), transformers, accelerate e safetensors: pip install torch diffusers transformers accelerate safetensors"
 TILE = 16
 
@@ -27,9 +29,28 @@ def plan(job):
         miss = [r for r in refs if not os.path.exists(r)]
         if miss:
             raise ValueError(f"immagine {i + 1}: manca {miss[0]}")
+        _check_face(i, x, base, refs)
         items.append({"prompt": x["prompt"], "refs": refs, "size": (w, h), "seed": x.get("seed", 1),
                       "steps": x.get("steps", 4), "out": os.path.join(base, x["out"])})
     return items
+
+
+def _check_face(i, x, base, refs):
+    """a figure is never drawn without its talking head in front of the model: the face of the sprite is a few pixels"""
+    if "character" not in x:
+        raise ValueError(f"immagine {i + 1}: manca character: la scheda del personaggio, oppure null se non c'è nessuna figura")
+    if x["character"] is None:
+        return
+    card = posecard.load(os.path.join(base, x["character"]))
+    posecard.need_faces(card)
+    if x.get("detail"):                                                      # first round: this is the talking head itself
+        return
+    posecard.need_details(card)
+    if x.get("face_hidden") or not card["identity"].get("faces"):
+        return
+    if not any(posecard.shows_face(card, r) for r in refs[1:]):
+        raise ValueError(f"immagine {i + 1}: tra i riferimenti non c'è un volto che parla del personaggio (gfx pose-card faces); "
+                         "se il volto non si vede, di spalle, si scrive face_hidden: true")
 
 
 def _torch():

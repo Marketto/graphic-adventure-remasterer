@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import importlib
 
-_MODULES = ("assets details posecard walkmatch follow outpaint related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
+_MODULES = ("assets details posecard closeups walkmatch follow outpaint related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
             "loading manual plan platforms playthrough progress project qa rawframe recipe release report review style regia text theme timing "
             "transcribe usage video voice voiceref voiceseg walls widescreen work").split()
 
@@ -228,6 +228,9 @@ def cmd_project(a):
         out({"phase": a.args[0]})
     elif a.action == "missing":
         out(project.missing_answers(need_project(wd)))
+    elif a.action == "next":
+        data = need_project(wd)
+        out({"ask": project.next_question(data), "missing": project.missing_answers(data)})
     elif a.action == "spend":
         data = need_project(wd)
         if len(a.args) != 2:
@@ -301,6 +304,9 @@ def cmd_plan(a):
         pk = _plan_packages(a)
         if a.register:
             data = need_project(a.workdir)
+            if project.trial_missing(data):
+                sys.exit("prima le prove: mostra i campioni all'utente e registra la risposta con "
+                         "`project set trial.status approvate`, poi si registra il piano completo")
             project.register_packages(data, pk["packages"], budget=pk["budget"], deferred=pk.get("deferred") or [])
             project.save(data, a.workdir)
         if a.out:
@@ -336,8 +342,8 @@ def main(argv=None):
     x.add_argument("--fix", action="store_true", help="copia ciò che manca, se il formato è lo stesso"); x.set_defaults(fn=cmd_work_sync)
 
     s = g.add_parser("project", help="stato del progetto (remaster.json)")
-    s.add_argument("action", choices=["init", "show", "set", "get", "decide", "phase", "missing", "spend", "roadmap", "hooks"],
-                   help="spend <servizio> <importo> --unit usd|credits --note ...: registra una spesa e controlla il tetto; "
+    s.add_argument("action", choices=["init", "show", "set", "get", "decide", "phase", "missing", "next", "spend", "roadmap", "hooks"],
+                   help="next: la sola domanda da fare adesso, con le risposte da selezionare; spend <servizio> <importo> --unit usd|credits --note ...: registra una spesa e controlla il tetto; "
                         "roadmap [file]: tabella dei pacchetti con emoji; hooks <repo>: hook contro le cancellazioni "
                         "e il lavoro in sospeso nel repository privato")
     s.add_argument("args", nargs="*")
@@ -529,14 +535,24 @@ def main(argv=None):
     x.add_argument("--report", help="elenco completo in JSON")
     x.set_defaults(fn=lambda a: out(_friendly(details.run, a.originals, a.enlarged, a.out, a.sheet, a.report)))
     x = sg.add_parser("pose-card", help="scheda di posa: cosa fanno mani, braccia, testa nell'originale, prima e dopo il ridisegno")
-    x.add_argument("action", choices=["identity", "read", "prompt", "recolour", "audit", "confirm"])
+    x.add_argument("action", choices=["identity", "faces", "read", "prompt", "recolour", "audit", "confirm"])
     x.add_argument("card", help="scheda JSON del personaggio")
-    x.add_argument("ids", nargs="*", help="pose (vuoto = tutte, dove ha senso); recolour: il disegno")
-    x.add_argument("--out", help="read e audit: foglio da guardare; identity: riferimento per il modello; recolour: disegno corretto")
+    x.add_argument("ids", nargs="*", help="pose (vuoto = tutte, dove ha senso); recolour: il disegno; faces: numeri dei volti")
+    x.add_argument("--out", help="read e audit: foglio da guardare; identity e faces: riferimento per il modello; recolour: disegno corretto")
     x.add_argument("--by", help="confirm: chi ha guardato")
     x.add_argument("--mark", nargs="*", default=[], help="recolour: segni troppo piccoli per il modello, x,y,diametro,#colore (un neo, un orecchino)")
     x.set_defaults(fn=lambda a: out(_friendly(lambda: (a.action == "prompt" and os.path.exists(project.FILE) and platforms.stretch_of(project.load(".")),
                                                     posecard.command(a.action, a.card, a.ids, a.out, a.by, a.mark))[1])))
+    x = sg.add_parser("closeups-find", help="cerca in tutto l'estratto i disegni più dettagliati di una figura: volti che parlano, primi piani, schermate")
+    x.add_argument("figure", help="sprite originale (.raw o .png trasparente)"); x.add_argument("places", nargs="+", help="cartelle o file dove cercare")
+    x.add_argument("--part", choices=list(closeups.PARTS), default="head"); x.add_argument("--out", required=True); x.add_argument("--sheet", help="foglio da guardare")
+    x.set_defaults(fn=lambda a: out(_friendly(closeups.find, a.figure, a.places, a.out, a.part, a.sheet)))
+    x = sg.add_parser("closeups", help="primo giro, sugli elementi più dettagliati della scheda: job (prepara), rank (classifica i semi), choose (ne sceglie uno), graft (prende una linea da un altro), recolour (colori del gioco nelle forme nuove), check (confronta), confirm (chi ha guardato)")
+    x.add_argument("action", choices=["job", "rank", "choose", "graft", "recolour", "check", "confirm"]); x.add_argument("card"); x.add_argument("ids", nargs="*", help="f0 f1... volti, c0 c1... primi piani")
+    x.add_argument("--out", help="job: cartella del giro; rank, check: foglio"); x.add_argument("--by")
+    x.add_argument("--seeds", nargs="+", type=int, default=[], help="job: un tentativo per seme; choose, graft: il seme da cui si prende")
+    x.add_argument("--zone", nargs="+", default=[], metavar="X0,Y0,X1,Y1", help="graft: riquadri nei pixel dell'originale; altri 4 numeri = riquadro più stretto da cui prendere")
+    x.set_defaults(fn=lambda a: out(_friendly(closeups.command, a.action, a.card, a.ids, a.out, a.by, a.seeds, [[float(v) for v in z.split(",")] for z in a.zone])))
     x = sg.add_parser("relight", help="luci, riflessi e ombre calcolati dalle maschere del gioco")
     x.add_argument("src"); x.add_argument("spec"); x.add_argument("--out", required=True)
     x.set_defaults(fn=lambda a: out(_friendly(lighting.apply, a.src, a.spec, a.out)))

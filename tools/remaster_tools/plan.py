@@ -43,6 +43,8 @@ import datetime as _dt
 import json
 import math
 
+from . import project as _project
+
 COEFFS = {
     # --- times (seconds) -----------------------------------------------------------------
     "upscaler_us_per_pixel": 100,        # Real-ESRGAN anime 6B on a 2-core CPU, per input pixel, overlaps included
@@ -424,6 +426,11 @@ def estimate(counts, coeffs=None, project=None):
     E("release", "📦", f"Build ({', '.join(plats)}; ~{ci_min} min di CI) e patch", "build-engineer", 0, "", 0,
       c["tok_release"], cpu_s=c["ci_min_per_platform"] * 60, depends=["qa"], splittable=False)
     items[-1]["ci_minutes"] = ci_min
+    # only the areas the user asked for; what is left out is not waited for
+    items[:] = [i for i in items if _project.item_in_goal(project, i["id"])]
+    ids = {i["id"] for i in items}
+    for it in items:
+        it["depends"] = [d for d in it["depends"] if d in ids]
     for it in items:  # nothing waits for a part left out of the scope
         if it.get("deferred"):
             continue

@@ -149,7 +149,7 @@ def test_tone_and_material_colours(tmp_path):
 
 def test_redraw_job_is_checked_before_loading_the_model(tmp_path):
     Image.new("RGB", (32, 32)).save(tmp_path / "g.png")
-    job = {"images": [{"out": "o.png", "size": [432, 690], "refs": ["g.png"], "prompt": "x"}]}
+    job = {"images": [{"out": "o.png", "size": [432, 690], "refs": ["g.png"], "character": None, "prompt": "x"}]}
     p = tmp_path / "j.json"
     p.write_text(json.dumps(job))
     with pytest.raises(ValueError, match="multipli di 16"):

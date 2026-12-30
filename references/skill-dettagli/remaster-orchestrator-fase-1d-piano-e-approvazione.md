@@ -1,4 +1,4 @@
-# Fase 1c: piano tabellare e approvazione
+# Fase 1d: piano tabellare e approvazione
 
 Dettaglio della skill `remaster-orchestrator`.
 
@@ -19,5 +19,5 @@ forme rotonde trovate, moda), così l'utente la vede e può contestarla. Chiedi:
 `project set` (es. `extras.manual false`) e la tabella si rigenera. Approvato:
 `rstool.py plan packages analysis/conti.json --register` (registro in `remaster.json`),
 `project set plan.approved true`, decisione con la data in `docs/stato.md`.
-Subito dopo nasce il **report** (skill `remaster-report`): tutte le sezioni scelte, nello stile del gioco, ancora da fare.
+Il **report** nato con le prove (skill `remaster-report`) riceve ora i conteggi di tutto il lavoro, ancora da fare.
 Da qui in poi ogni avanzamento e ogni revisione passano da quella pagina, aggiornando solo i dati.

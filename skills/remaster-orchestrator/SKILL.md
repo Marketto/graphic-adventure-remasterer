@@ -53,19 +53,21 @@ decisioni e pacchetti di lavoro (`rstool.py plan status`) e chiedi se proseguire
 parti dalla Fase 0.
 
 ## Cosa entra nella proposta senza chiederlo
-**Tutto ciò che è gratuito è incluso di default** (valori predefiniti di `remaster.json`):
+Le **aree** le sceglie l'utente alla prima domanda (Fase 0). **Dentro le aree scelte, tutto ciò che è gratuito è incluso di default** (valori predefiniti di `remaster.json`):
 grafica HD di tutte le parti (fondali, sprite e animazioni, font, interfaccia e inventario,
 cursori), 16:9 con i metodi locali, framerate a 60 fps, audio (rimaster, normalizzazione per
 gruppo e mix), restauro delle voci originali se ci sono, manuale e aiuti in gioco, tema GUI,
 controlli fluidi, motore patchabile, build per tutte le piattaforme (Windows, Linux, macOS,
 Android, Web), distribuzione `recipe`, riuso del lavoro esistente con licenza compatibile.
-L'utente **può togliere** voci dal piano (Fase 1c); non gliele fai scegliere una per una.
+L'utente **può togliere** voci dal piano (Fase 1d); non gliele fai scegliere una per una.
+Le aree non scelte restano com'erano: non si toccano e non entrano nel piano.
 Se il gioco non esiste nella **lingua dell'utente**, la localizzazione è inclusa di default
 (gratuita: la fa l'agente `localizer`), dopo aver verificato se esistono versioni ufficiali o
 traduzioni amatoriali riusabili. Si chiede solo ciò che **costa**, e solo dopo averlo contato.
 
 ## Fase 0 — Avvio (corta)
-Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/remaster-orchestrator-fase-0-avvio.md` solo per un progetto nuovo. Una schermata di domande: titolo, file del gioco, lingua. Nient'altro.
+**Una domanda per volta, con le risposte da selezionare**: `rstool.py project next` dà la sola domanda da fare adesso, la si passa ad AskUserQuestion da sola, `project set <key> <value>` la registra.
+Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/remaster-orchestrator-fase-0-avvio.md` per un progetto nuovo o per aggiornarne uno. Finché `rstool.py project missing` elenca domande della Fase 0, non andare oltre.
 
 ## Fase 1 — Analisi gratuita completa (prima di toccare qualunque cosa)
 Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/remaster-orchestrator-fase-1-analisi.md` solo se `project show` dice che l'analisi non è fatta. Nessuna domanda all'utente: motore, stile, proporzione dei pixel, 16:9, censimento d'uso, stime.
@@ -73,25 +75,21 @@ Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/remaster-orchestrator-fas
 ## Fase 1b — Domande solo sulle parti a pagamento, con il costo
 Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/remaster-orchestrator-fase-1b-domande-a-pagamento.md` quando prepari le domande sulle parti a pagamento.
 
-## Fase 1c — Piano tabellare e approvazione
-Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/remaster-orchestrator-fase-1c-piano-e-approvazione.md` per preparare la tabella del piano. Cancello: si parte solo con l'ok dell'utente; subito dopo nasce il report.
+## Fase 1c — Prove, prima del piano completo
+Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/remaster-orchestrator-prove.md`. In breve: pochi campioni difficili per ogni area scelta, nel
+formato finale e **dentro il gioco** se il motore c'è, accanto a originale e versione attuale. **I risultati si mostrano nel report**
+(skill `remaster-report`), che nasce qui; poi una domanda selezionabile: **va bene, o vuoi cambiare qualcosa?**
+Se vuole cambiare si corregge la ricetta e si rifanno gli stessi campioni. Solo con `trial.status approvate` si passa al piano completo:
+`rstool.py project missing` lo ricorda e `plan packages --register` si rifiuta.
+
+## Fase 1d — Piano tabellare e approvazione
+Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/remaster-orchestrator-fase-1d-piano-e-approvazione.md` per preparare la tabella del piano. Cancello: si parte solo con l'ok dell'utente; il report nato con le prove riceve i conteggi di tutto il lavoro.
 
 ## Esecuzione a pacchetti: orchestrazione e monitoraggio
 Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/remaster-orchestrator-esecuzione-a-pacchetti.md` quando lanci i pacchetti di lavoro (subagenti, budget, monitoraggio).
 
 ## Fase 2 — Motore (pacchetti `engine-*`, `framerate`)
-Subagente `build-engineer` con skill `engine-integration`, un pacchetto alla volta per area:
-1. fork di ScummVM (o del motore scelto) a un commit fissato; branch `remaster/<gioco>`;
-2. rendere il gioco giocabile dall'inizio alla fine (driver di test automatico, correzioni);
-3. integrare il Remaster Layer: compositore HD, toggle originale/remaster, viewport 16:9,
-   interpolazione dei frame, sostituzione asset per chiave (contratto in `${CLAUDE_PLUGIN_ROOT}/references/asset-contract.md`);
-4. **motore patchabile**: ogni testo, voce e immagine passa da un punto sostituibile dalla
-   patch (pacchetto `canary` + `assets coverage`, skill `engine-integration` §1f);
-5. **controlli fluidi** (skill `engine-integration` §1g): cursore a ogni fotogramma, nessun salto, azioni a scatto una volta
-   per pressione;
-6. salvataggi e menu: verificare `canSaveGameStateCurrently`, menu globale, slot;
-7. **interfaccia nello stile del gioco** (skill `engine-integration` §6b): tema GUI dai colori e dai font dell'interfaccia
-   originale, 2-3 varianti da far scegliere.
+Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/remaster-orchestrator-fase-2-motore.md` quando lanci i pacchetti del motore (`engine-*`, `framerate`). Nessun asset va nel gioco senza un motore agganciato e provato.
 
 ## Fase 3 — Asset (pacchetti paralleli, anche insieme alla Fase 2)
 - `graphics-artist` → skill `hd-graphics` (fondali, sprite, UI, font HD, filmati);
@@ -105,7 +103,7 @@ Subagente `build-engineer` con skill `engine-integration`, un pacchetto alla vol
 
 **La ricetta è una sola per ogni tipo di materiale**, scritta nei passaggi del report prima di cominciare (`report set <sezione> --steps`):
 - *stanze*: ridisegno → 16:9 → colori e contenuto → luci → prova nel gioco (`conoscenza/grafica/14-scene-ridisegnate-e-luci.md`);
-- *personaggi*, protagonisti e secondari allo stesso modo: primi piani → scheda di identità → scheda di posa → modello principale HD → altre pose → colori → controllo → scheletro (fluido, corpo non rigido, capelli e vestiti che seguono) → versioni derivate → prova nel gioco
+- *personaggi*, protagonisti e secondari allo stesso modo: ricerca degli elementi più dettagliati (volti che parlano, primi piani) → scheda di identità → **primo giro: miglioria e approvazione di quegli elementi** → scheda di posa → modello principale HD → altre pose → colori → controllo → scheletro (fluido, corpo non rigido, capelli e vestiti che seguono) → versioni derivate → prova nel gioco
   (`skill-dettagli/hd-graphics-pose-e-luci.md`). Le viste ferme si mostrano all'utente **prima** di animarle;
 - *scritte* (etichette, azioni, sottotitoli): font HD → proposta di leggibilità (font, colori, bordo, stacco dallo sfondo, spazio tra lettere e tra righe) → scelta
   dell'utente → prova nel gioco (`conoscenza/grafica/17-leggibilita-delle-scritte.md`). La proposta parte dall'agente: è gratuita e l'utente può tenere "com'è ora";
@@ -126,16 +124,7 @@ la direzione presto.
   `audio mix` su tutto (skill `audio-remaster`).
 
 ## Fase 4 — QA (subagente `qa-tester`)
-Regressione visiva tra una passata e l'altra (`review diff`) e peso del pacchetto per telefono e
-web (`release budget`) fanno parte della QA. Gli esiti stanno nel registro (`qa record`); prima del
-rilascio `qa coverage` dice cosa non è ancora provato, versione per versione.
-Partita completa automatica con lo stesso percorso sul remaster e, dove si può emulare, sull'originale
-(`play run`, `play compare`), varianti fuori percorso (`play variants`), volume e memoria (`qa audio-level`,
-`qa leaks`), screenshot affiancati, foto di ogni stanza guardate una per una, test del toggle in ogni
-schermata tipo, salva/carica in ogni parte, controllo testi (troncamenti, glifi mancanti),
-sincronia voci, fluidità di mouse e tasti (`engine controls`), menu nel tema del gioco, manuale
-e aiuti (H avanza e non torna indietro), prova di avvio su ogni piattaforma prodotta. Il verificatore non deve essere
-l'agente che ha prodotto gli asset.
+Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/remaster-orchestrator-fase-4-qa.md` prima di dichiarare finito: la fa un subagente che non ha scritto il lavoro, e ciò che non è provato si dice.
 
 ## Fase 5 — Rilascio (skill `build-release`)
 Eseguibili per piattaforma, patch del motore (`git format-patch`), pacchetto asset o ricette,
@@ -143,9 +132,9 @@ installer/script di applicazione che verificano gli MD5 dei file originali, LEGG
 licenze (GPL, crediti, licenza ElevenLabs), checksum. Consegna con una riga per file.
 
 ## Regole di comportamento
-- Chiedi poco: in Fase 0 titolo, file e lingua; dopo l'analisi solo le parti a pagamento, con
+- Chiedi poco, **una domanda per volta e con risposte selezionabili**, anche per costi, varianti e piano: in Fase 0 cosa creare o aggiornare, titolo, file e lingua; poi il giudizio sulle prove; dopo l'analisi solo le parti a pagamento, con
   il costo; non chiedere ciò che puoi verificare tu né ciò che è gratuito (è già incluso).
-- I cancelli di conferma (piano, scelte a pagamento, cast voci, estensioni 16:9 inventate, spese fal.ai/ElevenLabs,
+- I cancelli di conferma (prove, piano, scelte a pagamento, cast voci, estensioni 16:9 inventate, spese fal.ai/ElevenLabs,
   rilascio) non si saltano nemmeno in esecuzione non presidiata: prepara tutto e fermati lì.
 - Registra le decisioni in `remaster.json` (`decisions[]`) con data e motivazione.
 - Lavora su copie: i file originali dell'utente non si modificano mai.

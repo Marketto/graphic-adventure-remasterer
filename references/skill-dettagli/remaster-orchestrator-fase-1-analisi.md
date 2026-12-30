@@ -34,7 +34,7 @@ Nessuna domanda all'utente: si verifica tutto. Lancia in parallelo (in backgroun
   (`rstool.py widescreen aspect-auto --platform P --w W --h H --year Y --evidence <dump>/bg <dump>/obj --record`:
   tabella di piattaforma, modo video e monitor dell'epoca più le forme rotonde misurate nel dump;
   **nessuna domanda** se decide da sola: la decisione e la prova vanno nel riepilogo della Fase
-  1c; si chiede, con il foglio di confronto, solo se resta `decided_by: "ask"`) e
+  1d; si chiede, con il foglio di confronto, solo se resta `decided_by: "ask"`) e
   **classificazione 16:9** (`rstool.py widescreen classify ... --par <allungamento deciso>`):
   scorrimento → allargati; interni chiusi → bande vere (pareti continuate); esterni aperti → bande inventate.
 - `asset-scout` (tu stesso, gratuito): **censimento d'uso** `rstool.py usage scan <script> --assets <file>
