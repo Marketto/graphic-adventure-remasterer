@@ -8,7 +8,7 @@ description: Porta le scene di un'avventura 2D al 16:9 (proporzione dei pixel, c
 Regole trasversali (uso prima del lavoro, spese, motore/contenuto, scelte, repository): `${CLAUDE_PLUGIN_ROOT}/references/regole-comuni.md`.
 
 ## Geometria e proporzione dei pixel
-Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/widescreen-geometria-e-proporzione.md` prima di fissare risoluzione, estensione e proporzione dei pixel. Se è previsto il telefono, le bande si fanno subito a 20:9.
+Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/widescreen-geometria-e-proporzione.md` prima di fissare risoluzione, estensione e proporzione dei pixel. Le bande si disegnano una volta sola per la finestra più larga (20:9), salvo `graphics.widescreen.phones` false: il motore ne ritaglia il 16:9.
 Se in `remaster.json` la proporzione è già decisa, di quel file basta la parte finale (larghezza delle bande).
 
 ## Prima di allargare, e quando cambia qualcosa
@@ -58,6 +58,11 @@ stanze aperte, chiuse e a riquadro. Si provano 3 o 4 stanze diverse, si guardano
 Un servizio a pagamento non si propone: si usa solo se lo chiede l'utente.
 Le scene fatte così si guardano nel report (`remaster-report`, prima e dopo) invece che nella galleria qui sotto, che mostra solo le varianti del
 piano; il `.wide.json` si scrive a mano, con `left` e `right` pari ai pixel aggiunti alla scala dell'originale.
+
+**Prima del modello, si guarda la scena come la compone il gioco** (una schermata, non il solo fondale):
+- siepi, sentieri e banconi possono essere **oggetti** disegnati sopra: la scena da allargare è quella composta, e le punte finali di quegli oggetti vanno tolte o restano a galleggiare;
+- ciò che è dritto o si ripete (strada, recinto, siepe, colonne) si continua con `rstool.py widescreen repeat`: secondi invece di minuti, prospettiva giusta, niente inventato. Il modello, se serve,
+  ripulisce solo le giunte partendo da quella bozza. Lasciato libero, il modello piega in prospettiva anche una strada vista di lato.
 
 ## Estensione di `open-static`: le altre tecniche locali
 Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/widescreen-estensione-open-static.md` quando generi le bande delle stanze aperte.

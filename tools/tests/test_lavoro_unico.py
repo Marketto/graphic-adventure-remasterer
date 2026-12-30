@@ -65,7 +65,7 @@ def test_paths_tell_who_walks_out_and_where(tmp_path):
     r = work.paths([str(log)], 320)
     assert set(r) == {"street", "road"} and set(r["street"]) == {"right"} and r["street"]["right"]["feet"] == [180, 180]
     assert r["street"]["right"]["far"] == 55 and r["road"]["left"]["far"] == 90
-    assert "right side the ground" in work.path_words(["right"]) and "left and right sides" in work.path_words(["right", "left"]) and work.path_words([]) == ""
+    assert "up to the right edge," in work.path_words(["right"]) and "left and right edges" in work.path_words(["right", "left"]) and work.path_words([]) == ""
 
 
 def test_short_answers_keep_the_whole_one_in_a_file(tmp_path):
@@ -86,3 +86,22 @@ def test_one_sheet_instead_of_many_pictures(tmp_path):
                         "--cols", "3", "--thumb", "200", "--crop", "50,0,350,200"], capture_output=True, text=True)
     assert p.returncode == 0, p.stderr
     assert Image.open(tmp_path / "s.png").size[0] == 600
+
+
+def test_a_road_goes_on_by_its_own_period(tmp_path):
+    import numpy as np
+    from remaster_tools import outpaint
+    x = np.arange(300)
+    full = np.zeros((60, 460, 3), np.uint8)
+    X = np.arange(460) - 80
+    full[:30] = np.where((X % 40 < 8)[None, :, None], (180, 60, 40), (120, 110, 90))     # posts every 40
+    full[30:] = np.where((X % 26 < 13)[None, :, None], (230, 230, 230), (60, 60, 60))    # dashes every 26
+    seen = full[:, 80:380].copy()
+    seen[:, :30] = seen[:, 270:] = 0                                                     # the scene is cut in a shape on black
+    Image.fromarray(seen).save(tmp_path / "road.png")
+    assert outpaint.period(seen[:30, 30:270])[0] == 40 and len(x) == 300
+    r = outpaint.repeat(str(tmp_path / "road.png"), str(tmp_path / "wide.png"), 80, [{"rows": [0, 30], "inside": [30, 270]}, {"rows": [30, 60], "inside": [30, 270]}])
+    assert [b["period"] for b in r["bands"]] == [40, 26]
+    assert np.abs(np.asarray(Image.open(tmp_path / "wide.png")).astype(int) - full).max() <= 1
+    with pytest.raises(ValueError):
+        outpaint.repeat(str(tmp_path / "road.png"), str(tmp_path / "w.png"), 80, [{"rows": [0, 30], "inside": [30, 60], "period": 40}])

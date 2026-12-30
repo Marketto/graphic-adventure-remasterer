@@ -131,8 +131,8 @@ def path_words(sides):
     if not sides:
         return ""
     where = " and ".join(sorted(sides))
-    return (f"On the {where} side{'s' if len(sides) > 1 else ''} the ground or road stays open, flat and empty up to the edge, "
-            "so that people and vehicles can go through: no wall, no furniture, no plant in the way.")
+    return (f"The ground or road in the foreground goes on, flat and free, up to the {where} edge{'s' if len(sides) > 1 else ''}, so that people and vehicles "
+            "can go through; behind it the scene goes on exactly as it is in the picture.")
 
 
 # ------------------------------------------------------------------ short answers

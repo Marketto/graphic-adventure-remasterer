@@ -140,7 +140,7 @@ def cmd_review_sheet(a):
             if a.crop:
                 im = im.crop([int(v) for v in a.crop.split(",")])
             ims.append(ImageOps.contain(im, (a.thumb, a.thumb)))
-    sheet = imaging.contact_sheet(ims, a.cols, a.thumb, [os.path.basename(p).split(".")[0] for p in a.images])
+    sheet = imaging.contact_sheet(ims, a.cols, a.thumb, [os.path.basename(p).split(".")[0] for p in a.images], max(i.height for i in ims))
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     sheet.save(a.out)
     out({"out": a.out, "images": len(ims), "size": list(sheet.size)})
@@ -600,6 +600,12 @@ def main(argv=None):
     x.add_argument("src"); x.add_argument("--out", required=True); x.add_argument("--side", type=int, required=True, help="pixel per lato, alla scala dell'immagine")
     x.add_argument("--size", help="LxA a cui lavora il modello, multipli di 16"); x.add_argument("--vignette", action="store_true", help="stanza a riquadro su nero: si dipinge anche il nero")
     x.set_defaults(fn=lambda a: out(_friendly(outpaint.canvas, a.src, a.out, a.side, [int(v) for v in a.size.split("x")] if a.size else None, a.vignette)))
+    x = sg.add_parser("repeat", help="strade, recinti, file di colonne: continua ciò che la scena già ripete, dritto e senza inventare (niente modello)")
+    x.add_argument("src"); x.add_argument("--out", required=True); x.add_argument("--side", type=int, required=True)
+    x.add_argument("--bands", required=True, help='JSON o file: [{"rows": [y0,y1], "inside": [x0,x1], "period": n, "from": x, "sky": true}]; senza period si misura')
+    x.add_argument("--sky", help='JSON [[r,g,b],[r,g,b]]: cielo al posto del nero nelle righe con "sky"')
+    x.set_defaults(fn=lambda a: out(_friendly(outpaint.repeat, a.src, a.out, a.side, json.load(open(a.bands, encoding="utf-8")) if os.path.exists(a.bands) else json.loads(a.bands),
+                                              json.loads(a.sky) if a.sky else None)))
     x = sg.add_parser("merge", help="scena larga: al centro il disegno approvato, attorno solo la parte nuova con i colori accordati")
     x.add_argument("src"); x.add_argument("painted", help="risposta del modello"); x.add_argument("--out", required=True)
     x.add_argument("--side", type=int, required=True); x.add_argument("--vignette", action="store_true")

@@ -74,11 +74,11 @@ def side_by_side(original: Image.Image, hd: Image.Image, label_a="Originale", la
     return canvas
 
 
-def contact_sheet(images, cols=4, thumb=320, labels=None):
+def contact_sheet(images, cols=4, thumb=320, labels=None, cell_h=None):
     if not images:
         return Image.new("RGB", (thumb, thumb), (24, 24, 24))
     rows = (len(images) + cols - 1) // cols
-    th = thumb * 3 // 4
+    th = cell_h or thumb * 3 // 4
     sheet = Image.new("RGB", (cols * thumb, rows * (th + 18)), (24, 24, 24))
     d = ImageDraw.Draw(sheet)
     for i, im in enumerate(images):
