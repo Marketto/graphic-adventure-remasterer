@@ -128,6 +128,7 @@ def test_cli_reference_and_match(tmp_path):
 
 def test_source_work_questions():
     data = json.loads(json.dumps(project.DEFAULT))
+    data["goal"] = {"kind": "nuovo", "areas": ["tutto"]}
     data["game"]["title"] = "Gioco inventato"
     data["paths"]["game_files"] = "/x"
     data["languages"]["user"] = "it"

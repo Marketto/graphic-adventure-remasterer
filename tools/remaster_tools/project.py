@@ -7,12 +7,29 @@ FILE = "remaster.json"
 
 PHASES = ["intake", "analysis", "engine", "assets", "qa", "release", "done"]
 
-# Everything that is free is ON by default (the user can remove items from the plan, he does
-# not pick them one by one); the paid parts (fal.ai, ElevenLabs) stay None until the analysis
+# What the user can ask to create or update, and the plan items of each area. Items of no area
+# (engine, QA, release) follow the kind of work.
+AREAS = {
+    "sfondi": ("bg",), "formato": ("ws-", "ui-bar", "pixel-aspect"), "personaggi": ("sprites",),
+    "scritte": ("fonts-ui",), "movimento": ("framerate",), "testi": ("text", "translate-"),
+    "audio": ("audio", "voice-restore"), "voci": ("dub", "lipsync"), "interfaccia": ("engine-theme",),
+    "extra": ("manual", "hints"),
+}
+ALL_AREAS = "tutto"
+GOAL_KINDS = ("nuovo", "aggiornamento")
+TRIAL_STATUS = (None, "mostrate", "da cambiare", "approvate")
+
+# The first question is what to create or update (`goal`). Inside the chosen areas everything
+# that is free is ON by default (the user can remove items from the plan); the paid parts (fal.ai, ElevenLabs) stay None until the analysis
 # has counted what they would cost and the user has answered with the quote in front of him.
 DEFAULT = {
     "schema": 2,
     "phase": "intake",
+    # kind: nuovo (first remaster) | aggiornamento (a remaster exists: its engine and approved
+    # assets stay); areas: ids of AREAS, or ["tutto"]. None / [] = not asked yet
+    "goal": {"kind": None, "areas": []},
+    # samples made before the full plan. status: None (to do) | "mostrate" | "da cambiare" | "approvate"
+    "trial": {"status": None, "samples": [], "recipe": None},
     "game": {"title": None, "year": None, "developer": None, "publisher": None,
              "platform": None, "version": None, "languages_original": [],
              "codepage": None},   # code page of the game texts (cp850, cp437...); None = per command default
@@ -164,7 +181,24 @@ def ui_bar_question(data):
     return []
 
 
+def _check_goal(dotted: str, value):
+    """Wrong areas would silently empty the plan: refuse them here."""
+    def bad(what, allowed):
+        raise ValueError(f"{dotted}: {what!r} non valido, scegli tra: {', '.join(allowed)}")
+    if dotted in ("goal", "trial"):
+        raise ValueError(f"imposta i singoli campi, es. {dotted}.{'areas' if dotted == 'goal' else 'status'}")
+    if dotted == "goal.kind" and value not in GOAL_KINDS:
+        bad(value, GOAL_KINDS)
+    if dotted == "goal.areas":
+        allowed = [ALL_AREAS, *AREAS]
+        if not isinstance(value, list) or not value or any(v not in allowed for v in value):
+            bad(value, allowed)
+    if dotted == "trial.status" and value not in TRIAL_STATUS:
+        bad(value, TRIAL_STATUS[1:])
+
+
 def set_key(data, dotted: str, value):
+    _check_goal(dotted, value)
     _check_ui_bar(dotted, value)
     node = data
     parts = dotted.split(".")
@@ -303,14 +337,45 @@ def apply_defaults(data):
     return data
 
 
+def goal_missing(data):
+    """True when the first question is still open; projects born before it (no `goal`) go on as they were."""
+    g = data.get("goal")
+    return g is not None and not (g.get("kind") and g.get("areas"))
+
+
+def area_on(data, area):
+    """Is this area part of the job? No goal recorded = everything."""
+    areas = (data.get("goal") or {}).get("areas") or [ALL_AREAS]
+    return ALL_AREAS in areas or area in areas
+
+
+def item_in_goal(data, item_id):
+    """Does this plan item belong to the job the user asked for?"""
+    goal = data.get("goal") or {}
+    if goal.get("kind") == "aggiornamento" and item_id in ("engine-port", "engine-hook", "engine-layer", "engine-patch"):
+        return False
+    if item_id == "mix":
+        return area_on(data, "audio") or area_on(data, "voci")
+    for area, prefixes in AREAS.items():
+        if any(item_id == p or (p != "text" and item_id.startswith(p)) or item_id.startswith(p + "-") for p in prefixes):
+            return area_on(data, area)
+    return True
+
+
+def trial_missing(data):
+    """True until the user has approved the samples; projects without `trial` are not stopped."""
+    t = data.get("trial")
+    return t is not None and t.get("status") != "approvate"
+
+
 def missing_answers(data):
     """What must still be asked, at the right moment.
 
-    Phase 0 asks only title, game files and the user's language (platforms and distribution
-    have defaults). The paid choices (fal.ai, ElevenLabs, spending cap, licence) are asked only
+    Phase 0 asks what to create or update, then title, game files and the user's language
+    (platforms and distribution have defaults). The paid choices (fal.ai, ElevenLabs, spending cap, licence) are asked only
     once the analysis has produced the counts (`analysis.counts`), so that every question comes
-    with its estimated cost; then the plan approval."""
-    out = []
+    with its estimated cost; then the samples, and only with those approved the full plan."""
+    out = ["cosa creare o aggiornare"] if goal_missing(data) else []
     for key, label in (("game.title", "nome del gioco"), ("paths.game_files", "file di gioco"),
                        ("languages.user", "lingua dell'utente")):
         try:
@@ -328,17 +393,19 @@ def missing_answers(data):
     g = data.get("graphics", {})
     out += pixel_aspect_question(data)
     ws = g.get("widescreen", {})
-    if g.get("enabled") and ws.get("enabled") and ws.get("fal_ai") is None:
+    if area_on(data, "formato") and g.get("enabled") and ws.get("enabled") and ws.get("fal_ai") is None:
         out.append("fal.ai per le bande 16:9 (con preventivo)")
     out += ui_bar_question(data)
     v = data.get("voice", {})
-    if v.get("enabled") is None and needs_dub_question(data):
+    if area_on(data, "voci") and v.get("enabled") is None and needs_dub_question(data):
         out.append("doppiaggio ElevenLabs (con preventivo)")
     out += paid_followups(data)
     ask = voice_likeness_to_ask(data)
     if ask:
         out.append("voce simile all'opera d'origine per: " + ", ".join(ask))
     if not out and not (data.get("plan") or {}).get("approved"):
+        if trial_missing(data):
+            return ["prove da mostrare e far approvare"]
         out.append("approvazione del piano")
     return out
 
@@ -499,6 +566,10 @@ def summary(data):
     lines = [f"Gioco: {g.get('title') or '?'} ({g.get('year') or '?'}, {g.get('platform') or '?'})",
              f"Fase: {data['phase']}",
              f"Motore: {data['engine'].get('id') or '?'} — supporto {data['engine'].get('support') or '?'}"]
+    goal, trial = data.get("goal") or {}, data.get("trial") or {}
+    if goal.get("kind"):
+        lines.append(f"Obiettivo: {goal['kind']} — " + (", ".join(goal.get("areas") or []) or "aree da scegliere"))
+        lines.append("Prove: " + (trial.get("status") or "da fare"))
     gr = data["graphics"]
     if gr.get("enabled"):
         lines.append("Grafica: " + (", ".join(gr.get("parts") or []) or "sì")

@@ -113,6 +113,9 @@ def test_registry_and_status(tmp_path):
 
 def test_language_default_and_phase0_questions(tmp_path):
     data = project.init("Avventura di prova", str(tmp_path))
+    assert project.missing_answers(data) == ["cosa creare o aggiornare", "file di gioco", "lingua dell'utente"]
+    project.set_key(data, "goal.kind", "nuovo")
+    project.set_key(data, "goal.areas", ["tutto"])
     assert project.missing_answers(data) == ["file di gioco", "lingua dell'utente"]
     project.set_key(data, "game.languages_original", ["en", "de"])
     project.set_key(data, "languages.user", "it")
@@ -124,13 +127,43 @@ def test_language_default_and_phase0_questions(tmp_path):
     assert project.apply_defaults(other)["languages"]["translate"] == []
     # dub already existing in the user's language: no ElevenLabs question
     for d, k in ((data, False), (other, True)):
+        project.set_key(d, "goal.kind", "nuovo")
+        project.set_key(d, "goal.areas", ["tutto"])
         project.set_key(d, "paths.game_files", "/giochi/x")
         project.set_key(d, "analysis.done", True)
         project.set_key(d, "analysis.counts", "c.json")
         project.set_key(d, "graphics.widescreen.fal_ai", False)
         project.set_key(d, "voice.existing", {"it": k})
     assert "doppiaggio ElevenLabs (con preventivo)" in project.missing_answers(data)
+    assert project.missing_answers(other) == ["prove da mostrare e far approvare"]
+    project.set_key(other, "trial.status", "da cambiare")
+    assert project.missing_answers(other) == ["prove da mostrare e far approvare"]
+    project.set_key(other, "trial.status", "approvate")
     assert project.missing_answers(other) == ["approvazione del piano"]
+
+
+def test_goal_limits_the_plan_and_the_questions(tmp_path):
+    data = project.init("Avventura di prova", str(tmp_path))
+    everything = _ids(plan.estimate(COUNTS, project=data)["items"])
+    assert {"engine-port", "bg", "sprites", "audio", "hints"} <= set(everything)
+    project.set_key(data, "goal.kind", "aggiornamento")
+    project.set_key(data, "goal.areas", ["sfondi", "formato"])
+    items = plan.estimate(COUNTS, project=data)["items"]
+    ids = set(_ids(items))
+    assert {"bg", "ws-local", "ws-fal", "qa", "release"} <= ids
+    assert not ids & {"engine-port", "engine-layer", "sprites", "fonts-ui", "text", "audio", "mix", "manual", "hints"}
+    assert not any(i.startswith(("dub", "translate-")) for i in ids)
+    assert all(d in ids for i in items for d in i["depends"])
+    for k, v in (("paths.game_files", "/giochi/x"), ("languages.user", "it"), ("analysis.done", True), ("analysis.counts", "c.json"),
+                 ("game.languages_original", ["en"])):
+        project.set_key(data, k, v)
+    assert not any("doppiaggio" in q for q in project.missing_answers(data))
+    for key, wrong in (("goal.areas", ["sfondo"]), ("goal.areas", []), ("goal.kind", "x"), ("trial.status", "ok")):
+        with pytest.raises(ValueError):
+            project.set_key(data, key, wrong)
+    old = {k: v for k, v in data.items() if k not in ("goal", "trial")}  # born before this question
+    assert not project.goal_missing(old) and not project.trial_missing(old)
+    assert set(_ids(plan.estimate(COUNTS, project=old)["items"])) == set(everything)
 
 
 def test_cli_plan(tmp_path):
@@ -146,6 +179,9 @@ def test_cli_plan(tmp_path):
     assert project.load(str(tmp_path))["analysis"]["done"]
     assert "A pagamento" in run("plan", "table", str(c), "--paid", "all")
     assert "A pagamento" not in run("plan", "table", str(c))  # auto: nothing paid chosen yet
+    refused = _cli.run(["--workdir", str(tmp_path), "plan", "packages", str(c), "--register"], capture_output=True, text=True)
+    assert refused.returncode != 0 and "prove" in refused.stderr
+    run("project", "set", "trial.status", "approvate")
     run("plan", "packages", str(c), "--register")
     run("plan", "update", "engine-port", "--status", "running", "--tokens-used", "1000")
     st = json.loads(run("plan", "status", "--stale-min", "30"))

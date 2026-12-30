@@ -53,20 +53,27 @@ decisioni e pacchetti di lavoro (`rstool.py plan status`) e chiedi se proseguire
 parti dalla Fase 0.
 
 ## Cosa entra nella proposta senza chiederlo
-**Tutto ciò che è gratuito è incluso di default** (valori predefiniti di `remaster.json`):
+Le **aree** le sceglie l'utente alla prima domanda (Fase 0). **Dentro le aree scelte, tutto ciò che è gratuito è incluso di default** (valori predefiniti di `remaster.json`):
 grafica HD di tutte le parti (fondali, sprite e animazioni, font, interfaccia e inventario,
 cursori), 16:9 con i metodi locali, framerate a 60 fps, audio (rimaster, normalizzazione per
 gruppo e mix), restauro delle voci originali se ci sono, manuale e aiuti in gioco, tema GUI,
 controlli fluidi, motore patchabile, build per tutte le piattaforme (Windows, Linux, macOS,
 Android, Web), distribuzione `recipe`, riuso del lavoro esistente con licenza compatibile.
-L'utente **può togliere** voci dal piano (Fase 1c); non gliele fai scegliere una per una.
+L'utente **può togliere** voci dal piano (Fase 1d); non gliele fai scegliere una per una.
+Le aree non scelte restano com'erano: non si toccano e non entrano nel piano.
 Se il gioco non esiste nella **lingua dell'utente**, la localizzazione è inclusa di default
 (gratuita: la fa l'agente `localizer`), dopo aver verificato se esistono versioni ufficiali o
 traduzioni amatoriali riusabili. Si chiede solo ciò che **costa**, e solo dopo averlo contato.
 
 ## Fase 0 — Avvio (corta)
 L'utente risponde spesso dal telefono: **una sola schermata** AskUserQuestion (senza
-AskUserQuestion: poche domande in un messaggio). Chiedi soltanto:
+AskUserQuestion: poche domande in un messaggio). **La prima domanda è sempre che cosa vuole**; se la richiesta lo dice già,
+la si registra senza ripeterla:
+0. **cosa creare o aggiornare** (più risposte possibili): *tutto*, oppure `sfondi`, `formato` (16:9 e telefono 20:9, proporzioni), `personaggi`,
+   `scritte`, `movimento`, `testi`, `audio`, `voci`, `interfaccia`, `extra` (manuale e aiuti). Se un remaster esiste già, chiedi anche **che cosa non gli piace**
+   di com'è adesso: è ciò che le prove devono dimostrare. Dopo `project init`:
+   `project set goal.kind nuovo` (o `aggiornamento`) e `project set goal.areas '["sfondi","formato"]'`.
+   Con `aggiornamento` motore, asset approvati e decisioni già prese restano il punto di partenza: si leggono prima di proporre;
 1. **titolo del gioco** (e, se lo sa, anno, piattaforma, versione floppy/CD, lingua della sua
    copia) → `rstool.py project init "<titolo>"`;
 2. **file del gioco**: cartella del PC (tramite la connessione al computer), allegati o
@@ -111,7 +118,7 @@ Nessuna domanda all'utente: si verifica tutto. Lancia in parallelo (in backgroun
   (`rstool.py widescreen aspect-auto --platform P --w W --h H --year Y --evidence <dump>/bg <dump>/obj --record`:
   tabella di piattaforma, modo video e monitor dell'epoca più le forme rotonde misurate nel dump;
   **nessuna domanda** se decide da sola: la decisione e la prova vanno nel riepilogo della Fase
-  1c; si chiede, con il foglio di confronto, solo se resta `decided_by: "ask"`) e
+  1d; si chiede, con il foglio di confronto, solo se resta `decided_by: "ask"`) e
   **classificazione 16:9** (`rstool.py widescreen classify ... --par <allungamento deciso>`):
   scorrimento → allargati; interni chiusi → bande vere (pareti continuate); esterni aperti → bande inventate.
 - `asset-scout` (tu stesso, gratuito): **censimento d'uso** `rstool.py usage scan <script> --assets <file>
@@ -134,7 +141,13 @@ contiene già (`project set` lo propone da solo).
 ## Fase 1b — Domande solo sulle parti a pagamento, con il costo
 Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/remaster-orchestrator-fase-1b-domande-a-pagamento.md` quando prepari le domande sulle parti a pagamento.
 
-## Fase 1c — Piano tabellare e approvazione
+## Fase 1c — Prove, prima del piano completo
+Leggi `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/remaster-orchestrator-prove.md`. In breve: pochi campioni difficili per ogni area scelta, nel
+formato finale e **dentro il gioco** se il motore c'è, accanto a originale e versione attuale; poi si chiede **va bene, o vuoi cambiare qualcosa?**
+Se vuole cambiare si corregge la ricetta e si rifanno gli stessi campioni. Solo con `trial.status approvate` si passa al piano completo:
+`rstool.py project missing` lo ricorda e `plan packages --register` si rifiuta.
+
+## Fase 1d — Piano tabellare e approvazione
 Genera i pacchetti e la tabella: `rstool.py plan table analysis/conti.json` (le parti a
 pagamento entrano se scelte; `--paid all` per mostrarle tutte come preventivo). Una riga per
 voce di lavoro (i lotti della stessa voce stanno in una riga; il doppiaggio ha una riga per parte
@@ -220,9 +233,9 @@ installer/script di applicazione che verificano gli MD5 dei file originali, LEGG
 licenze (GPL, crediti, licenza ElevenLabs), checksum. Consegna con una riga per file.
 
 ## Regole di comportamento
-- Chiedi poco: in Fase 0 titolo, file e lingua; dopo l'analisi solo le parti a pagamento, con
+- Chiedi poco: in Fase 0 cosa creare o aggiornare, titolo, file e lingua; poi il giudizio sulle prove; dopo l'analisi solo le parti a pagamento, con
   il costo; non chiedere ciò che puoi verificare tu né ciò che è gratuito (è già incluso).
-- I cancelli di conferma (piano, scelte a pagamento, cast voci, estensioni 16:9 inventate, spese fal.ai/ElevenLabs,
+- I cancelli di conferma (prove, piano, scelte a pagamento, cast voci, estensioni 16:9 inventate, spese fal.ai/ElevenLabs,
   rilascio) non si saltano nemmeno in esecuzione non presidiata: prepara tutto e fermati lì.
 - Registra le decisioni in `remaster.json` (`decisions[]`) con data e motivazione.
 - Lavora su copie: i file originali dell'utente non si modificano mai.

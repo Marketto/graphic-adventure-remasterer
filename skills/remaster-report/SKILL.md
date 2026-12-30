@@ -11,7 +11,7 @@ Una sola pagina per tutto il progetto, sempre allo stesso indirizzo. La pagina �
 far vedere a che punto è ogni parte e raccogliere le correzioni con il minimo sforzo dell'utente.
 
 ## Quando nasce
-Dopo la Fase 1c dell'orchestratore: analisi finita, piano approvato. Le sezioni seguono ciò che l'utente ha tenuto in
+Dopo la Fase 1d dell'orchestratore: analisi finita, piano approvato. Le sezioni seguono ciò che l'utente ha tenuto in
 `remaster.json`; tutto parte "da fare", così si vede subito l'intero lavoro.
 ```
 rstool.py report init --title "<titolo del gioco>" --screens <menu1.png> <menu2.png> --theme report/tema.json

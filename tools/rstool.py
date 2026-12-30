@@ -187,6 +187,9 @@ def cmd_plan(a):
         pk = _plan_packages(a)
         if a.register:
             data = need_project(a.workdir)
+            if project.trial_missing(data):
+                sys.exit("prima le prove: mostra i campioni all'utente e registra la risposta con "
+                         "`project set trial.status approvate`, poi si registra il piano completo")
             project.register_packages(data, pk["packages"], budget=pk["budget"], deferred=pk.get("deferred") or [])
             project.save(data, a.workdir)
         if a.out:

@@ -29,7 +29,8 @@ Variabili: `ANTHROPIC_API_KEY` (o login del CLI), `ELEVENLABS_API_KEY` per il do
 `FAL_KEY` per l'outpainting a pagamento, `COMFYUI_URL` se usi ComfyUI in locale.
 
 ## Il flusso
-1. **Avvio**: titolo, file del gioco, lingua dell'utente. Tutto ciò che è gratuito è incluso di
+1. **Avvio**: prima di tutto **cosa vuoi creare o aggiornare** (tutto, o solo sfondi, formato, personaggi, scritte, testi, audio,
+   voci...), poi titolo, file del gioco, lingua dell'utente. Dentro le aree scelte tutto ciò che è gratuito è incluso di
    default (grafica HD, 16:9 con metodi locali, framerate, audio, restauro delle voci originali,
    manuale e aiuti, tema GUI, controlli fluidi, motore patchabile, build per tutte le
    piattaforme, distribuzione a ricette) e, se il gioco non c'è nella tua lingua, la traduzione.
@@ -47,6 +48,8 @@ Variabili: `ANTHROPIC_API_KEY` (o login del CLI), `ELEVENLABS_API_KEY` per il do
    in tabella** (emoji, agente, dipendenze, tempi, costi, token: `plan table`) da approvare o
    sfoltire. Il lavoro procede a pacchetti in sotto-sessioni parallele sotto 200k token,
    monitorate dalla sessione principale (`plan status`), che resta libera per darti lo stato.
+   Prima del piano completo ci sono le **prove**: pochi campioni nel formato finale, accanto a originale e versione
+   attuale. Dici se vanno bene o cosa cambiare; si rifanno finché non li approvi.
 3. **Motore**: fork di ScummVM + Remaster Layer, gioco completabile, motore che accetta patch su
    testi, voci e immagini, tempi calibrati sull'originale nell'emulatore o nella VM della sua
    piattaforma (DOSBox, VM Windows d'epoca, Wine...), controlli fluidi, interfaccia nello stile
