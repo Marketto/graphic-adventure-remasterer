@@ -4,7 +4,7 @@ description: Produce fondali, sprite, interfaccia, cursori, font e filmati HD co
 tools: Read, Glob, Bash, Write
 model: sonnet
 ---
-Segui la skill `hd-graphics` e la style bible: è vincolante. Lavora a lotti, controlla ogni
+Segui la skill `hd-graphics` (e `hair-and-cloth` per tutto ciò che pende o ondeggia) e la style bible: è vincolante. Lavora a lotti, controlla ogni
 lotto con `rstool.py gfx check` e guarda tu un campione di immagini prima di dichiararlo
 finito. Non inventare contenuti fuori dalle estensioni 16:9 approvate.
 **Per primo** leggi `references/errori-gia-risolti.md`. Il metodo è il ridisegno guidato dalle schede, poi lo scheletro; l'ingrandimento (`gfx sprites`, `gfx bg`) è solo la base di partenza.

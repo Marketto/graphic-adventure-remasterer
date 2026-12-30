@@ -15,7 +15,7 @@ Tutte partono dai disegni approvati e non generano fotogrammi. **Per ogni person
 | Schiena | si flette due volte per ciclo, la testa compensa | `spine` (`bounce`) |
 | **Busto** | un **solido**, mai un foglio: petto, bacino e testa sono blocchi rigidi che ruotano in 3D e si piegano solo in vita e al collo | `turn`, `spine`, `weight` nel movimento; `angle` e `thick` nella vista |
 | Attacco di spalle e anche | stanno sul busto che gira: quella vicina arretra mentre la lontana avanza | `shoulder_part`, `hip_part` |
-| Capelli lunghi, code, mantelli | molla tirata dal corpo, su un disegno a parte dietro al busto; i capelli **in ciocche che girano senza deformarsi** | `follow` con `kind: strands` |
+| Capelli lunghi, code, gonne, cappotti, mantelli | **guida 3D**: poche masse, ferme alla radice, unite tra loro, su un disegno a parte completo; il disegno resta quello approvato | skill `hair-and-cloth`: `follow` con `kind: strands` e `guide` |
 | Ciuffi, frange, orli | la stessa molla dentro una maschera | `follow` con `mask`, `legs` |
 | Pancia, guance, stoffa larga | si muovono dentro il contorno, che resta fermo | `follow` con `kind: soft` |
 | Occhi, palpebre, testa | lo sguardo scatta, la testa segue, le palpebre coprono il passaggio | `look`, `head` |
@@ -70,6 +70,7 @@ si schiaccia o ondeggia. Il secondo è peggiore. Mai correggere un busto rigido 
    - **Il busto è un solido**: `angle` dice da dove si guarda (90 di profilo, 50-60 di tre quarti), `thick` quanto è profondo rispetto alla larghezza (0,6-0,7). Lo strumento legge la
      sagoma, ne fa una pila di ellissi e la fa girare: il centro scorre, i bordi restano. `turn` 7-12° per le spalle e 5-8° per il bacino bastano; chi è largo gira meno.
      L'inclinazione laterale si vede di fronte, quella in avanti di lato: lo strumento le mescola secondo `angle`. Di lato non serve `flex`.
+   - **Capelli lunghi, gonne, cappotti, mantelli: skill `hair-and-cloth`** (`kind: strands` con `guide`): una guida 3D muove le masse del disegno approvato. Quel che segue vale per ciocche singole senza guida.
    - **Capelli lunghi**: `kind: strands`. Si dà la linea di mezzo di ogni ciocca (3-8 punti, dalla radice alla punta, ricci compresi); i confini tra ciocche li trova lo strumento
      lungo le linee d'inchiostro. Ogni ciocca gira attorno alla radice e tiene lunghezza e larghezza; la punta arriva dopo. `most` 24 su 1250 per le ciocche esterne, 12-16 per le interne, `late` 0,22, `bend` 2.
      `behind`: `"body"` dove i capelli passano dietro le braccia (di fronte), `false` dove le coprono (di spalle). `mask` a poligoni che lasciano fuori viso e contorno delle braccia.

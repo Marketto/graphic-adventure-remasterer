@@ -11,7 +11,10 @@ Si legge **per intero prima di qualunque lavoro grafico**, anche in un progetto 
 | Colori diversi da una posa all'altra | colori del modello generativo | colori del gioco nelle forme nuove | `gfx pose-card recolour`, `gfx match-colors` |
 | Figura troppo bassa, testa o arti di misura sbagliata | si guarda l'altezza totale | si misura ogni segmento | `gfx pose-check`, `gfx heights` |
 | Camminata rigida, o un fotogramma generato alla volta | nessuno scheletro | un solo movimento 3D per tutte le direzioni | `gfx walk` |
-| Busto o capelli di gelatina, foglio di carta | il disegno è stirato | busto solido che gira; capelli a ciocche rigide (`kind: strands`) | si guarda **in movimento** |
+| Busto o capelli di gelatina, foglio di carta | il disegno è stirato | busto solido che gira; capelli e vestiti con la guida 3D (`guide`, skill `hair-and-cloth`) | `gfx masses check`, poi si guarda **in movimento** |
+| Capelli disegnati dal 3D: tubi, spaghetti, plastica | il 3D usato come disegno | il 3D muove soltanto, il disegno è quello approvato | foglio con il disegno approvato accanto |
+| Crepe e bordi a zig-zag dentro la chioma o la stoffa | ogni ciocca spostata per conto suo | un solo disegno guidato da tutte le guide, che vicino ai confini si mescolano | `gfx masses check`: `loose_bits` |
+| Buchi o macchie dietro braccia e spalle quando i capelli si muovono | corpo e parte sciolta sullo stesso disegno | due disegni interi: corpo completo sotto, parte sciolta completa dove era coperta | `gfx masses blank`, `join` |
 | Gioco schiacciato o stirato | proporzione dei pixel decisa dopo | si decide e si prova nel gioco prima di disegnare | `widescreen aspect-decide`, `aspect-verify` |
 | Bande laterali che non continuano la stanza | giudicate in miniatura | pareti dal punto di fuga, giunzioni ingrandite | `widescreen joints`, `wall` |
 | Oggetti o veicoli inventati nelle bande | nominati nella richiesta, anche per negarli | si descrive solo ciò che c'è | foglio delle bande |
