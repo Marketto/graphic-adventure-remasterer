@@ -73,6 +73,9 @@ la si registra senza ripeterla:
    `scritte`, `movimento`, `testi`, `audio`, `voci`, `interfaccia`, `extra` (manuale e aiuti). Se un remaster esiste già, chiedi anche **che cosa non gli piace**
    di com'è adesso: è ciò che le prove devono dimostrare. Dopo `project init`:
    `project set goal.kind nuovo` (o `aggiornamento`) e `project set goal.areas '["sfondi","formato"]'`.
+   **Aggiornamento: da quale materiale si parte.** Guarda prima quali aree scelte sono già rimasterizzate; per ognuna di queste chiedi se lavorare
+   sul **materiale originale** o sul **rimasterizzato attuale** (differenze in `skill-dettagli/remaster-orchestrator-prove.md`), con il tuo consiglio.
+   `project set goal.sources '{"sfondi":"originale","voci":"attuale","extra":"assente"}'`: `assente` = mai rimasterizzata, non si chiede.
    Con `aggiornamento` motore, asset approvati e decisioni già prese restano il punto di partenza: si leggono prima di proporre;
 1. **titolo del gioco** (e, se lo sa, anno, piattaforma, versione floppy/CD, lingua della sua
    copia) → `rstool.py project init "<titolo>"`;

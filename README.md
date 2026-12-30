@@ -30,7 +30,7 @@ Variabili: `ANTHROPIC_API_KEY` (o login del CLI), `ELEVENLABS_API_KEY` per il do
 
 ## Il flusso
 1. **Avvio**: prima di tutto **cosa vuoi creare o aggiornare** (tutto, o solo sfondi, formato, personaggi, scritte, testi, audio,
-   voci...), poi titolo, file del gioco, lingua dell'utente. Dentro le aree scelte tutto ciò che è gratuito è incluso di
+   voci...); per ciò che è già rimasterizzato, se partire dal materiale originale o dal remaster attuale; poi titolo, file del gioco, lingua dell'utente. Dentro le aree scelte tutto ciò che è gratuito è incluso di
    default (grafica HD, 16:9 con metodi locali, framerate, audio, restauro delle voci originali,
    manuale e aiuti, tema GUI, controlli fluidi, motore patchabile, build per tutte le
    piattaforme, distribuzione a ricette) e, se il gioco non c'è nella tua lingua, la traduzione.

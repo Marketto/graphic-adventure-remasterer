@@ -17,5 +17,15 @@ Vale per un remaster nuovo e per l'aggiornamento di uno esistente.
    - *da cambiare*: `project set trial.status "da cambiare"`, si corregge la ricetta e si rifanno **gli stessi campioni**, per poter confrontare;
    - *va bene*: ricetta in `trial.recipe`, `project set trial.status approvate`, e si passa al piano;
    - *non ne vale la pena*: l'area si toglie da `goal.areas` e resta com'è.
+## Originale o remaster attuale (solo aggiornamenti)
+Si chiede per ogni area scelta che è già rimasterizzata, e la risposta sta in `goal.sources`:
+- **originale**: colori, grana e forme dell'autore, nessun difetto ereditato; si rifà tutto e si perdono i ritocchi fatti a mano, da elencare prima di
+  chiedere. È il consiglio quando non piace lo stile attuale: un ridisegno partito da un ingrandito a contorni neri ne ha esagerato il tratto.
+- **attuale**: tiene correzioni e scelte già approvate ed è più veloce; tiene anche i difetti. È il consiglio per ritocchi, aggiunte e cambi di formato.
+- **Parti che nell'originale non esistono** (bande laterali, fotogrammi aggiunti): con `originale` si riprendono dal remaster attuale solo quelle, e
+  il ridisegno uniforma l'insieme. Dillo nella domanda.
+- **Nel dubbio** le prove si fanno in tutti e due i modi sugli stessi campioni, e l'utente sceglie guardando.
+Il confronto dei colori e del contenuto si fa sempre con l'originale, da qualunque materiale si parta.
+
 Un'area aggiunta dopo ha le sue prove: `trial.status` torna `mostrate`. I campioni con servizi a pagamento seguono preventivo e approvazione come ogni spesa.
 Il silenzio non è un'approvazione.

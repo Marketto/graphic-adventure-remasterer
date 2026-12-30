@@ -17,6 +17,7 @@ AREAS = {
 }
 ALL_AREAS = "tutto"
 GOAL_KINDS = ("nuovo", "aggiornamento")
+SOURCES = ("originale", "attuale", "assente")
 TRIAL_STATUS = (None, "mostrate", "da cambiare", "approvate")
 
 # The first question is what to create or update (`goal`). Inside the chosen areas everything
@@ -27,7 +28,9 @@ DEFAULT = {
     "phase": "intake",
     # kind: nuovo (first remaster) | aggiornamento (a remaster exists: its engine and approved
     # assets stay); areas: ids of AREAS, or ["tutto"]. None / [] = not asked yet
-    "goal": {"kind": None, "areas": []},
+    # sources (only for an update), per area: work from the "originale" or from the "attuale" remaster;
+    # "assente" = that area was never remastered, so there is nothing to ask
+    "goal": {"kind": None, "areas": [], "sources": {}},
     # samples made before the full plan. status: None (to do) | "mostrate" | "da cambiare" | "approvate"
     "trial": {"status": None, "samples": [], "recipe": None},
     "game": {"title": None, "year": None, "developer": None, "publisher": None,
@@ -193,6 +196,13 @@ def _check_goal(dotted: str, value):
         allowed = [ALL_AREAS, *AREAS]
         if not isinstance(value, list) or not value or any(v not in allowed for v in value):
             bad(value, allowed)
+    if dotted == "goal.sources" and (not isinstance(value, dict) or any(k not in AREAS for k in value)):
+        bad(value, AREAS)
+    for k, v in (value.items() if dotted == "goal.sources" else [(dotted, value)] if dotted.startswith("goal.sources.") else []):
+        if k.split(".")[-1] not in AREAS:
+            bad(k, AREAS)
+        if v not in SOURCES:
+            bad(v, SOURCES)
     if dotted == "trial.status" and value not in TRIAL_STATUS:
         bad(value, TRIAL_STATUS[1:])
 
@@ -343,6 +353,14 @@ def goal_missing(data):
     return g is not None and not (g.get("kind") and g.get("areas"))
 
 
+def sources_to_ask(data):
+    """Chosen areas of an update whose starting material (original or current remaster) is not decided."""
+    g = data.get("goal") or {}
+    if g.get("kind") != "aggiornamento":
+        return []
+    return [a for a in AREAS if area_on(data, a) and (g.get("sources") or {}).get(a) not in SOURCES]
+
+
 def area_on(data, area):
     """Is this area part of the job? No goal recorded = everything."""
     areas = (data.get("goal") or {}).get("areas") or [ALL_AREAS]
@@ -384,6 +402,9 @@ def missing_answers(data):
             v = None
         if v in (None, "", []):
             out.append(label)
+    ask = [] if goal_missing(data) else sources_to_ask(data)
+    if ask:
+        out.append("partire dall'originale o dal remaster attuale per: " + ", ".join(ask))
     if out:
         return out
     an = data.get("analysis") or {}
@@ -569,6 +590,9 @@ def summary(data):
     goal, trial = data.get("goal") or {}, data.get("trial") or {}
     if goal.get("kind"):
         lines.append(f"Obiettivo: {goal['kind']} — " + (", ".join(goal.get("areas") or []) or "aree da scegliere"))
+        src = goal.get("sources") or {}
+        if src:
+            lines.append("Si parte da: " + ", ".join(f"{a} {s}" for a, s in src.items()))
         lines.append("Prove: " + (trial.get("status") or "da fare"))
     gr = data["graphics"]
     if gr.get("enabled"):

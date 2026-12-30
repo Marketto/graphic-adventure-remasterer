@@ -157,8 +157,14 @@ def test_goal_limits_the_plan_and_the_questions(tmp_path):
     for k, v in (("paths.game_files", "/giochi/x"), ("languages.user", "it"), ("analysis.done", True), ("analysis.counts", "c.json"),
                  ("game.languages_original", ["en"])):
         project.set_key(data, k, v)
+    ask = "partire dall'originale o dal remaster attuale per: "
+    assert project.missing_answers(data) == [ask + "sfondi, formato"]
+    project.set_key(data, "goal.sources", {"sfondi": "originale"})
+    assert project.missing_answers(data) == [ask + "formato"]
+    project.set_key(data, "goal.sources.formato", "assente")  # never remastered: nothing to ask
+    assert not any(ask in q for q in project.missing_answers(data))
     assert not any("doppiaggio" in q for q in project.missing_answers(data))
-    for key, wrong in (("goal.areas", ["sfondo"]), ("goal.areas", []), ("goal.kind", "x"), ("trial.status", "ok")):
+    for key, wrong in (("goal.areas", ["sfondo"]), ("goal.areas", []), ("goal.kind", "x"), ("goal.sources.sfondi", "hd"), ("goal.sources", {"sfondo": "originale"}), ("trial.status", "ok")):
         with pytest.raises(ValueError):
             project.set_key(data, key, wrong)
     old = {k: v for k, v in data.items() if k not in ("goal", "trial")}  # born before this question
