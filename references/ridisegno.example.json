@@ -1,7 +1,7 @@
 {
-  "_nota": "Esempio inventato per `rstool.py gfx redraw`. refs: per prima la guida da ripulire, poi i riferimenti approvati. Lati multipli di 16. Percorsi relativi a questo file.",
+  "_nota": "Esempio inventato per `rstool.py gfx redraw`. refs: per prima la guida da ripulire, poi i riferimenti approvati e il volto che parla (gfx pose-card faces). character: la scheda del personaggio, null per scene senza figure; face_hidden: true di spalle. Lati multipli di 16. Percorsi relativi a questo file.",
   "images": [
-    {"out": "passo-hd.png", "size": [432, 688], "seed": 3, "refs": ["guida-passo.png", "fronte-approvato.png"],
-     "prompt": "Clean up image 1, a lighthouse keeper walking to the right. Image 2 is the same man seen from the front. Smooth the joins at the knees and elbows. Keep exactly the same pose, silhouette, height, length of arms and legs, size of every body part, position, colours, line thickness and drawing style. Clean ink outlines, painted shading. Plain grey background."}
+    {"out": "passo-hd.png", "size": [432, 688], "seed": 3, "character": "scheda-guardiano.json", "refs": ["guida-passo.png", "fronte-approvato.png", "volti-guardiano.png"],
+     "prompt": "Clean up image 1, a lighthouse keeper walking to the right. Image 2 is the same man seen from the front, image 3 his face in close-up. Smooth the joins at the knees and elbows. Keep exactly the same pose, silhouette, height, length of arms and legs, size of every body part, position, colours, line thickness and drawing style. Clean ink outlines, painted shading. Plain grey background."}
   ]
 }

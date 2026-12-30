@@ -5,25 +5,50 @@ Tutto gira in locale e gratis. Le immagini del gioco restano nel repository priv
 
 ## Ridisegno locale
 `rstool.py gfx redraw lavoro.json --model <cartella pesi>` (esempio: `references/ridisegno.example.json`; prima `--dry-run`).
+- `character`: la scheda del personaggio (`null` se non ci sono figure). Senza un suo volto che parla tra i riferimenti il lavoro è rifiutato; di spalle `face_hidden: true`.
 - `refs`: per prima la guida, poi i riferimenti approvati. Lati multipli di 16.
 - Nel prompt: cosa ripulire, chi è il personaggio, e cosa **non** deve cambiare (posa, sagoma, lunghezza degli arti, colori, spessore delle linee).
 - La prima volta crea copie dei pesi a 8 bit (~8 GB su disco). Mai insieme a un altro modello.
 
 ## Personaggio
 La procedura, uguale per ogni personaggio, comparse comprese:
-1. **Raccogli i primi piani**: ritratti, menu, schermate intere, scene animate, manuale. Lì il gioco mostra ciò che lo sprite non può.
+1. **Raccogli i volti che parlano**: i ritratti animati dei dialoghi, **tutte** le espressioni, in tutte le parti del gioco. Di solito sono il volto più
+   grande che esista (4-5 volte la testa dello sprite). Poi gli altri primi piani: ritratti, menu, schermate intere, scene animate, manuale. Lì il gioco mostra ciò che lo sprite non può.
 2. **Scheda di identità**: volto, trucco, capelli, segni distintivi, vestiti, accessori e i colori misurati sull'originale.
 3. **Scheda di posa**: per ogni posa cosa fanno braccia, mani, testa, bocca, gambe; cosa tiene; cosa non si vede.
-4. **Modello principale HD**: fronte, lato e spalle, con i primi piani come riferimento. Si mostra all'utente prima di continuare.
-5. **Altre pose**: ognuna dal modello approvato, che porta già volto, trucco, segni e accessori; se un dettaglio si perde si aggiunge **un** primo piano, mai il quadro intero.
+   **Primo giro, sui dettagli** (sezione sotto): ogni volto che parla e ogni primo piano si migliora e si conferma **prima** di toccare una figura intera.
+4. **Secondo giro, le figure intere. Modello principale HD**: fronte, lato e spalle, con gli elementi migliorati del primo giro come riferimento. Si mostra all'utente prima di continuare.
+5. **Altre pose**: ognuna dal modello approvato, che porta già volto, trucco, segni e accessori; più **un volto che parla** dove il volto si vede
+   (`gfx pose-card faces scheda.json 0 --out volto.png`), mai il quadro intero. Il disegno approvato da solo non basta: ciò che ha perso si perde in tutte le pose.
 6. **Colori**: ogni materiale riportato al tono dell'originale.
 7. **Controllo**: sagoma, mani, volto, segni e colori con l'originale accanto.
 8. **Animazione** con lo scheletro, con le stesse fasi dell'originale.
 9. **Versioni derivate**: travestimenti (con la loro scheda di identità), versione lontana, ritratti.
 10. **Prova nel gioco**, con la luce della stanza.
 
+### Primo giro: gli elementi più dettagliati
+Il gioco disegna la stessa cosa a più grandezze. Si parte da dove è più grande, perché lì il ridisegno ha informazioni vere, e si scende.
+1. **Trova**: `gfx closeups-find <sprite> <cartelle dell'estratto> --part head --out trovati.json --sheet trovati.png`, su **tutto** l'estratto (dialoghi, menu, filmati,
+   schermate, ogni parte del gioco). Poi `--part hands`, `body`, `whole` per mani, vestiti e figure grandi. I primi della lista sono i più probabili, ma due personaggi
+   con gli stessi colori si confondono: si guarda il foglio e si scrive `ok` o `scartata`.
+2. **Scheda**: i volti in `identity.faces`, il resto in `identity.close_ups` con il riquadro. `pixel_aspect` se i pixel del gioco non sono quadrati.
+3. **Migliora**: `gfx closeups job scheda.json --out giro1` prepara un ridisegno per elemento (640 pixel di lato; la richiesta descrive solo ciò che sta nel
+   riquadro: nominando la persona o i vestiti il modello disegna la figura intera), poi `gfx redraw giro1/dettagli.json`.
+4. **Colori**: `gfx closeups recolour scheda.json` rimette le tinte del gioco dentro le forme nuove (disegni a tinte piatte; altrimenti `gfx faithful`).
+   Un dettaglio che il modello cambia (iridi, labbra socchiuse) si scrive in `shows` di quell'elemento e si rifà solo quello.
+5. **Confronta**: `gfx closeups check scheda.json --out confronto.png`: forme riportate alla grandezza dell'originale (accordo almeno 0,8), colori, e gli occhi di chi guarda.
+   Prima si guardano i riquadri viola (`look_here`): lì il disegno è diverso anche se l'insieme torna (in una prova gli occhi si erano chiusi con accordo 0,88).
+   Non bloccano: decide chi guarda. Sguardo, espressione, riflessi, forma di occhiali e gioielli uguali all'originale. Se si allontana: altro seme.
+6. **Conferma**: si mostra all'utente nel report, poi `gfx closeups confirm scheda.json f0 f1 --by <chi>`. Vale per quel disegno: se cambia si riguarda.
+7. **Usa**: `gfx pose-card faces` e `identity` compongono i riferimenti con gli elementi **migliorati**. Finché ne manca uno, `prompt` e `gfx redraw` delle figure si fermano.
+   Un elemento che va bene com'è, o troppo piccolo per guadagnarci: `keep_original` con il motivo.
+
+Stesso ordine fuori dai personaggi: l'oggetto grande (icona, primo piano) prima di quello piccolo nella stanza; il fondale ravvicinato prima di quello intero, che poi
+si arricchisce con `gfx related-apply … enrich --hd`.
+
 ### Le due schede (`references/scheda-posa.example.json`)
-- **Identità** (`identity`): `close_ups` sono i file con il riquadro da guardare e che cosa mostrano; `marks` i segni da non perdere (neo, trucco, unghie, anelli, cicatrici, toppe);
+- **Identità** (`identity`): `faces` sono i volti che parlano (se il gioco non ne ha, `no_faces` dice dove si è cercato: senza uno dei due la richiesta e il
+  ridisegno si fermano); danno lineamenti, occhi, lenti, capelli, orecchini, mentre espressione e bocca restano quelle dello sprite. `close_ups` sono i file con il riquadro da guardare e che cosa mostrano; `marks` i segni da non perdere (neo, trucco, unghie, anelli, cicatrici, toppe);
   `materials` i colori di ogni materiale, il primo è il tono medio **letto dalla tavolozza dello sprite**, non a occhio. `gfx pose-card identity scheda.json --out primi-piani.png`
   prepara il riferimento per il modello.
   - Un travestimento o un cambio d'abito è un'altra scheda di identità.

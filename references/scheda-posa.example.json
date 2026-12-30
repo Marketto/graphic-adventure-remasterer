@@ -2,6 +2,17 @@
  "figure": "a thin man with a grey hat and a long brown coat, always the same words",
  "scale": 3,
  "identity": {
+  "faces": [
+   {
+    "file": "originals/talking-0.png",
+    "shows": "neutral, mouth closed",
+    "hd": "giro1/f0-hd.png"
+   },
+   {
+    "file": "originals/talking-3.png",
+    "shows": "angry, mouth open, head tilted"
+   }
+  ],
   "close_ups": [
    {
     "file": "originals/portrait.png",
@@ -15,7 +26,8 @@
      150,
      120
     ],
-    "shows": "right hand with a glove and a ring"
+    "shows": "right hand with a glove and a ring",
+    "keep_original": "the hand is only 20 pixels larger than in the sprite"
    }
   ],
   "marks": [
