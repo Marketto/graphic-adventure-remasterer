@@ -5,6 +5,7 @@ Lingua di lavoro con l'utente: italiano. L'utente può lavorare dal telefono.
 Creato con graphic-adventure-remasterer: le regole generali sono nelle sue skill.
 
 ## Regole
+- **Metodo = suite.** Le procedure di grafica, 16:9, voci e audio sono quelle di `graphic-adventure-remasterer`, aggiornata all'ultimo `main`; qui stanno solo dati, decisioni e gusti dell'utente. Mai copiare qui un metodo: invecchia.
 - **Chiusura del lavoro**: ogni lavoro completato si chiude con la skill `chiusura-lavoro`
   (documentazione, commit, push, PR verso `main`; mai commit diretti su `main`). L'hook Stop
   `.claude/hooks/lavoro-in-sospeso.sh` segnala modifiche non committate o non inviate.

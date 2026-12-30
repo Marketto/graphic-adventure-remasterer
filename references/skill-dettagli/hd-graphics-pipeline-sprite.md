@@ -1,6 +1,6 @@
 # Pipeline deterministica degli sprite
 
-Dettaglio della skill `hd-graphics`.
+Dettaglio della skill `hd-graphics`. È la **base ingrandita**, non la consegna: la consegna è il ridisegno (`hd-graphics-pose-e-luci.md`).
 
 - Pipeline (`gfx.remaster_sprite`), quella che ha funzionato meglio in pratica:
   1. riquadro utile; i colori fuori sagoma si allargano da quelli di bordo, così il colore

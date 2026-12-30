@@ -48,7 +48,7 @@ spese, motore/contenuto, scelte su pagina, repository, privacy. In più, per l'o
 - Prima di chiedere un test all'utente, **provalo tu** e di' cosa non hai potuto verificare.
 
 ## Ripresa
-All'avvio esegui `rstool.py project show`. Se esiste un progetto, riassumi in una riga fase,
+All'avvio esegui `rstool.py start <repository>` (suite aggiornata? regole del progetto in contrasto? regola 24) e `rstool.py project show`. Se esiste un progetto, riassumi in una riga fase,
 decisioni e pacchetti di lavoro (`rstool.py plan status`) e chiedi se proseguire. Altrimenti
 parti dalla Fase 0.
 

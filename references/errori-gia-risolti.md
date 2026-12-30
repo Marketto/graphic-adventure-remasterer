@@ -1,0 +1,24 @@
+# Errori già risolti
+
+Si legge **per intero prima di qualunque lavoro grafico**, anche in un progetto che ha già un suo remaster. Ogni riga è costata almeno un rifacimento.
+
+| Se vedi o stai per fare | Causa | Si fa così | Controllo |
+|---|---|---|---|
+| Personaggi solo ingranditi o ricalcati, chiamati "HD" | ricetta dei soli ingrandimenti | ridisegno dalla scheda di identità, stessi dieci passi per tutti | `gfx pose-card`, foglio con l'originale accanto |
+| Volto, trucco o vestito inventati | disegnato dallo sprite piccolo | prima i volti che parlano e i primi piani, poi le figure intere | `gfx closeups-find`, `gfx closeups` |
+| Pugni che diventano dita, bocca o oggetti sbagliati | posa non letta | si scrive cosa fanno mani, occhi, bocca **prima**, si ricontrolla dopo | `gfx pose-card read`, `audit` |
+| Occhi, rivetti, fili spariti | ingrandimento | si rimettono dall'originale | `gfx details` |
+| Colori diversi da una posa all'altra | colori del modello generativo | colori del gioco nelle forme nuove | `gfx pose-card recolour`, `gfx match-colors` |
+| Figura troppo bassa, testa o arti di misura sbagliata | si guarda l'altezza totale | si misura ogni segmento | `gfx pose-check`, `gfx heights` |
+| Camminata rigida, o un fotogramma generato alla volta | nessuno scheletro | un solo movimento 3D per tutte le direzioni | `gfx walk` |
+| Busto o capelli di gelatina, foglio di carta | il disegno è stirato | busto solido che gira; capelli a ciocche rigide (`kind: strands`) | si guarda **in movimento** |
+| Gioco schiacciato o stirato | proporzione dei pixel decisa dopo | si decide e si prova nel gioco prima di disegnare | `widescreen aspect-decide`, `aspect-verify` |
+| Bande laterali che non continuano la stanza | giudicate in miniatura | pareti dal punto di fuga, giunzioni ingrandite | `widescreen joints`, `wall` |
+| Oggetti o veicoli inventati nelle bande | nominati nella richiesta, anche per negarli | si descrive solo ciò che c'è | foglio delle bande |
+| Persone e veicoli che spariscono al vecchio bordo | passaggi non cercati | si cercano prima di allargare | `widescreen paths` |
+| Acqua, luci o insegne ferme solo ai lati | ciclo di colore non esteso | mappa delle voci che ruotano | `widescreen turn` |
+| Tutto rifatto dopo un "non va" | lotto partito prima della prova | 2-3 casi diversi, approvati nel gioco, poi il lotto | `work ready` |
+| Fatto ma non si vede nel gioco | mai arrivato nel pacchetto | consegna controllata a fine lotto | `work sync` |
+| "Finito" detto su ciò che nessuno ha guardato | controllo solo numerico | si guarda l'immagine ingrandita e si dice cosa non si è provato | registro `qa record` |
+
+Un difetto nuovo segnalato dall'utente diventa una riga qui, un controllo automatico e un ripasso di tutto il già fatto (regola 19).
