@@ -93,7 +93,7 @@ motore che l'HD sia stato caricato: un'edizione con dimensioni diverse lo fa sca
 - **Scheda di identità, prima di tutto** (`gfx pose-card identity`): volto, trucco, capelli, segni, vestiti e colori letti dove il gioco li mostra più grandi: **prima i volti che parlano
   nei dialoghi, tutte le espressioni** (`faces`, obbligatori: `prompt` e `gfx redraw` si fermano senza), poi ritratti, menu, schermate intere. Guida il modello principale; le altre pose partono da quello. `recolour` riporta ogni materiale al colore dell'originale; `audit` boccia i colori lontani.
 - **Due giri, sempre in quest'ordine.** Primo: `gfx closeups-find` cerca in tutto l'estratto gli elementi disegnati più grandi (volti che parlano, mani, gioielli, vestiti in
-  primo piano), `gfx closeups job|recolour|check|confirm` li migliora uno per uno e l'utente li approva. Secondo: le figure intere, con quegli elementi come riferimento. Il secondo
+  primo piano), `gfx closeups job|rank|choose|graft|recolour|check|confirm` (più semi, classifica, scelta) li migliora uno per uno e l'utente li approva. Secondo: le figure intere, con quegli elementi come riferimento. Il secondo
   giro si ferma da solo finché il primo non è finito. Procedura: `skill-dettagli/hd-graphics-pose-e-luci.md`, "Primo giro".
 - **Scheda di posa, obbligatoria per ogni posa ridisegnata**: `gfx pose-card read` (si guarda l'originale ingrandito e si scrive cosa fanno mani,
   braccia, testa, bocca, gambe, cosa tiene, cosa non si vede), `prompt` (rifiuta le schede incomplete), `audit` (sagoma e dettagli, originale accanto),

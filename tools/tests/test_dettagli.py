@@ -271,3 +271,53 @@ def test_the_larger_drawings_are_found_and_improved_first(tmp_path):
     _head(16, (255, 255, 255)).save(tmp_path / "round" / "f0-hd.png")         # drawn again: look again
     with pytest.raises(ValueError, match="prima il giro"):
         klein.plan(j)
+
+
+def _face(path, brows, k=1, mouth=True):
+    """a head with two eyebrows at the given height"""
+    im = Image.new("RGBA", (60 * k, 60 * k))
+    d = ImageDraw.Draw(im)
+    d.rectangle([5 * k, 5 * k, 55 * k - 1, 55 * k - 1], fill=(240, 200, 170, 255))
+    d.rectangle([5 * k, 5 * k, 55 * k - 1, 10 * k - 1], fill=(20, 20, 20, 255))
+    for x in (14, 36):
+        d.rectangle([x * k, brows * k, (x + 10) * k - 1, (brows + 2) * k - 1], fill=(20, 20, 20, 255))
+        d.rectangle([(x + 3) * k, 28 * k, (x + 7) * k - 1, 32 * k - 1], fill=(40, 160, 60, 255))
+    if mouth:
+        d.rectangle([20 * k, 44 * k, 40 * k - 1, 48 * k - 1], fill=(200, 30, 40, 255))
+    if k > 1:
+        im = im.convert("RGB")
+    im.save(path)
+
+
+def test_several_seeds_are_ranked_chosen_and_repaired(tmp_path):
+    from remaster_tools import closeups
+    _face(tmp_path / "talk.png", 18)
+    c = tmp_path / "c.json"
+    c.write_text(json.dumps({"figure": "a man", "poses": [{"id": "p", "original": "talk.png"}], "identity": {"faces": [{"file": "talk.png", "shows": "eyes wide open, small mouth"}], "materials": {}}}))
+    r = closeups.command("job", c, ["f0"], out=tmp_path / "g", seeds=[1, 2, 3])
+    assert r["strong_words"] == {"f0": ["wide open"]} and closeups.strong_words("a squared jaw, small mouth") == []
+    jobs = json.loads((tmp_path / "g" / "dettagli.json").read_text())["images"]
+    assert [(j["out"], j["seed"]) for j in jobs] == [("f0-s1.png", 1), ("f0-s2.png", 2), ("f0-s3.png", 3)]
+    k = jobs[0]["size"][0] // 60
+    size = tuple(jobs[0]["size"])
+    q = size[0] / 60
+    for s, brows, mouth in ((1, 18, False), (2, 14, True), (3, 24, False)):
+        _face(tmp_path / "g" / f"f0-s{s}.png", brows, k, mouth)
+        Image.open(tmp_path / "g" / f"f0-s{s}.png").resize(size).save(tmp_path / "g" / f"f0-s{s}.png")
+    line = closeups.command("rank", c, out=tmp_path / "r.png")["elements"]["f0"]
+    assert line[-1]["seed"] == 3 and line[0]["agree"] >= line[1]["agree"] and (tmp_path / "r.png").exists()
+    with pytest.raises(ValueError, match="nessun tentativo"):
+        closeups.command("choose", c, ["f0"], seeds=[9])
+    closeups.command("choose", c, ["f0"], seeds=[2])
+    hd = tmp_path / "g" / "f0-hd.png"
+    before = np.asarray(Image.open(hd)).astype(int)
+    row = lambda a, y, x=19: a[round((y + 1) * q), round(x * q)].max()                    # noqa: E731
+    assert row(before, 14) < 100 < row(before, 18)
+    with pytest.raises(ValueError, match="nessuna linea"):
+        closeups.command("graft", c, ["f0"], seeds=[1], zones=[[16, 12, 20, 22]])         # the line crosses the box
+    closeups.command("graft", c, ["f0"], seeds=[1], zones=[[12, 12, 27, 22], [34, 12, 49, 22, 35, 17, 47, 21]])
+    after = np.asarray(Image.open(hd)).astype(int)
+    for x in (19, 41):
+        assert row(after, 18, x) < 100 < row(after, 14, x)                                 # moved, and no trace of the old one
+    assert (after[int(25 * q):] == before[int(25 * q):]).all() and (after[:int(11 * q)] == before[:int(11 * q)]).all()
+    assert closeups.command("recolour", c, ["f0"])["f0"]["kept"] and (np.asarray(Image.open(hd)) == after).all()
