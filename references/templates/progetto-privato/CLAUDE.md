@@ -15,7 +15,8 @@ Creato con graphic-adventure-remasterer: le regole generali sono nelle sue skill
   si risponde con una tabella (voce, stato, avanzamento, tempo stimato).
 - **Prima l'uso**: prima di generare o correggere un media, `rstool.py usage scan/gate` (usato >
   usabile > mai usato) e, per le voci, `voice speaker-audit` (chi parla davvero).
-- **Scelte dell'utente** tra varianti: `rstool.py review choose` (pagina locale, messaggio da incollare).
+- **Scelte e giudizi dell'utente**: sempre nel report interattivo privato (skill `remaster-report`: scelte da toccare con `report ask`, cursore con
+  l'originale, note), mai a parole in chat né con file sciolti. `rstool.py review choose` (pagina locale) solo se il report non si può pubblicare.
 - **Dati del gioco** e tutto ciò che ne deriva (asset, sprite, testi, voci, script) restano
   privati: niente Pages, artifact pubblici, gist, Release di repo pubblici. Il sito pubblico
   contiene solo il motore e la pagina di importazione.

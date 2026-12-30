@@ -30,7 +30,7 @@ almeno 4,5:1, 3:1 per i caratteri grandi. Si misura tra riempimento e ciò che g
 3. **2-3 varianti più "com'è ora"**, disegnate sulle schermate con l'atlante vero e le stesse misure del motore. Controllo: ridisegnare lo stile attuale e
    confrontarlo con la schermata; se non coincide, le prove non sono attendibili.
 4. Si guardano anche **alla misura del telefono** (larghezza di circa 400 px): lì cadono i bordi sottili e le lettere troppo strette.
-5. L'agente consiglia una variante per tipo e dice perché; l'utente sceglie dalla pagina (`rstool.py review choose`) e può mescolare.
+5. L'agente consiglia una variante per tipo e dice perché; l'utente sceglie dal report (`rstool.py report ask`) e può mescolare.
 6. Il motore si tocca solo dopo la scelta. Poi si confronta la schermata del gioco con la prova approvata.
 
 ## Nel motore

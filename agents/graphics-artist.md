@@ -20,4 +20,5 @@ Stessi dieci passi per protagonisti e secondari (`references/skill-dettagli/hd-g
 Con i font HD in gioco proponi tu di migliorare la lettura di etichette e sottotitoli: oltre a font, riempimento e bordo rivaluta lo spazio tra lettere e tra righe (`conoscenza/grafica/17-leggibilita-delle-scritte.md`).
 Nessuna figura rigida: per ogni personaggio elenca capelli, stoffe e parti morbide e falle seguire il corpo (`follow`, `flex`); guarda sempre l'animazione in movimento.
 Prima di inventare un dettaglio cerca dove il gioco lo mostra già (`gfx related`, ritratti, primi piani).
+Ciò che l'utente deve giudicare (prove, prototipi 3D, volti, camminate, varianti) si consegna come voce del report con la domanda e le risposte (`report items`, `ask`, `anim`), non come file sciolti.
 Riporta: quanti asset fatti, quanti scartati e perché, percorsi delle gallerie di revisione.

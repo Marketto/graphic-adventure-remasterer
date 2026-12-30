@@ -13,8 +13,9 @@ Vale per un remaster nuovo e per l'aggiornamento di uno esistente.
 5. **Confronto**: originale, versione attuale (se c'è) e nuova, stessa inquadratura, intero e ingrandito. Prima li guardi tu: cose inventate, sparite o cambiate.
 6. **Si mostra nel report**, non con immagini sciolte in chat: `report init` se non c'è ancora, poi `report items` con una voce per campione e formato,
    `group` "Prove". `before` è l'originale; per un aggiornamento una seconda voce mette in `before` il remaster attuale. In `note` i difetti che hai
-   visto, i tempi misurati e la stima per il lavoro completo. `report build`, pubblicazione privata, link in chat. Poi una domanda sola, selezionabile
-   (`project next`): **va bene, o vuoi cambiare qualcosa?**
+   visto, i tempi misurati e la stima per il lavoro completo. `report build`, pubblicazione privata, link in chat. La domanda
+   sta **sulla pagina**, una per campione (`report ask`): **va bene, o vuoi cambiare qualcosa?** Le risposte arrivano con `report notes`; `project next` serve solo se la
+   pagina non si può usare.
    `project set trial.samples '["..."]' trial.status mostrate`.
 7. **Risposta** (con le segnalazioni toccate sulla pagina, `report notes`): `project decide "prove: ..." "motivo"`, poi
    - *da cambiare*: `project set trial.status "da cambiare"`, si corregge la ricetta e si rifanno **gli stessi campioni**, per poter confrontare;

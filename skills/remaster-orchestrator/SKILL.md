@@ -41,7 +41,7 @@ spese, motore/contenuto, scelte su pagina, repository, privacy. In più, per l'o
   (`project roadmap`) aggiornati nella stessa PR.
 - Consigliato per chi gioca dal telefono: pagina HTML unica (motore web, importazione nel browser),
   patch in un file unico più volumi sotto il limite di upload, pulsanti a schermo per Menu e HD ⇄ Classica.
-- **Si decide guardando e ascoltando**: 2-4 varianti affiancate (`review choose`), poi il valore scelto vale per tutto.
+- **Si decide guardando e ascoltando**: 2-4 varianti affiancate nel report, con la scelta da toccare (`report ask`), poi il valore scelto vale per tutto.
 - **Musica**: lineare (brani interi) → riorchestrazione dal MIDI e ibrido con il CD; MIDI dinamica (il
   motore salta, ripete, cambia volumi) → strategia "orchestra" (MIDI al motore, SoundFont composito).
   Dettagli nella skill `audio-remaster`.
