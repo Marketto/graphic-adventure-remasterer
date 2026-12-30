@@ -20,6 +20,7 @@ EXT = (".raw", ".png")
 PARTS = {"head": (0, .28), "hands": (.4, .65), "body": (.25, 1), "whole": (0, 1)}
 GAIN = 1.3                  # less than this many times larger is not more detail
 ALIKE = .55                 # share of the colours of the part that the drawing has too
+PLACE = .5                  # the same, in each small place: on real faces .42-.48 where the eyes had closed, .55 and more where they were right
 AGREE = .8                  # the redraw, brought back to the size of the original, against the original
 
 
@@ -206,6 +207,24 @@ def recolour(path, ids=(), reach=1.6):
     return res
 
 
+def weak_spots(a, b, parts=14, limit=PLACE):
+    """places where a small thing has changed although the whole agrees: an eye that has closed. [agreement, x, y] in the original's pixels, worst first"""
+    side = max(8, round(max(a.size) / parts))
+    x, y = (ndi.gaussian_filter(np.asarray(i.convert("L"), np.float32), 1) for i in (a, b))          # a line one pixel aside is not a change
+    mean = lambda v: ndi.uniform_filter(v, side)
+    vx, vy = mean(x * x) - mean(x) ** 2, mean(y * y) - mean(y) ** 2
+    c = (mean(x * y) - mean(x) * mean(y)) / np.sqrt(np.maximum(vx, 1) * np.maximum(vy, 1))
+    c[np.maximum(vx, vy) < 150] = 1                                                                  # nothing drawn there
+    found = []
+    for _ in range(6):
+        j, i = np.unravel_index(c.argmin(), c.shape)
+        if c[j, i] >= limit:
+            break
+        found.append([round(float(c[j, i]), 2), int(i), int(j)])
+        c[max(0, j - side):j + side, max(0, i - side):i + side] = 1
+    return found
+
+
 def check(path, out=None, ids=()):
     """each redrawn element beside its original: same shapes when it is brought back to that size, same colours, looked at by somebody"""
     card = posecard.load(path)
@@ -223,7 +242,7 @@ def check(path, out=None, ids=()):
         # a close-up may be lit in its own way: what counts is how far the redraw went from it
         r = {"agree": round(_agree(flat, over.resize(o.size, Image.BOX)), 3),
              "colours_off": {k: v for k, v in off.items() if v > max(posecard.OFF, was.get(k, 0) + 6)},
-             "confirmed": not posecard.not_ready(card, e)}
+             "look_here": weak_spots(flat, over.resize(o.size, Image.BOX)), "confirmed": not posecard.not_ready(card, e)}
         r["ok"] = r["agree"] >= AGREE and not r["colours_off"] and r["confirmed"]
         res[i] = r
         h = 420
@@ -231,6 +250,10 @@ def check(path, out=None, ids=()):
         t = Image.new("RGB", (big.width * 2 + 6, h + 18), posecard.GREY)
         t.paste(flat.resize(big.size, Image.NEAREST), (0, 18))
         t.paste(big, (big.width + 6, 18))
+        d, z, q = ImageDraw.Draw(t), h / o.height, max(o.size) / 28
+        for _, x, y in r["look_here"]:
+            for left in (0, big.width + 6):
+                d.rectangle([left + (x - q) * big.width / o.width, 18 + (y - q) * z, left + (x + q) * big.width / o.width, 18 + (y + q) * z], outline=(255, 0, 255), width=2)
         ImageDraw.Draw(t).text((4, 3), f"{i}  {e.get('shows', '')}  accordo {r['agree']}  colori lontani {list(r['colours_off'])}", fill=(255, 230, 120))
         rows.append(t)
     if out and rows:

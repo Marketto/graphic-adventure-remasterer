@@ -263,6 +263,9 @@ def test_the_larger_drawings_are_found_and_improved_first(tmp_path):
     r = closeups.command("check", str(c), out=str(tmp_path / "k.png"))["elements"]["f0"]
     assert r["agree"] > .95 and not r["colours_off"] and not r["ok"]
     assert closeups.command("confirm", str(c), ["f0"], by="me")["still_to_do"] == []
+    blind = _head(16, (250, 210, 180))                                       # the whole agrees, the eye has gone
+    spots = closeups.weak_spots(closeups._flat(_head(4)), closeups._flat(blind).resize((160, 160), Image.BOX))
+    assert any(abs(x - 58) < 16 and abs(y - 80) < 16 for _, x, y in spots) and closeups.weak_spots(closeups._flat(_head(4)), closeups._flat(_head(4))) == []
     assert closeups.command("check", str(c))["ok"] and klein.plan(j) and posecard.command("prompt", c, ["a"])
     assert closeups.command("job", str(c), out=str(tmp_path / "round2"))["to_redraw"] == []
     _head(16, (255, 255, 255)).save(tmp_path / "round" / "f0-hd.png")         # drawn again: look again

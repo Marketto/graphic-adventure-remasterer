@@ -37,7 +37,8 @@ Il gioco disegna la stessa cosa a più grandezze. Si parte da dove è più grand
 4. **Colori**: `gfx closeups recolour scheda.json` rimette le tinte del gioco dentro le forme nuove (disegni a tinte piatte; altrimenti `gfx faithful`).
    Un dettaglio che il modello cambia (iridi, labbra socchiuse) si scrive in `shows` di quell'elemento e si rifà solo quello.
 5. **Confronta**: `gfx closeups check scheda.json --out confronto.png`: forme riportate alla grandezza dell'originale (accordo almeno 0,8), colori, e gli occhi di chi guarda.
-   Sguardo, espressione, riflessi, forma di occhiali e gioielli uguali all'originale. Se si allontana: altro seme.
+   Prima si guardano i riquadri viola (`look_here`): lì il disegno è diverso anche se l'insieme torna (in una prova gli occhi si erano chiusi con accordo 0,88).
+   Non bloccano: decide chi guarda. Sguardo, espressione, riflessi, forma di occhiali e gioielli uguali all'originale. Se si allontana: altro seme.
 6. **Conferma**: si mostra all'utente nel report, poi `gfx closeups confirm scheda.json f0 f1 --by <chi>`. Vale per quel disegno: se cambia si riguarda.
 7. **Usa**: `gfx pose-card faces` e `identity` compongono i riferimenti con gli elementi **migliorati**. Finché ne manca uno, `prompt` e `gfx redraw` delle figure si fermano.
    Un elemento che va bene com'è, o troppo piccolo per guadagnarci: `keep_original` con il motivo.
