@@ -105,3 +105,15 @@ def test_a_road_goes_on_by_its_own_period(tmp_path):
     assert np.abs(np.asarray(Image.open(tmp_path / "wide.png")).astype(int) - full).max() <= 1
     with pytest.raises(ValueError):
         outpaint.repeat(str(tmp_path / "road.png"), str(tmp_path / "w.png"), 80, [{"rows": [0, 30], "inside": [30, 60], "period": 40}])
+
+
+def test_a_still_thing_takes_the_light_of_the_scene(tmp_path):
+    import numpy as np
+    from remaster_tools import lighting
+    Image.new("RGB", (300, 120), (100, 100, 100)).save(tmp_path / "flat.png")
+    Image.new("RGB", (300, 120), (50, 80, 100)).save(tmp_path / "lit.png")
+    Image.new("RGBA", (90, 30), (200, 200, 200, 255)).save(tmp_path / "hedge.png")
+    r = lighting.settle(str(tmp_path / "hedge.png"), [str(tmp_path / "flat.png")], [str(tmp_path / "lit.png")], str(tmp_path / "o.png"), (20, 20), 3, trim=(30, 60), bottom=28)
+    a = np.asarray(Image.open(tmp_path / "o.png")).astype(int)
+    assert abs(a[5, 60, :3] - (104, 162, 200)).max() <= 3 and r["light"][0] < r["light"][2]
+    assert a[5, 60, 3] == 255 and a[5, 10, 3] == 0 and a[29, 60, 3] == 0        # the cut end and the lower edge fade

@@ -446,6 +446,13 @@ def main(argv=None):
     x = sg.add_parser("pack-frames", help="mette i fotogrammi ridisegnati nel pacchetto al posto degli originali, con sagoma propria e luce della scena")
     x.add_argument("spec", help="references/fotogrammi.example.json"); x.add_argument("--out", required=True, help="remaster/gfx/spr: l'indice esistente si aggiorna")
     x.set_defaults(fn=lambda a: out(_friendly(framepack.pack, a.spec, a.out)))
+    x = sg.add_parser("settle", help="oggetti fermi che fanno parte della scena (siepi, banchi, fontane): stessa luce del fondale nuovo, punte tagliate sfumate")
+    x.add_argument("sprite", help="disegno HD senza luce (RGBA)"); x.add_argument("--out", required=True)
+    x.add_argument("--flat", nargs="+", required=True, help="scena prima delle luci (una o più stanze)"); x.add_argument("--lit", nargs="+", required=True, help="la stessa, dopo")
+    x.add_argument("--at", required=True, help="x,y nel gioco, in pixel originali contati dal bordo dell'immagine"); x.add_argument("--scale", type=int, default=3)
+    x.add_argument("--trim", help="x0,x1: fuori sfuma"); x.add_argument("--bottom", type=float, help="riga dove sfuma in basso")
+    x.set_defaults(fn=lambda a: out(_friendly(lighting.settle, a.sprite, a.flat, a.lit, a.out, [int(v) for v in a.at.split(",")], a.scale,
+                                              [float(v) for v in a.trim.split(",")] if a.trim else None, a.bottom)))
     x = sg.add_parser("pack-small", help="versione lontana di un personaggio, ricavata dai disegni grandi approvati")
     x.add_argument("spec", help="JSON {groups: [{name, frames: [{raw, big}]}]}"); x.add_argument("--drawings", required=True, help="cartella dei disegni piccoli")
     x.add_argument("--out", required=True, help="remaster/gfx/spr"); x.set_defaults(fn=lambda a: out(_friendly(framepack.small, a.spec, a.drawings, a.out)))

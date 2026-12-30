@@ -220,6 +220,33 @@ def test_redrawn_frames_enter_the_pack(tmp_path):
     assert len(framepack_groups(p, out)["cut_at_the_border"]) == 2
 
 
+def test_poses_in_between_enter_the_pack(tmp_path):
+    from remaster_tools import framepack, rawframe
+    pal, keys = bytes(range(256)) * 3, []
+    for i in range(3):
+        px = np.zeros((20, 10), np.uint8)
+        px[4:18, 3:7] = 5 + i
+        f = rawframe.RawFrame(10, 20, 0, pal, px)
+        rawframe.write_raw(str(tmp_path / f"{i}.raw"), f)
+        keys.append(f.key)
+    for i in range(6):
+        a = np.zeros((60, 30, 4), np.uint8)
+        a[12:54, 6 + i:20 + i] = 255
+        Image.fromarray(a, "RGBA").save(tmp_path / f"p{i}.png")
+    g = {"name": "right", "frames": [{"raw": f"{i}.raw", "image": f"p{j}.png"} for i, j in enumerate((0, 3, 5))],
+         "fluid": {"name": "hero-right", "images": [f"p{i}.png" for i in range(6)], "at": [0, 3, None]}}       # the third one stands still
+    p = tmp_path / "s.json"
+    p.write_text(json.dumps({"scale": 3, "groups": [g]}))
+    r = framepack.pack(str(p), str(tmp_path / "spr"))
+    assert r["groups"][0]["in_between"] == {"pictures": 6, "cut_at_the_border": []}
+    assert sorted(os.listdir(tmp_path / "spr/fluid")) == [f"hero-right-{i:02d}.png" for i in range(6)]
+    assert set((tmp_path / "spr/fluid.tsv").read_text().split("\n")) - {""} == {f"{keys[0]}\thero-right\t6\t0", f"{keys[1]}\thero-right\t6\t3"}
+    g["fluid"]["at"] = [0, 6, None]
+    p.write_text(json.dumps({"scale": 3, "groups": [g]}))
+    with pytest.raises(ValueError, match="fluid"):
+        framepack.pack(str(p), str(tmp_path / "spr2"))
+
+
 def framepack_groups(spec, out):
     from remaster_tools import framepack
     return framepack.pack(str(spec), str(out))["groups"][0]
