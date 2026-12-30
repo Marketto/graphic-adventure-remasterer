@@ -73,3 +73,6 @@ Costo: circa 0,134 $ a immagine a 2K. Rimasto come alternativa più costosa.
 - L'acqua e le insegne animate ruotando i colori della tavolozza si muovono sul disegno HD (il Layer applica a ogni punto la variazione del suo colore); nelle bande restano ferme.
 - L'elenco delle scene che restano 4:3 si controlla con i nomi del gioco: una stanza «di prova» era una stanza vera della storia, e se n'è accorto solo il foglio di tutte le stanze visitate.
 - Nel motore: il nero non dice niente di una dissolvenza (resta nero), quindi quelle zone seguono ciò che fa il resto della scena.
+- **Una striscia stretta su nero** (un vicolo largo metà schermo): il modello ha incollato due strade ai lati, e in miniatura era passata. L'ha vista l'utente. `widescreen joints` cerca la giunzione dove il disegno
+  finisce davvero, non al bordo dello schermo, e confronta il salto con quello che c'è intorno; sopra 2 si ingrandisce. Una giunzione su un pilastro può dare un falso allarme: decide l'occhio.
+- **Pareti**: le assi e i mattoni dicono il punto di fuga e il passo; con quelli la parete si disegna fino al bordo e combacia riga per riga. La parete più vicina a chi guarda va un po' più scura.

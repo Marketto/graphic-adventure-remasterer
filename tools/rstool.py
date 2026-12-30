@@ -16,7 +16,7 @@ import importlib
 
 _MODULES = ("assets details posecard walkmatch follow outpaint related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
             "loading manual plan platforms playthrough progress project qa rawframe recipe release report review style regia text theme timing "
-            "transcribe usage video voice voiceref voiceseg widescreen work").split()
+            "transcribe usage video voice voiceref voiceseg walls widescreen work").split()
 
 
 class _Lazy:
@@ -128,6 +128,35 @@ def cmd_wide_status(a):
     side = a.side if a.side is not None else widescreen.geometry(
         a.w, a.h, _friendly(platforms.stretch_of, need_project(a.workdir)), _friendly(widescreen.parse_aspect, a.aspect))["left"]
     out(work.wide_status(a.bg, side, a.scenes, a.fixed))
+
+
+def cmd_wide_joints(a):
+    rows = []
+    for p in a.wide:
+        n = os.path.basename(p).split(".")[0]
+        src = next((q for e in ("png", "webp", "jpg") for q in [os.path.join(a.src, f"{n}.{e}")] if os.path.exists(q)), None)
+        if src:
+            rows.append(_friendly(walls.joints, p, src, a.side, a.warn))
+    rows.sort(key=lambda r: -max(r["left"] or 0, r["right"] or 0))
+    out({"checked": len(rows), "to_look_at": [r for r in rows if r["look"]], "all": rows})
+
+
+def cmd_wide_vanish(a):
+    from PIL import Image
+    with Image.open(a.img) as im:
+        out(_friendly(walls.vanishing, im, [int(v) for v in a.box.split(",")]))
+
+
+def cmd_wide_wall(a):
+    from PIL import Image, ImageOps
+    with Image.open(a.img) as im:
+        im = im.convert("RGB")
+        im = ImageOps.mirror(im) if a.mirror else im
+    s = json.load(open(a.spec, encoding="utf-8")) if os.path.exists(a.spec) else json.loads(a.spec)
+    w = _friendly(walls.wall, im.size, **s)
+    im.paste(w, (0, 0), w)
+    (ImageOps.mirror(im) if a.mirror else im).save(a.out)
+    out({"out": a.out, "size": list(im.size)})
 
 
 def cmd_review_sheet(a):
@@ -613,6 +642,16 @@ def main(argv=None):
     x.add_argument("--sky", help='JSON [[r,g,b],[r,g,b]]: cielo al posto del nero nelle righe con "sky"')
     x.set_defaults(fn=lambda a: out(_friendly(outpaint.repeat, a.src, a.out, a.side, json.load(open(a.bands, encoding="utf-8")) if os.path.exists(a.bands) else json.loads(a.bands),
                                               json.loads(a.sky) if a.sky else None)))
+    x = sg.add_parser("joints", help="le giunzioni tengono? Dove la scena originale finisce davvero (anche una striscia su nero) e quanto cambia lì il disegno")
+    x.add_argument("wide", nargs="+"); x.add_argument("--src", required=True, help="cartella dei disegni 4:3 con gli stessi nomi")
+    x.add_argument("--side", type=int, required=True, help="colonne aggiunte per lato, nei pixel dell'immagine larga")
+    x.add_argument("--warn", type=float, default=2.0); x.set_defaults(fn=cmd_wide_joints)
+    x = sg.add_parser("vanish", help="punto di fuga di una parete, dalle sue assi o dai suoi mattoni")
+    x.add_argument("img"); x.add_argument("--box", required=True, help="x0,y0,x1,y1 su un pezzo di parete pulito"); x.set_defaults(fn=cmd_wide_vanish)
+    x = sg.add_parser("wall", help="continua una parete verso chi guarda, dal suo bordo fino al lato dell'immagine")
+    x.add_argument("img", help="immagine larga"); x.add_argument("--out", required=True); x.add_argument("--mirror", action="store_true", help="lato destro (le misure sono sull'immagine specchiata)")
+    x.add_argument("--spec", required=True, help='JSON o file: {"edge", "point": [x,y], "course", "start", "colour": [r,g,b], "joint", "top", "foot"}')
+    x.set_defaults(fn=cmd_wide_wall)
     x = sg.add_parser("merge", help="scena larga: al centro il disegno approvato, attorno solo la parte nuova con i colori accordati")
     x.add_argument("src"); x.add_argument("painted", help="risposta del modello"); x.add_argument("--out", required=True)
     x.add_argument("--side", type=int, required=True); x.add_argument("--vignette", action="store_true")

@@ -63,6 +63,8 @@ piano; il `.wide.json` si scrive a mano, con `left` e `right` pari ai pixel aggi
 - siepi, sentieri e banconi possono essere **oggetti** disegnati sopra: la scena da allargare è quella composta, e le punte finali di quegli oggetti vanno tolte o restano a galleggiare;
 - ciò che è dritto o si ripete (strada, recinto, siepe, colonne) si continua con `rstool.py widescreen repeat`: secondi invece di minuti, prospettiva giusta, niente inventato. Il modello, se serve,
   ripulisce solo le giunte partendo da quella bozza (prima si guarda la bozza da sola: spesso basta, e il ripasso cambia colori e forme);
+- una **parete** che esce di lato si continua con `widescreen vanish` (dove convergono assi o mattoni) e `widescreen wall`: mai lasciare al modello una striscia su nero, ci affianca un'altra strada;
+- finito il lotto, `widescreen joints` su tutte: ogni giunzione segnalata si guarda **ingrandita**, non in miniatura;
 - gli oggetti fermi che fanno parte della scena (siepi, banchi, fontane) prendono **la stessa luce** del fondale nuovo con `rstool.py gfx settle`, che ne sfuma anche le punte tagliate; altrimenti si vede la toppa;
 - si prova anche una **dissolvenza**: dove prima c'era nero ora c'è disegno. Lasciato libero, il modello piega in prospettiva anche una strada vista di lato.
 
