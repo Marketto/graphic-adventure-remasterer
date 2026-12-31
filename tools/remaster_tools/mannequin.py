@@ -513,14 +513,14 @@ def cut(drawn, guide_, out, window=None):
         mostly_out = (ndi.mean(~m, plain, range(1, n + 1)) > .35) | (ndi.mean(off, plain, range(1, n + 1)) < 9)      # a grey letter inside the figure is not a hole
         back = np.isin(plain, np.union1d(edge[edge > 0], 1 + np.nonzero((size > 60 * k * k) & mostly_out)[0]))
         on = ~back
-        low = np.arange(rows)[:, None] > rows * .84
+        low = np.arange(rows)[:, None] > rows * .86
         paint = on & (((top > 58) & (spread > 24)) | (np.abs(top - ground.max()) > 22) & (top > ground.max()))      # colour, or a white shoe
         lab, n = ndi.label(paint)
         paint = np.isin(lab, 1 + np.nonzero(ndi.sum(paint, lab, range(1, n + 1)) > 60 * k * k)[0])
         near, close = ndi.distance_transform_edt(~paint), ndi.distance_transform_edt(~m)
         reach = int(25 * k)
         sole = np.array([np.nonzero(m[:, max(0, c - reach):c + reach + 1].any(1))[0].max(initial=0) for c in range(cols)])[None]
-        on &= ~low | ((near < 8.5 * k + 1) & (close < 30 * k)) | (close < 20 * k) & (np.arange(rows)[:, None] <= sole - 9 * k)
+        on &= ~low | (near < 8.5 * k + 1) | (close < 20 * k) & (np.arange(rows)[:, None] <= sole - 9 * k)
         lab, n = ndi.label(on)
         size = ndi.sum(on, lab, range(1, n + 1))
         on = np.isin(lab, 1 + np.nonzero(size > size.max() * .02)[0])
@@ -566,6 +566,11 @@ def pin(drawn, guide_, out, most=28):
         yy, xx = np.mgrid[:a.shape[0], :a.shape[1]].astype(np.float32)
         move, soft = np.zeros(a.shape[:2] + (2,), np.float32), lambda q: cv2.GaussianBlur(q, (0, 0), 5 * k).clip(0, 255).astype(np.uint8)
         base = soft(pg)
+        small = [cv2.resize(q, None, fx=.25, fy=.25, interpolation=cv2.INTER_AREA) for q in (pa, pg)]           # first the whole figure, then zone by zone
+        far = max(2, int(a.shape[0] * .06 / 4))
+        score = cv2.matchTemplate(cv2.copyMakeBorder(small[0], far, far, far, far, cv2.BORDER_CONSTANT), small[1], cv2.TM_SQDIFF)
+        gy, gx = np.unravel_index(int(score.argmin()), score.shape)
+        move[..., 0], move[..., 1] = (gx - far) * 4, (gy - far) * 4
         for window, wide in ((121, 45), (71, 28), (41, 18)):
             now = soft(cv2.remap(pa, xx + move[..., 0], yy + move[..., 1], cv2.INTER_LINEAR))
             flow = cv2.calcOpticalFlowFarneback(base, now, None, .5, 4, int(window * k) | 1, 6, 7, 1.5, cv2.OPTFLOW_FARNEBACK_GAUSSIAN)
@@ -602,17 +607,18 @@ def tint(drawn, out, colours, guide_=None):
         if not sure.any():
             continue
         tone = rgb / np.maximum(top, 1)[..., None]
-        kind = (((tone[:, :, None] - was / was.max(1, keepdims=True)) ** 2).sum(3) + 1e-5 * np.abs(top[..., None] - was.max(1)))
+        kind = (((tone[:, :, None] - was / was.max(1, keepdims=True)) ** 2).sum(3) + 2e-4 * np.abs(top[..., None] - was.max(1)))
         if guide_ and os.path.exists(os.path.join(guide_, name)):
             g = np.asarray(Image.open(os.path.join(guide_, name)).convert("RGBA").resize(on.shape[::-1], 0)).astype(float)
             tall_ = g[..., :3] / np.maximum(g[..., :3].max(2), 1)[..., None]
             owners = {k: np.array(p[2], float) for k, p in enumerate(c.values()) if len(p) > 2}
             if len(owners) > 1:
-                who = np.array(list(owners))[((tall_[:, :, None] - np.array([v / v.max() for v in owners.values()])) ** 2).sum(3).argmin(2)]
+                who = np.array(list(owners))[(((tall_[:, :, None] - np.array([v / v.max() for v in owners.values()])) ** 2).sum(3)
+                                                       + .4 * ((g[..., :3].max(2)[..., None] - np.array([.8 * v.max() for v in owners.values()])) / 255) ** 2).argmin(2)]
                 for k in owners:
                     here = (who == k) & (g[..., 3] > 128)
                     if here.sum() > 50:
-                        kind[..., k] += .035 * np.clip(ndi.distance_transform_edt(~here) / (.05 * on.shape[0]) - .5, 0, 1)
+                        kind[..., k] += (.035 if here.sum() > .08 * (g[..., 3] > 128).sum() else .1) * np.clip(ndi.distance_transform_edt(~here) / (.05 * on.shape[0]) - .5, 0, 1)
         kind = kind.argmin(2)
         kind = ndi.median_filter(kind[tuple(ndi.distance_transform_edt(~sure, return_distances=False, return_indices=True))], 3)
         new, total = np.zeros_like(rgb), np.zeros(top.shape)
