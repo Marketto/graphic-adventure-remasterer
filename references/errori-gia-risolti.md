@@ -12,7 +12,9 @@ Si legge **per intero prima di qualunque lavoro grafico**, anche in un progetto 
 | Figura troppo bassa, testa o arti di misura sbagliata | si guarda l'altezza totale | si misura ogni segmento | `gfx pose-check`, `gfx heights` |
 | Disegno nuovo che «sembra come prima» | sprite ricalcato e colori ridotti alla tavolozza | ricostruire a zone dalla fonte più grande di ogni vista; tinta per materiale, chiari e scuri conservati | originale e nuovo accanto, a schermo intero |
 | Viste belle da sole ma di personaggi diversi | ogni vista chiesta per conto suo | spalle dal fronte specchiato, stessa grana e stessi riflessi | `gfx views-check`, tutte le viste insieme |
-| Camminata rigida, o un fotogramma generato alla volta | nessuno scheletro | un solo movimento 3D per tutte le direzioni | `gfx walk` |
+| Camminata rigida, o un fotogramma generato alla volta | nessuno scheletro | modello 3D completo e animato, disegno sopra (skill `solid-body`) | il solo modello in movimento, approvato prima di disegnare |
+| Braccia e mani di cartone che oscillano | pezzi di disegno piatti mossi | modello 3D con gomito, polso e dita che arrivano in ritardo | video a velocità vera |
+| Due mani destre, o due sinistre | braccio lontano copiato da quello vicino | mani vere, destra e sinistra, sul modello | pollici ingranditi, in ogni direzione |
 | Busto o capelli di gelatina, foglio di carta | il disegno è stirato | busto solido che gira; capelli e vestiti con la guida 3D (`guide`, skill `hair-and-cloth`) | `gfx masses check`, poi si guarda **in movimento** |
 | Capelli disegnati dal 3D: tubi, spaghetti, plastica | il 3D usato come disegno | il 3D muove soltanto, il disegno è quello approvato | foglio con il disegno approvato accanto |
 | Corpo di cartone stampato che flette | il disegno intero deformato | corpo in 3D sotto, ogni fotogramma ridisegnato sopra (skill `solid-body`) | `gfx solid guide`, video |
