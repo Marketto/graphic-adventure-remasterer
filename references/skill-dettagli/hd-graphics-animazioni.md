@@ -4,8 +4,11 @@
 Perché e misure: `../conoscenza/grafica/16-animazioni-con-lo-scheletro.md`. Prima servono i disegni approvati di profilo, fronte e spalle, con le stesse
 misure (`hd-graphics-pose-e-luci.md`).
 
+**Il metodo per i personaggi è il modello 3D completo con il disegno sopra** (skill `solid-body`, `solid-body-modello-completo.md`). Le tecniche qui sotto dicono come si muove un corpo e valgono anche sul modello;
+`gfx walk`, che le applica a disegni piatti, resta per provare il passo e per figure lontane o secondarie.
+
 ## Le tecniche in una tabella
-Tutte partono dai disegni approvati e non generano fotogrammi. **Per ogni personaggio si passano una per una**: usata, oppure scritto perché no.
+Con `gfx walk` partono dai disegni approvati e non generano fotogrammi. **Per ogni personaggio si passano una per una**: usata, oppure scritto perché no.
 
 | Che cosa si muove | Tecnica | Dove si scrive |
 |---|---|---|

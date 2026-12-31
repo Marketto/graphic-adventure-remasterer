@@ -1,11 +1,13 @@
 ---
 name: solid-body
-description: Corpo in 3D vero sotto al disegno, per camminate e animazioni in cui un personaggio sembra un cartone piatto che si piega, le ombre saltano da un fotogramma all'altro, o il volto cambia, si gonfia o resta fisso. Il 3D non si vede mai, si ridisegna ogni fotogramma sopra. Usala quando l'utente chiede volume, movimento meno rigido, corpo 3D come guida, ombre più fluide, volto uguale al disegno approvato.
+description: Il metodo per ogni personaggio che si muove (camminate, gesti, azioni). Prima un modello 3D completo di mani, piedi, capelli e vestiti con movimento naturale, poi i fotogrammi disegnati sopra, da ogni angolazione. Il 3D non si vede mai. Usala sempre prima di animare un personaggio, e quando sembra di cartone, le ombre saltano, le mani sono sbagliate, il volto cambia o si gonfia, o l'utente chiede volume, movimento meno rigido, corpo 3D come guida, ombre più fluide, volto uguale al disegno approvato.
 ---
 
 # Corpo solido sotto al disegno
 
 **Il 3D dice dove sta ogni cosa e come cade la luce. Ciò che si vede è disegnato, tutti i fotogrammi, uno per uno.**
+**Si comincia dal modello completo, non dai pezzi di disegno**: corpo unico per tutte le viste, mani destra e sinistra con le dita, scarpe, capelli, vestiti, camminata naturale. L'utente approva il solo modello in movimento
+**prima** che si disegni un fotogramma. Requisiti, passaggi e controlli: `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/solid-body-modello-completo.md`, da leggere prima di iniziare.
 Si parte dai disegni approvati del personaggio (skill `hd-graphics`). Capelli e stoffa sciolti: skill `hair-and-cloth`, sulla stessa testa e lo stesso passo.
 
 ## Chi fa che cosa
@@ -21,7 +23,7 @@ I comandi scritti da soli (guide, job, finish...) sono passi di gfx solid in `rs
 La vista che è lo specchio di un'altra non si ridisegna: si rifinisce lo stesso lavoro e si specchiano i fotogrammi. Se c'è una lettera, la rifinitura si fa con una seconda scheda in cui la lettera è già girata al contrario.
 1. **La scheda del corpo.**
    - Il personaggio cammina già con `gfx walk`: `from-walk camminata.json --view front --out corpo.json`. Stessi disegni, articolazioni e passo approvati; se ha occhi e palpebre animati (`head`) li tiene.
-   - Altrimenti si scrive da `references/solido.example.json`: parti (busto, testa, gambe, braccia) sulla stessa tela, complete anche dove un'altra le copriva. Di lato bastano una gamba e un braccio: l'arto lontano è lo stesso con `tone` 0,87.
+   - Altrimenti si scrive da `references/solido.example.json`: parti (busto, testa, gambe, braccia) sulla stessa tela, complete anche dove un'altra le copriva. Di lato la gamba lontana può essere la stessa con `tone` 0,87; **il braccio no**: serve la mano dell'altro lato, o il personaggio ha due mani destre.
    - **Materiali**: `from-walk` ne propone dai colori del disegno; si dà loro un nome e si usano **gli stessi in tutte le viste**, con tinta e ombra del gioco. `folds: true`: le pieghe interne vengono dal solido.
      `only` in ogni parte dice quali materiali ha: senza, una scarpa bianca prende il grigio di una lettera e una mano il marrone della cintura.
      `paint: true`: tutto dal solido, per lettere, stemmi, disegni sulla maglia, che il modello riscrive ogni volta e che nella vista specchiata uscirebbero al contrario.
@@ -47,7 +49,9 @@ La vista che è lo specchio di un'altra non si ridisegna: si rifinisce lo stesso
 ## Se non va
 | L'utente dice | Causa | Si cambia |
 |---|---|---|
-| cartone che si piega | il corpo è un disegno stirato | questa skill, non un'altra deformazione |
+| cartone che si piega o che oscilla | disegni piatti mossi | il modello completo, non un'altra correzione ai pezzi |
+| ha due mani destre | braccio lontano copiato dal vicino | mani vere, destra e sinistra |
+| nessuno cammina a pugni stretti | mani ricalcate da pochi pixel | mani rilassate, dita semiaperte |
 | sembra un videogioco in 3D | si vede la guida | si ridisegna sopra, tutti i fotogrammi |
 | il viso è gonfio | il modello arrotonda la mascella | contorno più stretto verso il mento, capelli scuri attorno, poi `face` |
 | il viso è statico | occhi spalancati e uguali | `face` con gli occhi del disegno approvato, `eyes` compilato |
