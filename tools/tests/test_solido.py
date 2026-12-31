@@ -206,6 +206,28 @@ class Solido(unittest.TestCase):
             self.assertLess(abs(feet[0] - feet[1]), 8)
             self.assertEqual(solid.guide(p, os.path.join(self.dir, "ferma"))["frames"], 1)
 
+    def test_la_spalla_si_fonde_col_petto(self):
+        """attorno all'articolazione niente linea tra i due pezzi; il contorno della figura resta"""
+        p = os.path.join(self.dir, "fusa.json")
+        lines = []
+        parts = [{**q, "z": 40} if q["name"] == "gamba s" else q for q in self.spec["parts"]]               # un arto appoggiato sopra, con la sua cima tonda
+        for merge in ([], [{"bone": "thigh_l", "radius": 44}]):
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump({**self.spec, "parts": parts, "merge": merge}, f)
+            s = solid.Solid(p)
+            k = s.look(0.)
+            a = np.asarray(s.draw(0.)).astype(int)
+            lines.append((s, k, a))
+        s, k, a = lines[1]
+        x, y, near = k["joints"][0]
+        Y, X = np.mgrid[:H, :W]
+        inside = (np.hypot(X - x, Y - y) < near - 3) & (solid.ndi.distance_transform_edt(k["body"]) > 7)
+        dark = lambda q: ((q[..., :3].max(2) < 45) & inside).sum()  # noqa: E731
+        self.assertGreater(dark(lines[0][2]), 20)
+        self.assertLess(dark(a), .3 * dark(lines[0][2]))
+        rim = k["body"] & ~solid.ndi.binary_erosion(k["body"], iterations=2)
+        self.assertLess(np.median(a[..., :3].max(2)[rim]), 90)
+
     def test_due_blu_e_un_bianco_restano_distinti(self):
         mats = {"scuro": {"flat": (60, 69, 87), "shade": (38, 45, 60)}, "chiaro": {"flat": (72, 158, 199), "shade": (48, 112, 150)},
                 "bianco": {"flat": (252, 252, 252), "shade": (186, 190, 206)}, "grigio": {"flat": (150, 150, 152), "shade": (112, 114, 120)}}

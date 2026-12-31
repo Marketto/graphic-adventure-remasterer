@@ -65,6 +65,7 @@ Con le schede per vista (`gfx solid`):
 | la lettera sulla maglia cambia o è al contrario | disegnata dal modello | materiale con `paint` |
 | le orecchie o la nuca escono doppie | testa piatta troppo spessa dietro | `back` 0,3 sulla testa |
 | due vestiti dello stesso colore si confondono | materiali senza la loro luce | tinta e ombra misurate sul disegno, una per materiale |
+| le braccia sembrano protesi | spalla a palla col suo contorno, braccio grosso uguale fino al polso | il busto continua sotto fino alla spalla, `merge` sull'articolazione, `out`; braccio che si assottiglia, mano rilassata |
 | manca una scarpa | i piedi si coprono nella guida | `pass` più alto; "both shoes complete and visible" |
 | l'orlo ha due righe | sotto al vestito è rimasta pelle nella parte del busto | `clip` alla curva dell'orlo |
 

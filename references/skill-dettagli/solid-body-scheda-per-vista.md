@@ -17,6 +17,7 @@ La vista che è lo specchio di un'altra non si ridisegna: si rifinisce lo stesso
    - Occhi, naso e bocca leggibili: uno scarabocchio o una macchia nel disegno di partenza torna in ogni fotogramma. Si pulisce lì.
    - Orlo di un solo tratto (la parte finisce alla curva dell'orlo, `clip`; coscia dietro, `z` negativo). Piedi sempre distinti (`pass`), stinco non troppo accorciato (`knee`; con il passo di `gfx walk`, il secondo numero di ogni riga di `legs`).
    - Mento e colletto dalla parte giusta tra testa e busto (`clip`, `without`); capelli davanti e dietro senza scalino.
+   - Spalla nuda: braccio e petto sono un corpo solo (`merge`), senza linea né ombra che li stacchi. Braccio e mano brutti nel disegno di partenza si ridisegnano da soli prima di fare la guida: due minuti contro ore.
 3. **Il lavoro**: `job corpo.json guida --out lavoro/job.json --who "..." --portrait volto.png`.
    - `--who`, in inglese: chi è, che cosa indossa pezzo per pezzo, verso dove cammina, "both arms and both shoes complete". Solo cose vere: una parola in più diventa un disegno in più (una "stripe" diventa due fasce sulle maniche). Di spalle: "seen from behind, no face visible", nessun ritratto. Se il personaggio ha la scheda di `gfx pose-card`, si passa con `--character`.
    - `--portrait`: **solo il primo piano del volto**. Una figura intera come riferimento fa copiare anche la sua posa.
