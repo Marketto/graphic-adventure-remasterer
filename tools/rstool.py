@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import importlib
 
-_MODULES = ("assets details posecard closeups walkmatch follow masses solid outpaint related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
+_MODULES = ("assets details posecard closeups walkmatch follow masses solid mannequin outpaint related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
             "loading manual plan platforms playthrough progress project qa rawframe recipe release report review style regia text theme timing "
             "symmetry transcribe usage video voice voiceref voiceseg walls widescreen work").split()
 
@@ -551,6 +551,20 @@ def main(argv=None):
     y.set_defaults(fn=lambda a: out(_friendly(masses.join, a.job, a.new, a.out, a.shade)))
     y = ms.add_parser("check", help="radice ferma, niente che si allunga, niente strappi, punte che si muovono davvero; foglio da guardare")
     y.add_argument("spec", help="lo stesso file di gfx walk"); y.add_argument("--out"); y.set_defaults(fn=lambda a: out(_friendly(masses.check, a.spec, a.out)))
+    x = sg.add_parser("mannequin", help="il modello 3D completo sotto al disegno: un corpo solo per tutte le viste, mani vere, tacchi, gonna, capelli; reso come creta (skill solid-body)")
+    ms = x.add_subparsers(dest="step", required=True)
+    y = ms.add_parser("fetch", help="scarica il corpo umano libero (MakeHuman, CC0) e le forme nominate nella scheda")
+    y.add_argument("spec", help="references/manichino.example.json"); y.add_argument("--out", required=True, help="cartella fuori dal repository, la stessa di `base`")
+    y.set_defaults(fn=lambda a: out(_friendly(mannequin.fetch, a.spec, a.out)))
+    y = ms.add_parser("guide", help="i fotogrammi del manichino, una cartella per vista: si approva il movimento, poi si disegna sopra")
+    y.add_argument("spec"); y.add_argument("--out", required=True); y.add_argument("--view", nargs="*"); y.add_argument("--only", type=int, nargs="*")
+    y.set_defaults(fn=lambda a: out(_friendly(mannequin.guide, a.spec, a.out, a.view, a.only)))
+    y = ms.add_parser("pin", help="ogni disegno torna esattamente sul suo manichino: senza, la camminata saltella. Elenca i fotogrammi da ridisegnare")
+    y.add_argument("drawn", help="cartella di png a fondo trasparente"); y.add_argument("guide", help="cartella della stessa vista scritta da gfx mannequin guide"); y.add_argument("--out", required=True)
+    y.set_defaults(fn=lambda a: out(_friendly(mannequin.pin, a.drawn, a.guide, a.out)))
+    y = ms.add_parser("tint", help="disegni finiti -> colori misurati sullo sprite originale; linee, neri e ombre restano disegnati")
+    y.add_argument("drawn", help="cartella di png a fondo trasparente"); y.add_argument("colours", help='json: {"pelle": [[colore nel disegno], [colore nello sprite]], ...}'); y.add_argument("--out", required=True)
+    y.set_defaults(fn=lambda a: out(_friendly(mannequin.tint, a.drawn, a.out, a.colours)))
     x = sg.add_parser("solid", help="corpo in 3D vero sotto al disegno: guida per ridisegnare ogni fotogramma, ombre che non saltano, volto approvato (skill solid-body)")
     ms = x.add_subparsers(dest="step", required=True)
     y = ms.add_parser("from-walk", help="la scheda del corpo da quella di gfx walk: stessi disegni, stesse articolazioni, stesso passo")

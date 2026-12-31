@@ -1,0 +1,114 @@
+{
+ "_nota": "Una scheda per personaggio per `gfx mannequin`. Le altezze vanno da 0 (suola) a 1 (cima della testa) sul corpo a riposo; colori dallo sprite originale. `base`: cartella scaricata con `gfx mannequin fetch`, fuori dal repository.",
+ "base": "corpo-libero",
+ "size": [
+  960,
+  1280
+ ],
+ "floor": 1246,
+ "tall": 1130,
+ "centre": 430,
+ "frames": 24,
+ "head": 1.13,
+ "shape": {
+  "macrodetails/caucasian-female-young": 1,
+  "macrodetails/universal-female-young-averagemuscle-averageweight": 1,
+  "macrodetails/proportions/female-young-averagemuscle-averageweight-idealproportions": 1,
+  "measure/measure-waist-circ-decr": 0.5
+ },
+ "views": {
+  "front": 0,
+  "side": 55,
+  "back": 180
+ },
+ "walk": {
+  "thigh": 25,
+  "knee": 50,
+  "arms": 19,
+  "fore": 23,
+  "pelvis": 10,
+  "chest": 9,
+  "hips": 4.5
+ },
+ "heel": 36,
+ "heel_colour": [
+  60,
+  56,
+  70
+ ],
+ "skin": [
+  230,
+  170,
+  140
+ ],
+ "zones": [
+  {
+   "colour": [
+    60,
+    90,
+    160
+   ],
+   "bones": [
+    "spine",
+    "pelvis",
+    "root",
+    "breast",
+    "upperleg"
+   ],
+   "from": 0.42,
+   "to": [
+    [
+     0,
+     0.73
+    ],
+    [
+     0.03,
+     0.752
+    ],
+    [
+     0.09,
+     0.75
+    ]
+   ]
+  },
+  {
+   "colour": [
+    60,
+    56,
+    70
+   ],
+   "bones": [
+    "foot",
+    "toe"
+   ],
+   "from": -1,
+   "to": 0.022
+  }
+ ],
+ "smooth": [
+  0.4,
+  0.75
+ ],
+ "skirt": {
+  "from": 0.56,
+  "to": 0.4,
+  "colour": [
+   60,
+   90,
+   160
+  ]
+ },
+ "hair": {
+  "colour": [
+   90,
+   60,
+   40
+  ],
+  "locks": 36,
+  "length": 0.3,
+  "radius": 0.034,
+  "wave": 0.03,
+  "from": -84,
+  "to": 122
+ }
+}

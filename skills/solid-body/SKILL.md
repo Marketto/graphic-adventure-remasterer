@@ -52,9 +52,11 @@ La vista che è lo specchio di un'altra non si ridisegna: si rifinisce lo stesso
 | cartone che si piega o che oscilla | disegni piatti mossi | il modello completo, non un'altra correzione ai pezzi |
 | ha due mani destre | braccio lontano copiato dal vicino | mani vere, destra e sinistra |
 | nessuno cammina a pugni stretti | mani ricalcate da pochi pixel | mani rilassate, dita semiaperte |
-| sembra cel shading, un videogioco in 3D | guida con contorni e ombre nette, o ombre del solido sopra al disegno | manichino di creta senza linee, disegno approvato a figura intera come stile, ombre lasciate disegnate |
+| sembra cel shading, un videogioco in 3D | guida con contorni e ombre nette, o ombre del solido sopra al disegno | manichino di creta senza linee, disegno approvato, dalla testa alla coscia, come stile, ombre lasciate disegnate |
 | il viso è gonfio | il modello arrotonda la mascella | contorno più stretto verso il mento, capelli scuri attorno, poi `face` |
 | il viso è statico | occhi spalancati e uguali | `face` con gli occhi del disegno approvato, `eyes` compilato |
+| la camminata saltella, spariscono pezzi | disegni fuori posto di pochi pixel, ritaglio troppo stretto | `gfx mannequin pin`, poi si ridisegnano quelli elencati |
+| la pelle ha un altro colore | tinta del modello di disegno | `gfx mannequin tint` con le tinte misurate sullo sprite originale |
 | le ombre saltano | troppi tratteggi e sfumature | poche ombre piene, "no hatching, no dots"; `shade` solo in stili sfumati |
 | caviglia tozza, piede staccato | stinco troppo accorciato | `knee` più basso, si ridisegnano solo quei fotogrammi |
 | ha tre braccia, o il bracciale cambia polso | il modello completa ciò che non vede | `--notes` su quei fotogrammi |

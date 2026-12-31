@@ -1,0 +1,441 @@
+"""The complete 3D model under the drawing: one free human body for every view, with real left and right hands, heels, a tight skirt, hair with volume.
+It is shown as clay, matt colours under a soft light, a hair-thin edge where one limb crosses another, the far limbs darker, no hard
+shadow: whoever draws over it reads the pose and has no cartoon to trace.
+
+  fetch   the body: MakeHuman, data released as CC0. About 3 MB, kept outside the repository
+  guide   one picture per frame and per view, plus a contact of the walk to be judged BEFORE anything is drawn
+  pin     every drawing back on its own mannequin: a few pixels of drift per frame are what makes a walk hop
+  tint    the finished drawings with the colours measured on the original sprite: lines, blacks and shadows stay as drawn
+
+spec.json
+  base      folder of `fetch`     shape {"macrodetails/caucasian-female-young": 1, "measure/measure-waist-circ-decr": .7, ...}: targets and how much of each
+  size [w, h]   floor y of the soles   tall  height in pixels   centre x   frames 24   head 1.13 (a little larger than life, as drawings are)
+  walk      {"thigh": 25, "knee": 50, "arms": 19, "fore": 23, "pelvis": 10, "chest": 9, "hips": 4.5, "stand": false}: degrees
+  heel      degrees the foot stands up (0 flat shoes, 36 high heels)
+  skin      [r, g, b]
+  zones     [{"colour", "bones": ["spine", "pelvis"], "from": y, "to": y or [[x, y], ...]}]: clothes that follow the body, painted by where a point is on the
+            body at rest: 0 the sole, 1 the top of the head, x from the middle in the same unit. A collar line stays sharp in every pose
+  smooth    [from, to]: cloth pulled tight hides what is under it
+  skirt     {"from": y, "to": y, "colour"}: a tube pulled around both thighs, level with the pelvis: the hem never opens between the legs
+  hair      {"colour", "locks": 36, "length": .3, "radius": .034, "wave": .03, "from": -84, "to": 122}: degrees around the nape, 0 = behind; leave the face free"""
+import json
+import os
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage as ndi
+
+from .solid import raster
+
+SOURCE = "https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/"
+FILES = {"base.obj": "3dobjs/base.obj", "default.mhskel": "rigs/default.mhskel", "default_weights.mhw": "rigs/default_weights.mhw"}
+WALK = dict(thigh=25, knee=50, arms=19, fore=23, pelvis=10, chest=9, hips=4.5, stand=False)
+TAU, X, Y, Z = 2 * np.pi, *np.eye(3)
+
+
+def fetch(spec, folder):
+    """the files of the body and of the targets named in the spec"""
+    import urllib.request
+    s = json.load(open(spec, encoding="utf-8"))
+    todo = dict(FILES, **{f"targets/{t}.target": f"targets/{t}.target" for t in s["shape"]})
+    for here, there in todo.items():
+        p = os.path.join(folder, here)
+        if not os.path.exists(p):
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with urllib.request.urlopen(SOURCE + there, timeout=60) as r:
+                data = r.read()
+            open(p, "wb").write(data)
+    return {"ok": True, "folder": folder, "files": len(todo), "licence": "MakeHuman base mesh, rig and targets: CC0 1.0"}
+
+
+def ease(a, b, x):
+    t = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def turn(axis, deg):
+    a = np.asarray(axis, float) / np.linalg.norm(axis)
+    g = np.radians(deg)
+    k = np.array([[0, -a[2], a[1]], [a[2], 0, -a[0]], [-a[1], a[0], 0]])
+    return np.eye(3) + np.sin(g) * k + (1 - np.cos(g)) * k @ k
+
+
+def onto(a, b):
+    v = np.cross(a, b)
+    n = np.linalg.norm(v)
+    return np.eye(3) if n < 1e-9 else turn(v, np.degrees(np.arctan2(n, a @ b)))
+
+
+def normals(v, f):
+    n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+    o = np.zeros_like(v)
+    for k in range(3):
+        np.add.at(o, f[:, k], n)
+    return o / np.maximum(np.linalg.norm(o, axis=1, keepdims=True), 1e-9)
+
+
+def grid(rows, cols):
+    """triangles of a tube: `rows` rings of `cols` points"""
+    r, c = np.meshgrid(np.arange(rows - 1), np.arange(cols), indexing="ij")
+    a, b = (r * cols + c).ravel(), (r * cols + (c + 1) % cols).ravel()
+    return np.concatenate([np.c_[a, b, a + cols], np.c_[b, b + cols, a + cols]])
+
+
+class Body:
+    def __init__(self, spec, folder="."):
+        self.s = s = spec
+        base = s["base"] if os.path.isabs(s["base"]) else os.path.join(folder, s["base"])
+        if not os.path.exists(os.path.join(base, "base.obj")):
+            raise ValueError(f"manca il corpo in {base}: prima `gfx mannequin fetch`")
+        v, faces, group = [], [], None
+        for line in open(os.path.join(base, "base.obj")):
+            q = line.split()
+            if q and q[0] == "v":
+                v.append([float(x) for x in q[1:4]])
+            elif q and q[0] == "g":
+                group = q[1]
+            elif q and q[0] == "f" and group == "body":
+                i = [int(x.split("/")[0]) - 1 for x in q[1:]]
+                faces += [i[:3]] + ([[i[0], i[2], i[3]]] if len(i) == 4 and i[3] != i[0] else [])
+        v, f = np.array(v), np.array(faces)
+        for name, much in s["shape"].items():
+            for line in open(os.path.join(base, "targets", name + ".target")):
+                q = line.split()
+                if len(q) == 4 and q[0].isdigit():
+                    v[int(q[0])] += much * np.array(q[1:], float)
+        rig = json.load(open(os.path.join(base, "default.mhskel")))
+        joint = {k: v[i].mean(0) for k, i in rig["joints"].items()}
+        self.names = []
+
+        def add(k):
+            if k and k not in self.names:
+                add(rig["bones"][k]["parent"])
+                self.names.append(k)
+        for k in rig["bones"]:
+            add(k)
+        self.at = {k: i for i, k in enumerate(self.names)}
+        self.parent = [self.at.get(rig["bones"][k]["parent"], -1) for k in self.names]
+        self.head, self.tail = (np.array([joint[rig["bones"][k][e]] for k in self.names]) for e in ("head", "tail"))
+        w = np.zeros((len(v), len(self.names)))
+        for k, pairs in json.load(open(os.path.join(base, "default_weights.mhw")))["weights"].items():
+            for i, x in pairs:
+                w[i, self.at[k]] += x
+        used = np.unique(f)
+        back = np.full(len(v), -1)
+        back[used] = np.arange(len(used))
+        self.v, self.f, self.w = v[used], back[f], w[used] / np.maximum(w[used].sum(1, keepdims=True), 1e-9)
+        self.low, self.unit = self.v[:, 1].min(), np.ptp(self.v[:, 1])
+        if s.get("smooth"):
+            self.pull(*(self.low + y * self.unit for y in s["smooth"]))
+        big = self.share(("head", "jaw", "eye", "special", "oris", "oculi", "orbic", "levator", "tempor", "risor", "tongue"))
+        self.v += (self.v - self.head[self.at["neck03"]]) * ((s.get("head", 1.) - 1) * big)[:, None]
+        self.skull = big
+
+    def share(self, prefixes):
+        return self.w[:, [i for i, n in enumerate(self.names) if n.startswith(tuple(prefixes))]].sum(1)
+
+    def pull(self, lo, hi):
+        import scipy.sparse as sp
+        e = np.r_[self.f[:, [0, 1]], self.f[:, [1, 2]], self.f[:, [2, 0]]]
+        n = len(self.v)
+        a = sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)).tocsr()
+        a = ((a + a.T) > 0).astype(float)
+        many = np.maximum(np.asarray(a.sum(1)).ravel(), 1)[:, None]
+        y = self.v[:, 1]
+        k = (.6 * (y > lo) * ease(hi, hi - .02 * self.unit, y) * (self.share(("spine", "pelvis", "root", "breast", "upperleg")) > .5))[:, None]
+        for _ in range(14):
+            self.v = self.v * (1 - k) + (a @ self.v / many) * k
+
+    def bend(self, t):
+        """the turn of every bone: each joint of the arm comes a little after the one before it, or the arm swings like cardboard"""
+        g = dict(WALK, **self.s.get("walk", {}))
+        f, live, r, i = TAU * t, 0. if g["stand"] else 1., {}, self.at
+        body = lambda yaw, roll, pitch: turn(Y, yaw) @ turn(Z, roll) @ turn(X, pitch)  # noqa: E731
+        r["root"] = body(-g["pelvis"] * live * np.cos(f), g["hips"] * live * np.sin(f), 2)
+        r["spine05"] = body(-.6 * g["pelvis"] * live * np.cos(f - .1), .45 * g["hips"] * live * np.sin(f), 0)
+        r["spine04"] = body(0, -.2 * g["hips"] * live * np.sin(f), -1)
+        chest = r["spine03"] = body(g["chest"] * live * np.cos(f - .25), -.6 * g["hips"] * live * np.sin(f - .2), -2)
+        r["neck01"] = body(.45 * g["chest"] * live * np.cos(f - .3), 0, 3)
+        r["head"] = body(-2 * live * np.cos(f - .4), 1.3 * live * np.sin(2 * f - 1.1), 1.5 + 1.2 * live * np.sin(2 * f - .8))
+        heel = self.s.get("heel", 0)
+        for k, h, side in (("R", f, -1), ("L", f + np.pi, 1)):
+            h %= TAU
+            c, bump = np.cos(h), lambda at, wide: np.exp(-((h - at * np.pi) / wide) ** 2)
+            thigh = (g["thigh"] * c + 3) * live
+            knee = (6 + g["knee"] * bump(1.42, .72) + 10 * bump(.25, .5)) * live + (0 if live else 3)
+            foot = np.interp(h, [0, .35, 2.2, 3.3, 4.6, 5.6, TAU], [12, 0, 0, -34, -36, 4, 12]) * live
+            out_ = turn(Y, -4 * live * c)
+            along = lambda a, b: self.tail[i[f"{b}.{k}"]] - self.head[i[f"{a}.{k}"]]  # noqa: E731
+            r[f"upperleg01.{k}"] = out_ @ turn(X, -thigh) @ onto(along("upperleg01", "upperleg02"), np.array((-side * .055, -1, 0)))
+            r[f"lowerleg01.{k}"] = out_ @ turn(X, knee - thigh) @ onto(along("lowerleg01", "lowerleg02"), np.array((-side * .01, -1, -.02)))
+            r[f"foot.{k}"] = out_ @ turn(Y, side * 4) @ turn(X, heel - foot)
+            toes = out_ @ turn(Y, side * 4) @ turn(X, heel / 6 - foot + .75 * min(foot, 0))
+            r.update({n: toes for n in self.names if n.startswith("toe") and n.endswith(k)})
+            a = h + np.pi
+            r[f"clavicle.{k}"] = chest @ turn(Z, -2 * side) @ turn(Y, -3 * side * live * np.cos(a))
+            up = (g["arms"] * np.cos(a - .12) - 4) * live
+            fore = max((g["fore"] * np.cos(a - .5) + 11) * live + (5 if live else 9), up + 7)
+            u, v = chest @ turn(X, -up) @ np.array((side * .17, -1, 0)), chest @ turn(X, -fore) @ np.array((side * .13, -1, 0))
+            ru = onto(along("upperarm01", "upperarm02"), u)
+            rf = onto(ru @ along("lowerarm01", "lowerarm02"), v) @ ru
+            r[f"upperarm01.{k}"], r[f"lowerarm01.{k}"], r[f"lowerarm02.{k}"] = turn(u, 18 * side) @ ru, turn(v, 12 * side) @ rf, turn(v, 34 * side) @ rf
+            wrist, first, last = (self.head[i[n]] for n in (f"wrist.{k}", f"finger2-1.{k}", f"finger5-1.{k}"))
+            across = (last - first) / np.linalg.norm(last - first)
+            palm = np.cross(first - wrist, last - wrist)
+            palm *= -np.sign(palm[1]) or 1                                                # at rest the palms look down
+            way = 1 if np.cross(across, (first + last) / 2 - wrist) @ palm > 0 else -1     # a positive angle closes the hand
+            hand = r[f"wrist.{k}"] = turn(v, 34 * side) @ rf @ turn(across, way * (10 * np.sin(a - .95) * live + 4))
+            late = 6 * np.sin(a - 1.5) * live
+            for n in range(2, 6):
+                q = hand
+                for j, deg in enumerate(((10, 13, 17, 21), (17, 21, 25, 28), (9, 11, 13, 14))):
+                    q = r[f"finger{n}-{j + 1}.{k}"] = q @ turn(across, way * (deg[n - 2] + late * (1, 1, .5)[j]))
+            q = hand
+            for j, deg in enumerate((4, 9, 12)):
+                q = r[f"finger1-{j + 1}.{k}"] = q @ turn(across, way * deg)
+        n = len(self.names)
+        rr, tt = np.zeros((n, 3, 3)), np.zeros((n, 3))
+        for b, name in enumerate(self.names):
+            p = self.parent[b]
+            rr[b] = r.get(name, rr[p] if p >= 0 else np.eye(3))
+            tt[b] = self.head[b] if p < 0 else rr[p] @ (self.head[b] - self.head[p]) + tt[p]
+        return rr, tt
+
+    def pose(self, t):
+        """points of the body, turns, joints; the lowest point of shoe or heel is on the floor"""
+        rr, tt = self.bend(t)
+        v = np.zeros_like(self.v)
+        for b in range(len(self.names)):
+            m = self.w[:, b] > 1e-4
+            v[m] += self.w[m, b][:, None] * ((self.v[m] - self.head[b]) @ rr[b].T + tt[b])
+        spikes = [q for k in "RL" for q in (self.spike(k, rr, tt), self.toe(k, rr, tt))] if self.s.get("heel", 0) > 12 else []
+        down = min([v[:, 1].min()] + [q[:, 1].min() for q in spikes])
+        shift = np.array((0, down, tt[0][2]))
+        return v - shift, [q - shift for q in spikes], rr, tt - shift
+
+    def spike(self, k, rr, tt):
+        """the heel of the shoe, hung on the foot"""
+        b, deg, u = self.at[f"foot.{k}"], self.s["heel"], self.unit
+        f = self.v[self.w[:, b] > .6]
+        z = f[:, 2].min()
+        top = np.array((np.median(f[f[:, 2] < z + .027 * u][:, 0]), f[:, 1].min() + .007 * u, z + .018 * u))
+        lean, a, rows = turn(X, -deg), np.arange(10) * TAU / 10, []
+        reach = np.sin(np.radians(deg)) * .088 * u
+        for q, r in ((0, .0165), (.25, .0105), (.75, .006), (1.1, .0065), (1.12, .0003)):
+            rows.append(top + lean @ np.array((0, -q * reach, 0)) + np.c_[np.cos(a), 0 * a, np.sin(a)] @ lean.T * r * u)
+        return (np.concatenate(rows) - self.head[b]) @ rr[b].T + tt[b]
+
+    def toe(self, k, rr, tt):
+        """the closed tip of the shoe, over the toes"""
+        b, u = self.at[f"toe3-1.{k}"], self.unit
+        q = self.v[self.w[:, [i for i, n in enumerate(self.names) if n.startswith("toe") and n.endswith(k)]].sum(1) > .3]
+        c, r = (q.max(0) + q.min(0)) / 2, np.ptp(q, axis=0) / 2
+        a, z = np.arange(10) * TAU / 10, np.cos(np.linspace(0, np.pi, 5))[:, None] * np.ones(10)
+        ring = np.sqrt(np.maximum(1 - z ** 2, 1e-6)) ** .8
+        thin = 1 - .45 * np.clip(z, 0, 1) ** 2
+        v = np.c_[(c[0] + ring * np.cos(a) * r[0] * 1.05 * thin).ravel(), (c[1] + .001 * u + ring * np.sin(a) * r[1] * 1.1).ravel(), (c[2] + z * r[2] * 1.5).ravel()]
+        return (v - self.head[b]) @ rr[b].T + tt[b]
+
+    def skirt(self, v, rr, tt):
+        q = self.s["skirt"]
+        r, k = self.at["root"], 48
+        near = v[self.share(("upperleg", "pelvis", "root", "spine05", "spine04")) > .5]
+        near = (near - tt[r]) @ rr[r] + self.head[r]
+        a = np.arange(k) * TAU / k
+        d, rows = np.c_[np.sin(a), np.cos(a)], []
+        ys = np.linspace(q["from"], q["to"], 16)
+        for y in ys:
+            at = self.low + y * self.unit
+            off = np.abs(near[:, 1] - at)
+            cut = near[off <= max(.011 * self.unit, np.partition(off, 7)[7])][:, [0, 2]]
+            c = (cut.max(0) + cut.min(0)) / 2
+            reach = ((cut - c) @ d.T).max(0)
+            cos = np.cos(a[:, None] - a[None])
+            rad = np.where(cos > .05, reach[:, None] / np.maximum(cos, .05), np.inf).min(0) + .0038 * self.unit * ease(0, .25, (q["from"] - y) / (q["from"] - q["to"]))
+            rad = ndi.gaussian_filter1d(rad, 1.2, mode="wrap")
+            rows.append(np.c_[c[0] + d[:, 0] * rad, np.full(k, at), c[1] + d[:, 1] * rad])
+        p = ndi.gaussian_filter1d(np.array(rows), 1., axis=0, mode="nearest").reshape(-1, 3)
+        return (p - self.head[r]) @ rr[r].T + tt[r], grid(len(ys), k)
+
+    def hair(self, t, rr, tt):
+        """thick locks around the head that come after it: only room and movement, the fine strands are the drawing's"""
+        q = dict(locks=36, length=.3, radius=.034, wave=.03, **{"from": -84, "to": 122})
+        q.update(self.s["hair"])
+        h, u, f, live = self.at["head"], self.unit, TAU * t, 0 if self.s.get("walk", {}).get("stand") else 1
+        s = self.v[self.skull > .5]
+        c = np.array((0, np.percentile(s[:, 1], 62), np.percentile(s[:, 2], 40)))
+        r = np.array((np.ptp(s[:, 0]) * .47, s[:, 1].max() - c[1], np.ptp(s[:, 2]) * .47))
+        rng, vv, m, k = np.random.default_rng(3), [], 26, 10
+        turn_, a10 = rr[h], np.arange(k) * TAU / k
+        for n in range(q["locks"]):
+            a = np.radians(q["from"] + (n + .5) / q["locks"] * (q["to"] - q["from"]))
+            size, long_, wide = 1.1 + .06 * (n % 3), q["length"] * rng.uniform(.88, 1.08) * u, q["radius"] * rng.uniform(.8, 1.2) * u
+            d, phase = np.array((np.sin(a), 0, -np.cos(a))), rng.uniform(0, 2.2)
+            pts = []
+            for j in range(m):
+                p = j / (m - 1)
+                if p < .28:
+                    e = p / .28
+                    here = turn_ @ (c + r * size * (np.array((-.42 * (1 - e), 1.02 * np.cos(e * np.pi / 2), .08 * (1 - e))) + d * np.sin(e * np.pi / 2)) - self.head[h]) + tt[h]
+                    end = here
+                else:
+                    g = (p - .28) / .72
+                    late, much = .35 + 1.5 * g, live * g ** 1.4 * .026 * u
+                    way = turn_ @ d
+                    side = np.cross(Y, way)
+                    wave = q["wave"] * u * np.sin(g * 9.5 + phase) * g ** .5
+                    behind = np.array((0, 0, -.07 if a < -.6 else .025 if a > 1.2 else -.008)) * u * ease(0, .5, g)
+                    here = (end + way * (.02 * u * np.sin(min(g * 2.4, 1.57)) + .025 * u * g + .75 * wave) + side * .55 * wave - Y * long_ * g + turn_ @ behind
+                            + np.array((-np.sin(f - late), .24 * np.sin(2 * f - late), -.7 * np.cos(2 * f - late))) * much)
+                pts.append(here)
+            pts, g = np.array(pts), np.linspace(0, 1, m)
+            along = np.gradient(pts, axis=0)
+            along /= np.linalg.norm(along, axis=1, keepdims=True)
+            side = np.cross(Y, turn_ @ d)
+            e1 = side - along * (along @ side)[:, None]
+            e1 /= np.linalg.norm(e1, axis=1, keepdims=True)
+            e2, rad = np.cross(along, e1), wide * np.interp(g, [0, .12, .45, .8, 1], [.55, .9, 1., .85, .05])
+            vv.append((pts[:, None] + rad[:, None, None] * (np.cos(a10)[None, :, None] * e1[:, None] + .62 * np.sin(a10)[None, :, None] * e2[:, None])).reshape(-1, 3))
+        one = grid(m, k)
+        return np.concatenate(vv), np.concatenate([one + n * m * k for n in range(len(vv))])
+
+    def picture(self, t, yaw):
+        s, (w, h) = self.s, self.s["size"]
+        depth, data, ids = np.full((h, w), -1e9), np.zeros((h, w, 7 + len(s.get("zones", [])))), np.zeros((h, w), int)
+        scale, a = s["tall"] / self.unit, np.radians(yaw)
+        view = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
+        zones = s.get("zones", [])
+
+        def put(v, f, ident, extra=None):
+            n, p = normals(v, f) @ view.T, v @ view.T * scale
+            far = 1 / (1 - p[:, 2] / 4200)
+            p = np.c_[s["centre"] + p[:, 0] * far, s["floor"] - p[:, 1] * far, p[:, 2]]
+            raster(p, np.c_[n, extra if extra is not None else np.zeros((len(v), 3 + len(zones))), np.ones(len(v))], f, 6 + len(zones), ident, depth, data, ids)
+        v, spikes, rr, tt = self.pose(t)
+        rest = np.c_[self.v[:, 0] / self.unit, (self.v[:, 1] - self.low) / self.unit, self.v[:, 2] / self.unit]
+        put(v, self.f, 1, np.c_[rest, *(self.share(z["bones"]) for z in zones)] if zones else rest)
+        for q in spikes:
+            put(q, grid(5, 10), 2)
+        if s.get("skirt"):
+            put(*self.skirt(v, rr, tt), 3)
+        if s.get("hair"):
+            put(*self.hair(t, rr, tt), 4)
+        colour = np.zeros((h, w, 3))
+        colour[ids == 1] = s["skin"]
+        if s.get("hair"):
+            colour[(ids == 1) & (data[..., 4] > .95) & (data[..., 5] < data[..., 5][ids == 1].max(initial=0) * .55)] = s["hair"]["colour"]          # the crown, under the locks
+        for k, z in enumerate(zones):
+            top = z["to"] if np.isscalar(z["to"]) else np.interp(np.abs(data[..., 3]), *zip(*z["to"]))
+            on = (ids == 1) & (data[..., 6 + k] > .5) & (data[..., 4] > z["from"]) & (data[..., 4] < top)
+            colour[on] = z["colour"]
+        colour[ids == 2] = s.get("heel_colour", (50, 48, 60))
+        colour[ids == 3] = s.get("skirt", {}).get("colour", (0, 0, 0))
+        colour[ids == 4] = s.get("hair", {}).get("colour", (0, 0, 0))
+        n = data[..., :3] / np.maximum(np.linalg.norm(data[..., :3], axis=2, keepdims=True), 1e-6)
+        n *= np.where(n[..., 2:] < 0, -1, 1)
+        lamp = np.array((-.45, .62, .64)) / np.linalg.norm((-.45, .62, .64))
+        inside = ids > 0
+        z = np.where(inside, depth, -200)
+        light = (.62 + .38 * np.clip(n @ lamp * .6 + .4, 0, 1)) * (1 - .35 * np.clip((ndi.gaussian_filter(z, 9) - z) / 35, 0, 1))
+        light *= np.where((ids == 3) | (ids == 4), 1, .8 + .2 * ease(-35, 20, z))         # legs of one colour that cross are drawn in the wrong pose
+        step = ndi.maximum_filter(z, 3) - z
+        edge = (step > np.where(ids == 3, 30, 13)) & (ids != 4) | (inside & ~ndi.binary_erosion(inside, iterations=1))
+        for k in (0, 1):
+            edge |= np.abs(colour - np.roll(colour, 1, k)).sum(2) > 40
+        light *= 1 - .6 * np.clip(ndi.gaussian_filter((edge & inside).astype(float), .5), 0, 1)
+        return Image.fromarray(np.dstack([(colour * light[..., None]).clip(0, 255), inside * 255]).astype(np.uint8), "RGBA")
+
+
+def guide(spec, out, views=None, only=None):
+    """out/<view>/00.png ... ; views: {"front": 0, "side": 55, "back": 180}, degrees the figure turns"""
+    s = json.load(open(spec, encoding="utf-8"))
+    views = {k: v for k, v in s.get("views", {"front": 0, "side": 55, "back": 180}).items() if not views or k in views}
+    if not views:
+        raise ValueError("nessuna di queste viste e' nella scheda")
+    b, n = Body(s, os.path.dirname(os.path.abspath(spec))), s.get("frames", 24)
+    for name, yaw in views.items():
+        os.makedirs(os.path.join(out, name), exist_ok=True)
+        for f in only or range(n):
+            b.picture(f / n, yaw).save(os.path.join(out, name, f"{f:02d}.png"))
+    return {"ok": True, "views": list(views), "frames": len(only or range(n)), "out": out,
+            "next": "prima si guarda il manichino che cammina, senza disegno; poi `gfx redraw` sopra a quattro passi lontani"}
+
+
+def pin(drawn, guide_, out, most=28):
+    """a smooth shift, measured zone by zone on the patches of colour, takes every drawing onto its mannequin. Says how far each one was: a drawing that is
+    still away did not follow the pose and has to be drawn again"""
+    import cv2
+    os.makedirs(out, exist_ok=True)
+    before, after, again = {}, {}, []
+    for name in sorted(n for n in os.listdir(drawn) if n.endswith(".png") and os.path.exists(os.path.join(guide_, n))):
+        a, g = (np.asarray(Image.open(os.path.join(d, name)).convert("RGBA")).astype(np.float32) for d in (drawn, guide_))
+        if a.shape != g.shape:
+            raise ValueError(f"{name}: disegno e manichino hanno misure diverse, {a.shape[1]}x{a.shape[0]} e {g.shape[1]}x{g.shape[0]}")
+
+        def patches(q):
+            """saturation and warmth, without ink and light"""
+            on, top = q[..., 3] > 100, q[..., :3].max(2)
+            tone = q[..., :3] / np.maximum(top, 1)[..., None]
+            v = np.where(on & (top > 66), 90 + 70 * tone[..., 1] - 60 * tone[..., 2] + 50 * tone[..., 0], 0)
+            near = ndi.distance_transform_edt(~(on & (top > 66)), return_distances=False, return_indices=True)
+            return np.where(on, v[tuple(near)], 0).astype(np.float32), on
+        (pa, ma), (pg, mg) = patches(a), patches(g)
+        k = a.shape[0] / 1056
+        yy, xx = np.mgrid[:a.shape[0], :a.shape[1]].astype(np.float32)
+        move, soft = np.zeros(a.shape[:2] + (2,), np.float32), lambda q: cv2.GaussianBlur(q, (0, 0), 5 * k).clip(0, 255).astype(np.uint8)
+        base = soft(pg)
+        for window, wide in ((121, 45), (71, 28), (41, 18)):
+            now = soft(cv2.remap(pa, xx + move[..., 0], yy + move[..., 1], cv2.INTER_LINEAR))
+            flow = cv2.calcOpticalFlowFarneback(base, now, None, .5, 4, int(window * k) | 1, 6, 7, 1.5, cv2.OPTFLOW_FARNEBACK_GAUSSIAN)
+            w = ((mg | ma) * ndi.gaussian_filter((np.hypot(*np.gradient(base.astype(np.float32))) > 2).astype(np.float32), 6 * k) + 1e-3).astype(np.float32)
+            blur = lambda q: cv2.GaussianBlur(q, (0, 0), wide * k)  # noqa: B023,E731
+            move += np.dstack([blur(flow[..., i].clip(-most * k, most * k) * w) / np.maximum(blur(w), 1e-5) for i in (0, 1)])
+        a[..., :3] *= a[..., 3:] / 255
+        new = np.dstack([cv2.remap(a[..., i], xx + move[..., 0], yy + move[..., 1], cv2.INTER_CUBIC) for i in range(4)]).clip(0, 255)
+        new[..., :3] = np.where(new[..., 3:] > 1, new[..., :3] * 255 / np.maximum(new[..., 3:], 1), 0).clip(0, 255)
+        same = lambda p, q: float((p & q).sum() / max((p | q).sum(), 1))  # noqa: E731
+        low = int(a.shape[0] * .55)                                                       # below the hips: hair is free to differ, legs are not
+        before[name], after[name] = same(ma[low:], mg[low:]), same(new[low:, :, 3] > 100, mg[low:])
+        if after[name] < .8:
+            again.append(name)
+        Image.fromarray(new.round().astype(np.uint8)).save(os.path.join(out, name))
+    if not after:
+        raise ValueError(f"nessun disegno di {drawn} ha il suo manichino in {guide_}")
+    return {"ok": not again, "frames": len(after), "overlap_before": round(float(np.mean(list(before.values()))), 3), "overlap_after": round(float(np.mean(list(after.values()))), 3),
+            "draw_again": again, "out": out}
+
+
+def tint(drawn, out, colours):
+    """colours {"skin": [[drawn r, g, b], [wanted r, g, b]], ...}. Every pixel is multiplied, so ink and blacks stay ink and blacks"""
+    c = json.load(open(colours, encoding="utf-8")) if isinstance(colours, str) else colours
+    was, want = (np.array([p[k] for p in c.values()], float) for k in (0, 1))
+    os.makedirs(out, exist_ok=True)
+    done, missing = 0, set()
+    for name in sorted(n for n in os.listdir(drawn) if n.endswith(".png")):
+        a = np.asarray(Image.open(os.path.join(drawn, name)).convert("RGBA")).astype(float)
+        rgb, on = a[..., :3], a[..., 3] > 40
+        top = rgb.max(2)
+        sure = on & (top > 66)
+        if not sure.any():
+            continue
+        tone = rgb / np.maximum(top, 1)[..., None]
+        kind = (((tone[:, :, None] - was / was.max(1, keepdims=True)) ** 2).sum(3) + 1e-5 * np.abs(top[..., None] - was.max(1))).argmin(2)
+        kind = ndi.median_filter(kind[tuple(ndi.distance_transform_edt(~sure, return_distances=False, return_indices=True))], 3)
+        new, total = np.zeros_like(rgb), np.zeros(top.shape)
+        for k, label in enumerate(c):
+            m = (kind == k) & on
+            if m.sum() < 30:
+                missing.add(label) if done == 0 else None
+                continue
+            v = rgb[m & sure] if (m & sure).sum() > 30 else rgb[m]
+            tall, edge = np.histogram(v.max(1), 48)
+            flat = np.median(v[np.abs(v.max(1) - edge[np.argmax(ndi.gaussian_filter1d(tall.astype(float), 1.2))]) < 9], 0)       # the flat tone, not its shadow
+            w = ndi.gaussian_filter(m.astype(float), .8)
+            new += rgb * (want[k] / np.maximum(flat, 8)) * w[..., None]
+            total += w
+        a[..., :3] = np.where(on[..., None], new / np.maximum(total, 1e-3)[..., None], rgb)
+        Image.fromarray(a.clip(0, 255).round().astype(np.uint8)).save(os.path.join(out, name))
+        done += 1
+    if not done:
+        raise ValueError(f"nessun disegno in {drawn}")
+    return {"ok": True, "frames": done, "not_seen": sorted(missing), "out": out}

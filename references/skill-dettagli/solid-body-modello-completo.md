@@ -8,6 +8,9 @@ Muovere pezzi di disegno piatti sembra la via corta. Su un personaggio sono serv
 Ogni giro correggeva un sintomo (busto che si gonfia, spalle incollate, polsi, mani) di una causa sola: un disegno non ha l'altra faccia, non ha profondità, non ha dita.
 Anche un corpo 3D generico non basta: un manichino rigido è stato bocciato come "burattino". Servono anatomia, vestiti e movimento veri **insieme**.
 
+## Comandi
+`rstool.py gfx mannequin fetch scheda.json --out corpo-libero` (una volta, fuori dal repository), `guide scheda.json --out guida` (una cartella per vista), poi `gfx redraw`, `pin`, `tint`. Scheda: `references/manichino.example.json`.
+
 ## Che cosa ha il modello
 | Parte | Come deve essere | Errore tipico |
 |---|---|---|
@@ -37,14 +40,20 @@ La base può essere un corpo umano libero con scheletro completo di mani, portat
 Lezione del 31/12/2026: movimento approvato, ma il risultato "sembra cel shading". Confrontando passaggio per passaggio, l'effetto nasceva in due punti nostri, non nel modello di disegno:
 | Dove | Che cosa si faceva | Che cosa si fa |
 |---|---|---|
-| guida | contorni neri e ombre a due toni: chi disegna sopra li ricalca | **creta**: colori opachi, luce morbida, nessuna linea, nessuna ombra netta |
-| riferimento di stile | solo il primo piano del volto: il corpo non ha uno stile da seguire | il **disegno approvato a figura intera**, anche in un'altra posa. La richiesta dice "image 1 is only a 3D mannequin that gives the pose, image 2 is the finished drawing" |
+| guida | contorni neri e ombre a due toni: chi disegna sopra li ricalca | **creta**: colori opachi, luce morbida, nessuna ombra netta; un filo sottile dove un arto ne copre un altro, arti lontani più scuri |
+| riferimento di stile | solo il primo piano del volto: il corpo non ha uno stile da seguire | il **disegno approvato dalla testa alla coscia**, anche in un'altra posa. La richiesta dice "image 1 is only a 3D mannequin that gives the pose, image 2 is the finished drawing, for face, hair, clothes and ink style only, not for the pose" |
 | rifinitura | ombre disegnate sostituite con quelle del solido (`gfx solid shade`) | le ombre restano quelle disegnate: pochi neri pieni e pochi tratti. Si correggono solo le tinte, una per materiale |
 
-- La vecchia regola "una figura intera come riferimento fa copiare la posa" valeva con guide deboli: con il manichino completo la posa è rimasta quella giusta in tutte le prove (4 passi su 4).
+- **Le gambe del riferimento si copiano**: con la figura intera 4 passi lontani erano giusti, ma nella serie, dove le gambe si incrociano, il modello ne disegnava altre. Riferimento tagliato sopra il ginocchio e filo sui bordi del manichino: posa giusta anche lì.
+- Senza filo e senza differenza di tono due gambe dello stesso colore si confondono. È la causa più comune di posa inventata.
 - Parole che servono: "brush ink outlines going from thin to thick, a few solid black shadow shapes, two or three short ink strokes". Parole da negare: dots, stippling, hatching, crosshatching, texture, gradients. Senza, escono puntini e tratteggi che in movimento tremano.
 - "No floor, no ground line, no shadow under the shoes", o disegna l'ombra a terra. Nei e piccoli segni non si nominano: cambiano posto; si aggiungono dopo, agganciati alla testa del modello.
 - Un gioiello su un solo braccio: si colora sul manichino e, nei fotogrammi in cui è nascosto, la richiesta dice "both wrists bare".
+
+### Perché la camminata saltella, e come si ferma
+1. Ogni disegno cade qualche pixel fuori posto (misurati fino a 16 sulla testa): `gfx mannequin pin disegni guida/side --out fermi` lo riporta sul suo manichino, zona per zona. `draw_again` elenca quelli che non seguono la posa: si ridisegnano, non si raddrizzano.
+2. Parti che spariscono: il ritaglio non si fa mai per distanza dal manichino, perché taglia tacchi, ciocche e gambe. Si toglie solo lo sfondo.
+3. Colori: `gfx mannequin tint fermi colori.json --out finiti`, con le tinte **misurate sullo sprite originale**. Il modello di disegno schiarisce la pelle: non si mostra mai un disegno grezzo come definitivo.
 
 ### Richieste che sembrano contraddirsi
 | Richiesta | Richiesta | Come stanno insieme |
@@ -69,5 +78,5 @@ Se l'utente boccia due volte la stessa parte, ci si ferma: il difetto è nel met
 
 ## Stato
 Provato sul primo personaggio, vista di tre quarti: modello completo, movimento trasferito, quattro passi disegnati con la stessa mano. Tempi su CPU a 2 core: guida pochi secondi, disegno circa 4 minuti a fotogramma (640x1056).
-Da provare: la serie intera in movimento, le altre viste, corpi non femminili. Il costruttore del manichino non è ancora un comando della suite. `gfx solid` costruisce il solido dai disegni, una scheda per vista: resta utile per lettere,
+Da provare: la serie intera in movimento, le altre viste, corpi non femminili. `gfx solid` costruisce il solido dai disegni, una scheda per vista: resta utile per lettere,
 rifinitura e figure lontane o secondarie; non sostituisce il modello completo quando mani, braccia o gambe si vedono bene.
