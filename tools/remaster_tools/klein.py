@@ -115,9 +115,13 @@ def _fill(model, path, torch):
     return model.eval()
 
 
-def redraw(job, model, threads=None):
+def redraw(job, model, threads=None, resume=False):
     """model: local folder of the diffusers repository; the 8-bit copies are written next to it the first time"""
     items = plan(job)
+    if resume:
+        items = [x for x in items if not os.path.exists(x["out"])]
+        if not items:
+            return {"images": [], "seconds": 0}
     torch = _torch()
     from PIL import Image
     from diffusers import AutoencoderKLFlux2, FlowMatchEulerDiscreteScheduler, Flux2KleinPipeline, Flux2Transformer2DModel
@@ -138,7 +142,8 @@ def redraw(job, model, threads=None):
     te.model.rotary_emb, te.lm_head = Qwen3RotaryEmbedding(cfg), torch.nn.Identity()
     p = Flux2KleinPipeline(scheduler=None, vae=None, text_encoder=te, transformer=None, is_distilled=True,
                            tokenizer=AutoTokenizer.from_pretrained(sub("tokenizer")))
-    emb = [p.encode_prompt(prompt=x["prompt"], device="cpu")[0].clone() for x in items]
+    text = {t: p.encode_prompt(prompt=t, device="cpu")[0].clone() for t in dict.fromkeys(x["prompt"] for x in items)}      # a walk asks the same thing 24 times
+    emb = [text[x["prompt"]] for x in items]
     del p, te
     gc.collect()
     with torch.device("meta"):
@@ -152,6 +157,8 @@ def redraw(job, model, threads=None):
         im = pipe(prompt_embeds=e, image=[Image.open(r).convert("RGB") for r in x["refs"]], width=x["size"][0], height=x["size"][1],
                   num_inference_steps=x["steps"], guidance_scale=1.0, generator=torch.Generator().manual_seed(x["seed"])).images[0]
         os.makedirs(os.path.dirname(x["out"]) or ".", exist_ok=True)
-        im.save(x["out"])
+        part = x["out"] + ".part.png"                                          # a picture cut short by a stop is never taken for a finished one
+        im.save(part)
+        os.replace(part, x["out"])
         rows.append({"out": x["out"], "seconds": round(time.time() - t)})
     return {"images": rows, "seconds": round(time.time() - t0)}

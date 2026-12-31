@@ -7,25 +7,34 @@ separate drawings of the same walk never have: where every part is, the same sha
 
 spec.json (pixels of the drawings, all on the same canvas):
   size [w, h]  floor  y of the soles   view "front" | "back" | "side" (walks to the right)   frames 24
-  materials {"skin": {"flat": [r,g,b], "shade": [r,g,b]}, ...}
+  materials {"skin": {"flat": [r,g,b], "shade": [r,g,b]}, ...}; "folds": true, the lines inside come from the solid; "paint": true, all of it does
+            (a letter on a shirt: the model writes it differently every time, and in a mirrored view it would be back to front)
   parts     [{"name", "image", "chain": [["chest"], ["pelvis", y, blend]], "z": 0, "thick": .9, "tone": 1, "inside": true, "clip": [[x,y], ...],
              "hem": {"from": y, "to": y, "share": .35}}]
             chain: the bones from top to bottom; each one after the first starts at y and takes over in `blend` pixels
-            inside: keep the ink lines inside the shape (folds); tone: .86 for the far arm and leg; clip: only what is inside the polygon
+            inside: keep the ink lines inside the shape (folds); tone: .86 for the far arm and leg; clip: only what is inside the polygon,
+            or inside any of a list of polygons; without: polygons to take away (the arms, from a drawing of the whole figure)
             caps: [[x, y, r]] round ends to add, such as a shoulder cut straight; z: forward (+) or back (-), the thigh goes behind the skirt with -20
             raw: true keeps the picture as it is (a face); the others are painted with the flat colour of the nearest material
   bones     {"pelvis": [x, y], "chest": ..., "head": ..., "thigh_l", "shin_l", "foot_l", "upper_l", "fore_l", and the same with _r}
             _l is on the left of the picture; from the side _l is the near one. Bones that are missing are not used
+            soft: [{"at": [x, y], "size": [rx, ry], "most": 10, "late": .12}]: a belly, a bust that comes after the step
+  motion    the motion of `gfx walk` (references/passo.example.json, or its path): the same walk, limb by limb. Without it, the walk of `move`
+  drawn     {"thigh_l": degrees, ...}: side only, how the limb is bent in the drawing (0 = straight down, positive = forward)
   move      changes to the walk: {"hips": 9, "chest": 9, "step": 25, "knee": 40, "arms": 18, "track": 15, "pass": 20, "sway": 15}
   hold      {"l": [x, y], "r": [x, y]}: the hand stays there on the hip and the elbow follows
   far       {"thigh_r": [x, y, z], "upper_r": [x, y, z]}: side only, where the far limbs are hung
-  face      {"image", "region": [[x,y], ...], "eyes": [[x,y], ...], "mouth": [x, y]}"""
+  face      {"image", "region": [[x,y], ...], "eyes": [[x,y], ...]}; "look": the `head` of a view of `gfx walk`: eyes that jump and lids that drop
+
+`from_walk` writes this file from the one of `gfx walk`: same drawings, same motion."""
 import json
 import os
 
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
+
+from . import walk
 
 INK = np.array((14, 8, 10.))
 LIGHT = np.array((-.40, -.50, .77)) / np.linalg.norm((-.40, -.50, .77))
@@ -109,8 +118,11 @@ class Part:
         Y, X = np.mgrid[:h, :w].astype(np.float32)
         a = np.asarray(Image.open(os.path.join(folder, p["image"])).convert("RGBA").resize((w, h), 1)).astype(np.float32)
         inside = a[..., 3] > 127
+        many = lambda c: c if isinstance(c[0][0], (list, tuple)) else [c]  # noqa: E731
         if p.get("clip"):
-            inside &= polygon(p["clip"], (w, h)) > .5
+            inside &= np.any([polygon(c, (w, h)) > .5 for c in many(p["clip"])], axis=0)
+        for c in many(p["without"]) if p.get("without") else []:
+            inside &= polygon(c, (w, h)) < .5
         solid_ = inside.copy()
         for x, y, r in p.get("caps", []):
             inside |= (X - x) ** 2 + (Y - y) ** 2 < r * r
@@ -141,19 +153,25 @@ class Part:
         self.points, self.normals = np.r_[front, behind], np.r_[m, m * (1, 1, -1)]
         self.faces, self.uv = np.r_[f, f + len(front)], np.r_[front[:, :2], front[:, :2]]
         self.edge = np.r_[pick(edge), pick(edge)]
+        self.soft = []
+        for q in p.get("soft", []):
+            k = np.exp(-((front[:, 0] - q["at"][0]) / q["size"][0]) ** 2 - ((front[:, 1] - q["at"][1]) / q["size"][1]) ** 2)
+            self.soft.append((np.r_[k, k * 0], q.get("most", 8), q.get("late", .12)))
         self.weights = weights(p, front[:, 0], front[:, 1])
         unknown = [b for b, _ in self.weights if b not in spec["bones"]]
         if unknown:
             raise ValueError(f"{p['name']}: ossa senza posizione in bones: {', '.join(unknown)}")
         self.weights = [(b, np.r_[k, k]) for b, k in self.weights]
 
-    def move(self, pose, lift):
+    def move(self, pose, lift, t=0.):
         v, m = np.zeros_like(self.points), np.zeros_like(self.points)
         for b, k in self.weights:
             r, at, to = pose[b]
             v += k[:, None] * ((self.points - at) @ r.T + to)
             m += k[:, None] * (self.normals @ r.T)
         v[:, 1] += lift
+        for k, most, late in self.soft:                                                  # two steps in a cycle: it falls late and comes back
+            v[:, 1] += k * most * np.cos(4 * np.pi * (t - late))
         return v, m / np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-6)
 
 
@@ -185,11 +203,13 @@ def hue(rgb):
 
 def belongs(rgb, m, wide=16):
     """how far a colour is from a material, whatever its light: 0 = the same, above 1 = another one"""
-    h, s, _ = hue(rgb)
+    h, s, v = hue(rgb)
     ref = [hue(np.array(m[k], float)) for k in ("flat", "shade")]
     d = np.min([np.abs((h - r[0] + 180) % 360 - 180) for r in ref], axis=0)
+    dark = np.maximum(.8 * min(r[2] for r in ref) - v, v - 1.12 * max(r[2] for r in ref)).clip(0) / 60      # two blues are told apart by their light
     base = ref[0][1]
-    return np.maximum(d / wide, np.abs(s - np.clip(s, min(r[1] for r in ref) - .06, max(r[1] for r in ref) + .06)) / .22) if base > .15 else np.abs(s - base) / .15
+    return np.maximum.reduce([d / wide, dark, np.abs(s - np.clip(s, min(r[1] for r in ref) - .06, max(r[1] for r in ref) + .06)) / .22]) if base > .15 else np.maximum(
+        np.abs(s - base) / .15, np.maximum(ref[1][2] - v - 12, v - ref[0][2] - 12).clip(0) / 40)
 
 
 def flatten(rgb, solid, materials, inside=True):
@@ -227,6 +247,11 @@ class Solid:
             if k not in s:
                 raise ValueError(f"manca {k} nella scheda del corpo")
         self.size, self.frames = tuple(s["size"]), s.get("frames", 24)
+        mo = s.get("motion")
+        if isinstance(mo, str):
+            with open(os.path.join(self.folder, mo), encoding="utf-8") as f:
+                mo = json.load(f)
+        self.walk = walk.Motion(mo) if mo else None
         self.m = {**MOVE[self.view], **s.get("move", {})}
         self.bones = {k: np.array([*v, 0.][:3], float) for k, v in s["bones"].items()}
         need = {"pelvis", "chest"} - set(self.bones)
@@ -247,12 +272,14 @@ class Solid:
 
     def bend(self, t):
         """the bones at time t (0..1): hips and shoulders turn against each other, the head stays almost still. At 0 the left leg is ahead and lands"""
+        if self.walk:
+            return self._bend_walk(t)
         m, o, f, side, B = self.m, self.bones, 2 * np.pi * t, self.view == "side", {}
         at = lambda b, p: B[b][0] @ (p - B[b][1]) + B[b][2]  # noqa: E731
         up = np.sin(f)
-        B["pelvis"] = (turn(0, -m["hips"] * np.cos(f), m["tilt"] * up), o["pelvis"], o["pelvis"] + (-m["sway"] * up, 0, 0))
+        B["pelvis"] = (turn(0, m["hips"] * np.cos(f), m["tilt"] * up), o["pelvis"], o["pelvis"] + (-m["sway"] * up, 0, 0))
         lean = (-1.2 + 1.4 * np.sin(2 * f - .6)) if side else -.76 * m["tilt"] * np.sin(f - .2)
-        B["chest"] = (turn(0 if side else 1.5 * np.cos(2 * f), m["chest"] * np.cos(f - .25), lean), o["chest"], at("pelvis", o["chest"]))
+        B["chest"] = (turn(0 if side else 1.5 * np.cos(2 * f), -m["chest"] * np.cos(f - .25), lean), o["chest"], at("pelvis", o["chest"]))
         if "head" in o:
             B["head"] = (turn(0 if side else 1.2 * np.cos(2 * f - .5), -3 * np.cos(f - .45), 1.6 * np.sin(f - .5) if not side else 1.3 * np.sin(2 * f - 1.1)), o["head"], at("chest", o["head"]))
         far = self.spec.get("far", {}) if side else {}
@@ -297,6 +324,53 @@ class Solid:
             B = {k: (flip @ r @ flip, a * (1, 1, -1), b * (1, 1, -1)) for k, (r, a, b) in B.items()}
         return B, (self.spec["floor"] - max(low)) if low else 0.
 
+    def _bend_walk(self, t):
+        """the motion of `gfx walk` on these bones: angles from straight down, positive forward"""
+        m, o, side, B, s = self.walk, self.bones, self.view == "side", {}, self.spec
+        at = lambda b, p: B[b][0] @ (p - B[b][1]) + B[b][2]  # noqa: E731
+        u, far, drawn = s.get("height", self.size[1]) / walk.REF, s.get("far", {}) if side else {}, s.get("drawn", {})
+        pitch, (roll, tip) = m.spine(t), m.tilts(t)
+        cam = np.radians(s.get("angle", 90))
+        lean = [pitch[0] * np.sin(cam) + tip * np.cos(cam), pitch[1] * np.sin(cam) + roll * np.cos(cam), pitch[2] * np.sin(cam)] if side else [tip, roll, .45 * roll]
+        sway = 0 if side else -m.tilt["sway"] * u * np.cos(walk.TAU * (t - .35))
+        B["pelvis"] = (turn(0, m.pelvis(t), lean[0]), o["pelvis"], o["pelvis"] + (sway, 0, 0))
+        B["chest"] = (turn(0 if side else pitch[1] - m.lean["chest"], -m.shoulders(t), lean[1]), o["chest"], at("pelvis", o["chest"]))
+        if "head" in o:
+            yaw = m.glance(t)[1] if s.get("face", {}).get("look") or s.get("look") else -.15 * m.shoulders(t)
+            B["head"] = (turn(0, yaw, lean[2]), o["head"], at("chest", o["head"]))
+        for k, q, ph in (("l", 1, t), ("r", -1, t + .5)):
+            U, F, T, S_, G = (f"{b}_{k}" for b in ("upper", "fore", "thigh", "shin", "foot"))
+            if U in o:
+                a = m.arm_angles(ph)
+                hold = s.get("hold", {}).get(k)
+                shoulder = at("chest", np.array(far.get(U, o[U]), float))
+                B[U] = (turn(0, 0, -(a[0] - drawn.get(U, 0))) if side else B["chest"][0] if hold else turn(a[0]), o[U], shoulder)
+                if F in o:
+                    elbow = at(U, o[F])
+                    if hold:
+                        w0 = np.array([*hold, 35.][:3], float)
+                        B[F] = (carry(w0 - o[F], .35 * at("chest", w0) + .65 * at("pelvis", w0) - elbow), o[F], elbow)
+                    else:
+                        B[F] = (turn(0, 0, -(a[1] - drawn.get(F, 0))) if side else turn(a[1]), o[F], elbow)
+            if k not in self.legs:
+                continue
+            th, sh, toe = m.leg(ph)
+            hip = at("pelvis", np.array(far.get(T, o[T]), float))
+            if side:
+                R = [turn(0, 0, -(th - drawn.get(T, 0))), turn(0, 0, -(sh - drawn.get(S_, 0))), turn(0, 0, -(toe - drawn.get(G, 0)))]
+            else:
+                goal = self.axis - q * s.get("track", 27 * u) - q * self.m["pass"] * np.exp(-((ph % 1 - .71) / .2) ** 4)
+                rz = -np.degrees(np.arctan2(goal - hip[0] - (o[G][0] - o[T][0]), o[G][1] - o[T][1]))
+                R = [turn(th, 0, rz), turn(sh, 0, rz), turn(toe, 0, rz * .3)]
+            B[T] = (R[0], o[T], hip)
+            B[S_] = (R[1], o[S_], at(T, o[S_]))
+            B[G] = (R[2], o[G], at(S_, o[G]))
+        low = [at(f"foot_{k}", p)[1] for k in self.legs for p in self._soles[k]]
+        if self.view == "back":
+            flip = np.diag((1., 1., -1.))
+            B = {k: (flip @ r @ flip, a * (1, 1, -1), b * (1, 1, -1)) for k, (r, a, b) in B.items()}
+        return B, (s["floor"] - max(low)) if low else 0.
+
     def pose(self, t):
         """the bones, and the height that keeps the lower foot on the floor: smoothed over the cycle, or the change of foot is a jolt"""
         if self._lift is None:
@@ -309,7 +383,7 @@ class Solid:
         """a long lens: almost no perspective, but what comes forward grows"""
         mid = self.size[1] * .55
         k = 1 / (1 - v[:, 2] / LENS)
-        lean = 0 if self.view == "side" else .10
+        lean = 0 if self.view == "side" else self.spec.get("down", .17 if self.walk else .10)          # the camera looks slightly down
         return np.c_[self.axis + (v[:, 0] - self.axis) * k, mid + (v[:, 1] - mid) * k + v[:, 2] * lean, v[:, 2]]
 
     def look(self, t):
@@ -323,7 +397,7 @@ class Solid:
         lamp, ld, li = np.full((n, n), FAR, np.float32), np.zeros((n, n, 1), np.float32), np.zeros((n, n), int)
         moved, mid = [], np.array((self.axis, h * .55, 0))
         for p in self.parts:
-            v, m = p.move(B, lift)
+            v, m = p.move(B, lift, t)
             q = (v - mid) * .62
             q = np.c_[q @ ex + n / 2, q @ ey + n / 2, q @ LIGHT]
             moved.append((v, m, q))
@@ -359,9 +433,21 @@ class Solid:
                 out[k] = ndi.map_coordinates(a.astype(np.float32), at, order=order, mode="nearest")
         return out
 
+    def _gaze(self, t):
+        """the eyes of a face without pupils are drawn at every frame (`face.look`)"""
+        eyes = self.spec.get("face", {}).get("look")
+        if not (eyes and self.walk):
+            return
+        for p in self.parts:
+            if p.raw:
+                p.plain = getattr(p, "plain", p.colour)
+                gaze, _, lid = self.walk.glance(t)
+                p.colour = walk.look(np.dstack([p.plain, np.ones(p.plain.shape[:2])]).astype(np.float32), {k: v for k, v in eyes.items() if k in ("eyes", "skin")}, (gaze, 0, lid))[..., :3]
+
     def draw(self, t):
         """the guide: two tones with a clean edge, and the outline"""
         k = self.look(t)
+        self._gaze(t)
         colour, ink, what = self.carry(k, "colour"), self.carry(k, "ink"), self.carry(k, "what", 0).round().astype(int)
         mats = list(self.spec["materials"].values())
         ratio = np.array([(1, 1, 1.)] + [np.array(m["shade"], float) / np.maximum(m["flat"], 1) for m in mats])[what]
@@ -383,7 +469,130 @@ def guide(path, out, only=None):
     for i in todo:
         s.draw(i / s.frames).save(os.path.join(out, f"{i:02d}.png"))
     return {"out": out, "frames": len(todo), "parts": [p.name for p in s.parts],
-            "next": "si ridisegna OGNI fotogramma sopra a questa guida; come riferimento solo il primo piano del volto"}
+            "next": "si guarda ingrandita, poi gfx solid job: si ridisegna OGNI fotogramma"}
+
+
+GROUNDS = {"white": (255, 255, 255), "pale green": (150, 215, 150), "pale pink": (240, 170, 205), "pale blue": (165, 205, 240)}
+ASK = ("Hand-drawn key animation frame from a high-end 2D animated film: redraw the figure of image 1 over the 3D guide, keeping exactly the same pose, the same "
+       "position and size of head, hands, hips, knees and feet. {face}{who}. Confident black ink lines of varying thickness, natural anatomy and hands, real folds in "
+       "the clothes, clean flat cel shading in two tones without hatching. Remove every computer graphics look. Plain flat {ground} background.")
+FACE = "Image 2 is only a close-up of the face, for identity and style, not for the pose. "
+
+
+def _ground(materials):
+    """white, unless the character wears white: then the first tint far from everything"""
+    far = lambda c: min(np.abs(np.array(m[k], float) - c).max() for m in materials.values() for k in ("flat", "shade"))  # noqa: E731
+    return max(GROUNDS, key=lambda n: min(far(np.array(GROUNDS[n], float)), 60) + (5 if n == "white" else 0))
+
+
+def job(path, guides, out, who, portrait=None, character=None, height=1056, notes=None):
+    """the work for `gfx redraw`: every frame over its guide. notes {frame: words added to the request}, for what is hidden in some frames only"""
+    s = Solid(path)
+    files, missing = _files(guides, s.frames)
+    if missing:
+        raise ValueError(f"mancano le guide dei fotogrammi {missing}: gfx solid guide")
+    here = os.path.dirname(os.path.abspath(out))
+    os.makedirs(os.path.join(here, "in"), exist_ok=True)
+    ims = {i: Image.open(f).convert("RGBA") for i, f in files.items()}
+    box = np.array([im.getbbox() for im in ims.values()])
+    x0, y0, x1, y1 = box[:, 0].min(), box[:, 1].min(), box[:, 2].max(), box[:, 3].max()
+    pad = .03 * (y1 - y0)
+    y0, y1 = y0 - pad, y1 + pad
+    wide = max((x1 - x0 + 2 * pad) / (y1 - y0) * height, 256)                             # one frame for all: nothing moves from a frame to the next
+    wide = int(np.ceil(wide / 16) * 16)
+    half = wide / height * (y1 - y0) / 2
+    mid = (x0 + x1) / 2
+    box = [float(mid - half), float(y0), float(mid + half), float(y1)]
+    ground = _ground(s.spec["materials"])
+    images = []
+    for i, im in ims.items():
+        a = np.asarray(im).astype(np.float32)
+        a[..., :3] = a[..., :3] * (a[..., 3:] / 255) + np.array(GROUNDS[ground]) * (1 - a[..., 3:] / 255)
+        c = Image.new("RGB", im.size, GROUNDS[ground])
+        c.paste(Image.fromarray(a[..., :3].clip(0, 255).astype(np.uint8)))
+        big = Image.new("RGB", (im.width + 800, im.height + 800), GROUNDS[ground])
+        big.paste(c, (400, 400))
+        big.resize((wide, height), 1, box=tuple(v + 400 for v in box)).save(os.path.join(here, "in", f"{i:02d}.png"))
+        more = (notes or {}).get(i, (notes or {}).get(str(i)))
+        ask = ASK.format(face=FACE if portrait else "", who=who.strip().rstrip("."), ground=ground)
+        row = {"prompt": ask + (" " + more if more else ""), "size": [wide, height], "seed": 7, "steps": 4, "out": f"raw/{i:02d}.png",
+               "refs": [f"in/{i:02d}.png"] + ([os.path.relpath(portrait, here)] if portrait else []), "character": os.path.relpath(character, here) if character else None}
+        if character and not portrait:
+            row["face_hidden"] = True
+        images.append(row)
+    order = [i for k in (0, 1) for i in range(k, len(images), 2)]                         # half of the walk first: it can be judged earlier
+    with open(out, "w", encoding="utf-8") as f:
+        json.dump({"images": [images[i] for i in order], "box": box, "ground": ground}, f, indent=1, ensure_ascii=False)
+    return {"out": out, "images": len(images), "size": [wide, height], "ground": ground, "next": "gfx redraw <job> --resume, poi gfx solid bring"}
+
+
+def bring(path, work, out):
+    """the drawings of the model back on the canvas of the guide: no background, the colours of the game"""
+    s = Solid(path)
+    with open(work, encoding="utf-8") as f:
+        w = json.load(f)
+    files, missing = _files(os.path.join(os.path.dirname(os.path.abspath(work)), "raw"), s.frames)
+    os.makedirs(out, exist_ok=True)
+    x0, y0, x1, y1 = w["box"]
+    ground, mats, weak = np.array(GROUNDS[w["ground"]], float), list(s.spec["materials"].values()), {}
+    Y, X = np.mgrid[:s.size[1], :s.size[0]].astype(np.float32)
+    for i, f in files.items():
+        a = np.asarray(Image.open(f).convert("RGB")).astype(np.float32)
+        q = [(Y + .5 - y0) / (y1 - y0) * a.shape[0] - .5, (X + .5 - x0) / (x1 - x0) * a.shape[1] - .5]
+        edge = np.median(np.concatenate([a[:4].reshape(-1, 3), a[-4:].reshape(-1, 3), a[:, :4].reshape(-1, 3), a[:, -4:].reshape(-1, 3)]), 0)     # the background it really used
+        c = np.dstack([ndi.map_coordinates(a[..., k], q, order=3, mode="constant", cval=float(edge[k])) for k in range(3)]).clip(0, 255)
+        k = s.look(i / s.frames)
+        far = np.abs(c - edge).max(2)
+        sure = ndi.binary_erosion(k["body"], iterations=5)
+        empty = (far < 26) & ~sure
+        l, n = ndi.label(empty)
+        if n:
+            touch = np.unique(np.r_[l[0], l[-1], l[:, 0], l[:, -1]])
+            hole = ndi.mean(~k["body"], l, range(1, n + 1)) > .5                           # a gap between arm and body is empty, a white shirt is not
+            keep = np.isin(l, touch[touch > 0]) | np.r_[False, hole & (ndi.sum(empty, l, range(1, n + 1)) > 12)][l]
+        else:
+            keep = empty
+        rim = ndi.binary_dilation(keep, iterations=2)
+        alpha = np.where(rim, np.clip((far - 8) / 90, 0, 1), 1)
+        c = np.where(rim[..., None] & (alpha[..., None] > .05), (c - edge * (1 - alpha[..., None])) / np.maximum(alpha[..., None], .05), c).clip(0, 255)
+        what, tone = s.carry(k, "what", 0).round().astype(int), {}
+        light = c.max(2)
+        for n, m in enumerate(mats, 1):
+            zone = ndi.binary_erosion(what == n, iterations=2) & (alpha > .9) & (light > 60)
+            if zone.sum() < 80:
+                continue
+            h, e = np.histogram(light[zone], 32)                                           # the flat tone: the widest one, never the shade of the ink
+            h = ndi.gaussian_filter1d(h.astype(float), 1.2)
+            top = np.nonzero(h > .45 * h.max())[0].max()
+            tone[n] = np.median(c[zone & (np.abs(light - e[top]) < 10)], 0) if (zone & (np.abs(light - e[top]) < 10)).any() else np.median(c[zone], 0)
+        cost, fix = np.full(what.shape, 9., np.float32), np.ones((*what.shape, 3), np.float32)
+        for n, t in tone.items():
+            near = ndi.distance_transform_edt(what != n) < 12
+            d = belongs(c, {"flat": t, "shade": t * .7}, 20)
+            pick = near & (d < cost)
+            cost[pick], fix[pick] = d[pick], np.array(mats[n - 1]["flat"], float) / np.maximum(t, 20)
+        fix = np.where((cost < 1.6)[..., None], fix, 1)
+        fix = ndi.gaussian_filter(fix, (.8, .8, 0))
+        o = np.dstack([c * fix, alpha * 255]).clip(0, 255)
+        Image.fromarray(clean(o).round().astype(np.uint8)).save(os.path.join(out, f"{i:02d}.png"))
+        got = np.asarray(o[..., 3] > 128)
+        over = (got & k["body"]).sum() / max((got | k["body"]).sum(), 1)
+        if over < .8:
+            weak[i] = round(float(over), 2)
+    return {"out": out, "frames": len(files), "missing": missing, "off_the_guide": weak, "ok": not missing and not weak}
+
+
+def finish(path, work, out):
+    """bring, shade and, when the body has a face with a region, face"""
+    s = Solid(path)
+    steps = [bring(path, work, os.path.join(out, "1-tela")), shade(path, os.path.join(out, "1-tela"), os.path.join(out, "2-ombre"))]
+    last = "2-ombre"
+    if s.spec.get("face", {}).get("region"):
+        steps.append(face(path, os.path.join(out, last), os.path.join(out, "3-volto")))
+        last = "3-volto"
+    before, after = steady(os.path.join(out, "1-tela"), s.frames), steady(os.path.join(out, last), s.frames)
+    return {"out": os.path.join(out, last), "ok": all(x["ok"] for x in steps), "off_the_guide": steps[0]["off_the_guide"], "weak": steps[1]["weak"],
+            "missing": steps[0]["missing"], "jump": [before["jump"], after["jump"]]}
 
 
 def _files(folder, frames):
@@ -442,6 +651,13 @@ def shade(path, drawn, out):
             fill = (flat * (1 - dark[..., None]) + low * dark[..., None]) * tone
             w = ndi.gaussian_filter(zone.astype(np.float32), .5)[..., None]
             new = new * (1 - w) + (fill * (1 - line[..., None]) + INK * line[..., None]) * w
+        for n, m in enumerate(mats.values(), 1):                                          # a letter, a badge: always from the solid, colour and ink
+            if m.get("paint"):
+                own = ndi.binary_dilation((cloth == n) & drawn_, iterations=5) & free & (gap == 0)
+                line = folds[..., None]
+                w = ndi.gaussian_filter(own.astype(np.float32), .6)[..., None]
+                seen = s.carry(k, "colour") * (1 - dark[..., None] * (1 - np.array(m["shade"], float) / np.maximum(m["flat"], 1)))
+                new = new * (1 - w) + (seen * (1 - line) + INK * line) * w
         a[..., :3] = new
         Image.fromarray(clean(a).clip(0, 255).round().astype(np.uint8)).save(os.path.join(out, f"{i:02d}.png"))
         done[i] = round(used / max(int(free.sum()), 1), 3)
@@ -468,6 +684,7 @@ def face(path, drawn, out, alive=1.):
         if own.sum() > 200:
             k = ndi.gaussian_filter(own.astype(np.float32), .8)[..., None]
             src = src * (1 - k) + np.clip(src / np.median(src[own], 0), 0, 1.12) * np.array(skin["flat"], float) * k
+    eyes = spec.get("look")
     Y, X = np.mgrid[:h, :w].astype(np.float32)
     z0 = float(max(p.points[:, 2].max() for p in s.parts if any(b == "head" for b, _ in p.weights))) * .7 if any(b == "head" for p in s.parts for b, _ in p.weights) else 40.
     for i, f in files.items():
@@ -489,7 +706,11 @@ def face(path, drawn, out, alive=1.):
             vv = vv + (vv - ey - .06 * tall) * (.10 * np.cos(2 * t - .9) + .02) * lid * alive
             uu = uu + .42 * yaw * alive * np.exp(-((uu - ex) / (.16 * wide)) ** 2 - ((vv - ey) / (.1 * tall)) ** 2)       # the eyes stay on the way
         q = [vv + y0, uu + x0]
-        new = np.dstack([ndi.map_coordinates(src[..., c], q, order=3, mode="nearest") for c in range(3)]).clip(0, 255)
+        now = src
+        if eyes and s.walk:
+            gaze, _, lid = s.walk.glance(i / s.frames)
+            now = walk.look(np.dstack([src, np.ones(src.shape[:2])]).astype(np.float32), {k: v for k, v in eyes.items() if k in ("eyes", "skin")}, (gaze, 0, lid))[..., :3]
+        new = np.dstack([ndi.map_coordinates(now[..., c], q, order=3, mode="nearest") for c in range(3)]).clip(0, 255)
         a[..., :3] = a[..., :3] * (1 - mask) + new * mask
         Image.fromarray(a.clip(0, 255).round().astype(np.uint8)).save(os.path.join(out, f"{i:02d}.png"))
     return {"out": out, "frames": len(files), "missing": missing, "ok": not missing}
@@ -507,3 +728,119 @@ def steady(folder, frames=24):
         d = ndi.gaussian_filter(p[..., :3].max(2), 6) - ndi.gaussian_filter(q[..., :3].max(2), 6)
         tone.append(float(np.abs(d[both]).mean()) if both.any() else 0.)
     return {"jump": round(float(np.mean(tone)), 2), "worst": round(max(tone), 2), "at": int(np.argmax(tone)), "missing": missing}
+
+
+SIDES = (("l", "left"), ("r", "right"))
+
+
+def palette(images, least=.004):
+    """a first list of materials: the flat colours of the drawings, each with its own shade when the drawing has one"""
+    px = []
+    for f in images:
+        a = np.asarray(Image.open(f).convert("RGBA")).astype(float)
+        px.append(a[(a[..., 3] > 250) & (a[..., :3].max(2) > 45)][:, :3])
+    px = np.concatenate(px)
+    q = np.asarray(Image.fromarray(px[None].astype(np.uint8)).quantize(48, 0).convert("RGB"))[0].astype(float)
+    tones, n = np.unique(q, axis=0, return_counts=True)
+    out, order = [], np.argsort(-n)
+    for i in order:
+        if n[i] < least * len(px):
+            break
+        c = tones[i]
+        for m in out:
+            same = {"flat": m["flat"], "shade": m["shade"] or (np.array(m["flat"]) * .5).tolist()}
+            if belongs(c[None], same, 18)[0] < 1:
+                if m["shade"] is None and .55 * max(m["flat"]) < c.max() < .88 * max(m["flat"]):
+                    m["shade"] = c.round().tolist()
+                break
+        else:
+            out.append({"flat": c.round().tolist(), "shade": None})
+    for m in out:
+        m["shade"] = m["shade"] or (np.array(m["flat"]) * (.74, .70, .78)).round().tolist()
+    return {f"m{i + 1}": m for i, m in enumerate(out)}
+
+
+def from_walk(path, view, out, materials=None):
+    """the body of one view, from the file of `gfx walk`: same drawings, masks, joints and motion. What is left to write: `materials`, `face`"""
+    with open(path, encoding="utf-8") as f:
+        w = json.load(f)
+    if view not in w["views"]:
+        raise ValueError(f"vista {view} assente: {', '.join(w['views'])}")
+    v = w["views"][view]
+    if "mirror" in v:
+        raise ValueError(f"{view} e' lo specchio di {v['mirror']}: si fa quella e si specchiano i fotogrammi")
+    base, here = os.path.dirname(os.path.abspath(path)), os.path.dirname(os.path.abspath(out))
+    rel = lambda n: os.path.relpath(os.path.join(base, n), here)  # noqa: E731
+    with Image.open(os.path.join(base, v.get("image", v.get("body")))) as im:
+        size = im.size
+    u = v["height"] / walk.REF
+    mo = w["motion"] if not isinstance(w["motion"], str) else rel(w["motion"])
+    s = {"size": list(size), "height": v["height"], "floor": v["ground"], "frames": 24, "motion": mo, "materials": materials or {}, "bones": {}, "parts": []}
+    b, parts = s["bones"], s["parts"]
+    limb = lambda names, j, blend: [[names[0]]] + [[n, round(q[1]), round(blend * u)] for n, q in zip(names[1:], j[1:])]  # noqa: E731
+    if "body" in v:
+        sp = v["spine"]
+        s.update(view="side", angle=v.get("angle", 90), drawn={}, far={})
+        b.update(pelvis=[sp["x"], sp["hip"]], chest=[sp["x"], sp["shoulder"] + .62 * (sp["waist"] - sp["shoulder"])], head=[sp["x"], sp["neck"]])
+        body, neck, waist, less = rel(v["body"]), sp["neck"], sp["waist"], []
+        for kind, names in (("leg", ("thigh", "shin", "foot")), ("arm", ("upper", "fore"))):
+            for k, own, tone, z in (("l", kind, 1, 1), ("r", "far_" + kind, v.get("far_shade", .84), -1)):
+                q = v.get(own, v[kind])
+                j = q["joints"]
+                n = [f"{a}_{k}" for a in names]
+                b.update({a: list(p[:2]) for a, p in zip(n, j)})
+                turn_ = [round(float(a), 1) for a in walk._angles(j)[1]]
+                s["drawn"].update(dict(zip(n, [*turn_[:2], q.get("foot_angle", v["leg"].get("foot_angle", 0))] if kind == "leg" else turn_)))
+                p = {"name": own if k == "l" else "far_" + kind, "image": rel(q.get("image", v.get("image", v["body"]))), "chain": limb(n, j, 26), "tone": tone}
+                if "mask" in q:
+                    p["clip"] = q["mask"] if "image" not in q else None
+                    if p["clip"] is None:
+                        p.pop("clip")
+                parts.append(p)
+                hang = v.get("far_shoulder", j[0]) if kind == "arm" and k == "r" else v.get("far_hip", j[0]) if k == "r" else q.get("pivot", j[0])
+                s["far"][n[0]] = [*hang[:2], round(z * (46 if kind == "arm" else 13) * u)]
+    else:
+        c = lambda y: [v["axis"], y]  # noqa: E731
+        s.update(view=v["facing"])
+        if "track" in v:
+            s["track"] = v["track"]
+        b.update(pelvis=c((v["waist"] + v["crotch"]) / 2), chest=c((v["chest"] + v["waist"]) / 2), head=c(v["neck"]))
+        img, cut, arms = rel(v["image"]), v["crotch"], [v[f"arm_{n}"]["mask"] for _, n in SIDES if f"arm_{n}" in v]
+        body, neck, waist, less = img, v["neck"], v["waist"], arms
+        for k, n in SIDES:
+            q = v[f"leg_{n}"]
+            j, names = q["joints"], [f"thigh_{k}", f"shin_{k}", f"foot_{k}"]
+            b.update({a: list(p[:2]) for a, p in zip(names, j)})
+            xs = [p[0] for p in q["mask"] if p[1] < cut + 30 * u]
+            lo, hi, up = min(xs), max(xs), cut - 34 * u                                       # the thigh goes on behind the pelvis, or a gap opens at every step
+            lap = [[lo + 10 * u, up], [hi - 4 * u, up], [hi, cut + 4 * u], [lo, cut + 4 * u]]
+            leg = {"name": f"leg_{n}", "image": img, "clip": [q["mask"], q["shoe"], [[round(x), round(y)] for x, y in lap]], "chain": limb(names, j, 26), "z": round(-9 * u)}
+            if arms:
+                leg["without"] = arms
+            parts.append(leg)
+            if f"arm_{n}" in v:
+                q = v[f"arm_{n}"]
+                names = [f"upper_{k}", f"fore_{k}"]
+                b.update({a: list(p[:2]) for a, p in zip(names, q["joints"])})
+                parts.append({"name": f"arm_{n}", "image": img, "clip": q["mask"], "chain": limb(names, q["joints"], 26), "z": round(6 * u)})
+    join, low = round(neck - 6 * u), v.get("crotch", size[1]) + 2 * u                          # the head stays the approved drawing, face and hair
+    box = lambda y0, y1: [[0, round(y0)], [size[0], round(y0)], [size[0], round(y1)], [0, round(y1)]]  # noqa: E731
+    chin = [[b["pelvis"][0] + 12 * u, join], [size[0], join], [size[0], join + 48 * u], [b["pelvis"][0] + 12 * u, join + 48 * u]] if s["view"] == "side" else None
+    parts[:0] = [{"name": "body", "image": body, "clip": box(join - 10 * u, low), "chain": [["chest"], ["pelvis", waist, round(60 * u)]]},
+                 {"name": "head", "image": body, "clip": box(0, join + 6 * u), "chain": [["head"], ["chest", neck, round(44 * u)]], "raw": True, "z": round(3 * u)}]
+    if chin:                                                                             # facing right, the chin comes lower than the nape
+        parts[1]["clip"] = [parts[1]["clip"], [[round(x), round(y)] for x, y in chin]]
+        less = [[[round(x), round(y)] for x, y in chin]]
+        parts[0]["without"] = less
+    elif less:
+        parts[0]["without"], parts[1]["without"] = less, less
+    if not materials:
+        s["materials"] = palette(sorted({os.path.join(here, p["image"]) for p in parts}))
+    s["bones"] = {k: [round(x, 1) for x in q] for k, q in b.items()}
+    if v.get("head"):
+        s["face"] = {"image": parts[0]["image"], "region": [], "look": v["head"]}
+    os.makedirs(here, exist_ok=True)
+    with open(out, "w", encoding="utf-8") as f:
+        json.dump(s, f, indent=1, ensure_ascii=False)
+    return {"out": out, "view": s["view"], "parts": [p["name"] for p in parts], "materials": s["materials"],
+            "next": "si ricontrollano i materiali (nomi, ombra, folds) e si guarda la guida; per il volto si scrive face.region"}

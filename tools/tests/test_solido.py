@@ -124,5 +124,81 @@ class Solido(unittest.TestCase):
         self.assertLess(abs(B["foot_l"][2][2] - B["thigh_l"][2][2]), 1e-6)
 
 
+    def _walk(self):
+        """la stessa figura in un solo disegno, con le maschere di gfx walk"""
+        whole = Image.new("RGBA", (W, H))
+        for n in ("sinistra.png", "destra.png", "busto.png", "testa.png"):
+            whole.alpha_composite(Image.open(os.path.join(self.dir, n)))
+        whole.save(os.path.join(self.dir, "intera.png"))
+        leg = lambda x: {"mask": [[x - 4, 388], [x + 50, 388], [x + 50, 574], [x - 4, 574]], "joints": [[x + 23, 390], [x + 23, 480], [x + 23, 580]],  # noqa: E731
+                         "shoe": [[x - 6, 574], [x + 52, 574], [x + 52, 612], [x - 6, 612]]}
+        w = {"motion": {"legs": [[25, 3, 9], [15, 4, 6], [3, -4, 0], [-10, -24, -22], [2, -54, -52], [20, -22, -12]]},
+             "views": {"front": {"image": "intera.png", "facing": "front", "height": 570, "axis": 240, "neck": 165, "chest": 240, "waist": 320, "crotch": 392, "ground": 610,
+                                 "half_width": 60, "leg_left": leg(188), "leg_right": leg(246)}, "left": {"mirror": "right"}}}
+        p = os.path.join(self.dir, "passo.json")
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(w, f)
+        return p
+
+    def test_dalla_scheda_di_gfx_walk(self):
+        p, o = self._walk(), os.path.join(self.dir, "da-walk.json")
+        r = solid.from_walk(p, "front", o)
+        self.assertEqual(set(r["parts"]), {"body", "head", "leg_left", "leg_right"})
+        flats = [m["flat"] for m in r["materials"].values()]
+        for c in (SKIN, CLOTH):
+            self.assertLess(min(np.abs(np.array(f) - c).max() for f in flats), 14, flats)
+        s = solid.Solid(o)
+        a = np.asarray(s.draw(.25))
+        self.assertGreater((a[..., 3] > 200).sum(), .8 * (np.asarray(Image.open(os.path.join(self.dir, "intera.png")))[..., 3] > 200).sum())
+        B, lift = s.pose(0.)
+        self.assertGreater(B["foot_l"][2][2], B["foot_r"][2][2] + 20)                                      # davanti c'e' la gamba sinistra
+        with self.assertRaisesRegex(ValueError, "specchi"):
+            solid.from_walk(p, "left", o)
+
+    def test_dal_lavoro_ai_fotogrammi_finiti(self):
+        """un modello finto: colori sbagliati, ombre a caso, una firma; i disegni tornano sulla guida con i colori del gioco"""
+        guides, work = os.path.join(self.dir, "guide"), os.path.join(self.dir, "lavoro", "job.json")
+        solid.guide(self.path, guides)
+        os.makedirs(os.path.dirname(work), exist_ok=True)
+        r = solid.job(self.path, guides, work, "a small blue man", notes={3: "only one shoe visible"})
+        self.assertEqual(r["ground"], "white")
+        with open(work, encoding="utf-8") as f:
+            j = json.load(f)
+        self.assertEqual(len({tuple(x["size"]) for x in j["images"]}), 1)
+        self.assertEqual(sum("only one shoe" in x["prompt"] for x in j["images"]), 1)
+        rng = np.random.default_rng(1)
+        os.makedirs(os.path.join(os.path.dirname(work), "raw"), exist_ok=True)
+        for x in j["images"]:
+            a = np.asarray(Image.open(os.path.join(os.path.dirname(work), x["refs"][0]))).astype(float)
+            on = np.abs(a - 255).max(2) > 20
+            a[on] = (a[on] * (1.04, 1.12, 1.2)).clip(0, 250)
+            Y, X = np.mgrid[:a.shape[0], :a.shape[1]]
+            a[(np.hypot(X - rng.integers(100, 300), Y - rng.integers(300, 800)) < 90) & on] *= .8
+            a[1000:1010, 10:60] = 30
+            Image.fromarray(a.clip(0, 255).astype(np.uint8)).save(os.path.join(os.path.dirname(work), x["out"]))
+        r = solid.finish(self.path, work, os.path.join(self.dir, "fine"))
+        self.assertTrue(r["ok"], r)
+        self.assertLess(r["jump"][1], r["jump"][0])
+        a = np.asarray(Image.open(os.path.join(r["out"], "05.png"))).astype(int)
+        full = a[a[..., 3] > 250][:, :3]
+        for c in (SKIN, CLOTH):
+            self.assertGreater((np.abs(full - c).max(1) < 12).sum(), 300, c)
+        lab, n = solid.ndi.label(a[..., 3] > 12)
+        self.assertEqual(n, 1)
+
+    def test_il_fondo_non_e_bianco_per_chi_veste_di_bianco(self):
+        self.assertEqual(solid._ground({"a": {"flat": (60, 90, 150), "shade": (30, 50, 90)}}), "white")
+        self.assertNotEqual(solid._ground({"a": {"flat": (252, 252, 252), "shade": (190, 190, 200)}}), "white")
+
+    def test_due_blu_e_un_bianco_restano_distinti(self):
+        mats = {"scuro": {"flat": (60, 69, 87), "shade": (38, 45, 60)}, "chiaro": {"flat": (72, 158, 199), "shade": (48, 112, 150)},
+                "bianco": {"flat": (252, 252, 252), "shade": (186, 190, 206)}, "grigio": {"flat": (150, 150, 152), "shade": (112, 114, 120)}}
+        im = np.zeros((40, 160, 3))
+        for i, m in enumerate(mats.values()):
+            im[:, i * 40:i * 40 + 40] = m["flat"]
+        _, what, _ = solid.flatten(im, np.ones((40, 160), bool), mats)
+        self.assertEqual([int(np.median(what[:, i * 40 + 5:i * 40 + 35])) for i in range(4)], [1, 2, 3, 4])
+
+
 if __name__ == "__main__":
     unittest.main()
