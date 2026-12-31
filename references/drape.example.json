@@ -1,0 +1,30 @@
+{
+ "passes": "passes",
+ "drawings": "drawings",
+ "frames": 24,
+ "views": {"side": {}, "front": {"mirror": true}, "back": {"mirror": true}},
+ "cloths": {
+  "wool": {"flat": [70, 120, 84], "shade": [38, 74, 52]},
+  "trousers": {"flat": [176, 150, 110], "shade": [120, 98, 68]},
+  "skin": {"flat": [244, 206, 178], "shade": [206, 150, 120], "line": 0.63, "step": 3.2, "ink": true},
+  "leather": {"flat": [120, 74, 46], "shade": [70, 40, 26], "line": 0.63, "step": 7, "ink": true}
+ },
+ "parts": [
+  {"name": "hand_l", "pieces": ["hand_l"], "cloth": "skin"},
+  {"name": "hand_r", "pieces": ["hand_r"], "cloth": "skin"},
+  {"name": "sleeve_l", "pieces": ["jersey"], "cloth": "wool", "where": [1, "above", 84]},
+  {"name": "sleeve_r", "pieces": ["jersey"], "cloth": "wool", "where": [1, "below", -84]},
+  {"name": "chest", "pieces": ["jersey"], "cloth": "wool"},
+  {"name": "cuff_l", "pieces": ["cuff_l"], "cloth": "wool", "plain": ["front", "back"]},
+  {"name": "cuff_r", "pieces": ["cuff_r"], "cloth": "wool", "plain": ["front", "back"]},
+  {"name": "leg_l", "pieces": ["trousers"], "cloth": "trousers", "where": [1, "above", 0]},
+  {"name": "leg_r", "pieces": ["trousers"], "cloth": "trousers", "where": [1, "below", 0]},
+  {"name": "shoe_l", "pieces": ["shoe_l", "laces_l"], "cloth": "leather"},
+  {"name": "shoe_r", "pieces": ["shoe_r", "laces_r"], "cloth": "leather"},
+  {"name": "head", "pieces": ["skull", "hair", "ears"], "head": true}
+ ],
+ "free": [{"part": "chest", "box": [[0, -50, 730], [400, 50, 940]]}],
+ "head": {
+  "front": {"image": "head-front.png", "points": [[388, 590], [388, 250]], "rest": [[-14, 0, 996], [-14, 0, 1336]]}
+ }
+}

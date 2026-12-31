@@ -17,14 +17,16 @@ Si legge **per intero prima di qualunque lavoro grafico**, anche in un progetto 
 | Due mani destre, o due sinistre | braccio lontano copiato da quello vicino | mani vere, destra e sinistra, sul modello | pollici ingranditi, in ogni direzione |
 | Busto o capelli di gelatina, foglio di carta | il disegno è stirato | busto solido che gira; capelli e vestiti con la guida 3D (`guide`, skill `hair-and-cloth`) | `gfx masses check`, poi si guarda **in movimento** |
 | Capelli disegnati dal 3D: tubi, spaghetti, plastica | il 3D usato come disegno | il 3D muove soltanto, il disegno è quello approvato | foglio con il disegno approvato accanto |
-| Corpo di cartone stampato che flette | il disegno intero deformato | corpo in 3D sotto, ogni fotogramma ridisegnato sopra (skill `solid-body`) | `gfx solid guide`, video |
+| Corpo di cartone stampato che flette | il disegno intero deformato | modello 3D completo sotto, pochi disegni stesi sopra (skill `solid-body`) | `gfx drape`, video |
 | Ombre che saltano tra un fotogramma e l'altro | ogni disegno ha le sue | ombre e pieghe dal corpo 3D, linee dal disegno | `gfx solid shade`, `steady` prima e dopo |
 | Volto gonfio, statico o diverso a ogni passo | ridisegnato ogni volta | il volto approvato sulla testa 3D, sguardo fermo sulla meta | `gfx solid face` |
 | Il modello copia la posa del riferimento | riferimento a figura intera | solo il primo piano del volto | due fotogrammi di prova |
 | Colore di un vestito finito su un altro | materiali simili cercati ovunque | ogni parte dice i suoi (`only`), un pixel appartiene a un solo materiale | foglio dopo `gfx solid finish` |
 | Lettera sulla maglia diversa a ogni passo o al contrario | scritta dal modello, vista specchiata | materiale con `paint`, preso dal solido | la vista specchiata, ingrandita |
 | Terzo braccio, oggetto sul polso sbagliato | il modello completa ciò che è nascosto | parole in più solo per quei fotogrammi (`--notes`) | foglio con tutti i fotogrammi |
-| Arti strappati nei fotogrammi intermedi | ricavati da quelli vicini | si disegnano tutti | foglio con tutti i fotogrammi |
+| Arti strappati nei fotogrammi intermedi | ricavati da quelli vicini guardando solo l'immagine | si stendono i disegni lungo la stoffa del modello 3D, parte per parte | `gfx drape finish`, foglio con tutti i fotogrammi |
+| Ore di ridisegno per un ciclo, e pieghe che ballano | ogni posa disegnata | due disegni per vista scelti da `gfx drape plan`, stesi su tutte le pose | `gfx drape steady` |
+| Il ridisegno abbassa un braccio piegato o aggiunge una mano | posa poco leggibile, guida 3D liscia | guida a china; altro seme per quelli segnati | `gfx drape check`, poi a occhio |
 | Crepe e bordi a zig-zag dentro la chioma o la stoffa | ogni ciocca spostata per conto suo | un solo disegno guidato da tutte le guide, che vicino ai confini si mescolano | `gfx masses check`: `loose_bits` |
 | Buchi o macchie dietro braccia e spalle quando i capelli si muovono | corpo e parte sciolta sullo stesso disegno | due disegni interi: corpo completo sotto, parte sciolta completa dove era coperta | `gfx masses blank`, `join` |
 | Gioco schiacciato o stirato | proporzione dei pixel decisa dopo | si decide e si prova nel gioco prima di disegnare | `widescreen aspect-decide`, `aspect-verify` |

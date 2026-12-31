@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import importlib
 
-_MODULES = ("assets details posecard closeups walkmatch follow masses solid outpaint related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
+_MODULES = ("assets details posecard closeups walkmatch follow masses solid drape mocap outpaint related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
             "loading manual plan platforms playthrough progress project qa rawframe recipe release report review style regia text theme timing "
             "symmetry transcribe usage video voice voiceref voiceseg walls widescreen work").split()
 
@@ -573,6 +573,28 @@ def main(argv=None):
     y.set_defaults(fn=lambda a: out(_friendly(solid.face, a.spec, a.drawn, a.out, 0. if a.still else 1.)))
     y = ms.add_parser("steady", help="quanto salta la luce tra un fotogramma e il successivo: si confronta prima e dopo shade")
     y.add_argument("drawn"); y.add_argument("--frames", type=int, default=24); y.set_defaults(fn=lambda a: out(_friendly(solid.steady, a.drawn, a.frames)))
+    x = sg.add_parser("drape", help="pochi disegni, tutta la camminata: i disegni si stendono sul modello 3D completo e passano a tutte le pose lungo la stoffa (skill solid-body)")
+    ms = x.add_subparsers(dest="step", required=True)
+    y = ms.add_parser("plan", help="quali pose conviene disegnare, prima di disegnarle: di solito due per vista")
+    y.add_argument("spec", help="references/drape.example.json"); y.add_argument("--gain", type=float, default=.02, help="una posa in più deve scoprire almeno questa parte della figura"); y.add_argument("--most", type=int, default=4)
+    y.add_argument("--avoid", nargs="+", metavar="vista:posa", help="pose che il ridisegno non tiene")
+    y.set_defaults(fn=lambda a: out(_friendly(drape.plan, a.spec, a.gain, a.most, None, a.avoid)))
+    y = ms.add_parser("guide", help="la guida a china di ogni posa: contorni esatti, colori piatti")
+    y.add_argument("spec"); y.add_argument("--out", required=True); y.add_argument("--only", nargs="*", metavar="vista:posa"); y.set_defaults(fn=lambda a: out(_friendly(drape.guide, a.spec, a.out, a.only)))
+    y = ms.add_parser("job", help="il lavoro per gfx redraw: guida, disegno approvato della vista, fotogramma del gioco (mai più di tre immagini)")
+    y.add_argument("spec"); y.add_argument("guides", help="cartella scritta da gfx drape guide"); y.add_argument("--out", required=True); y.add_argument("--only", nargs="+", required=True, metavar="vista:posa", help="quelle scelte da plan")
+    y.add_argument("--with", dest="with_", required=True, help='JSON {"who": {vista: parole in inglese}, "approved": {vista: immagine}, "old": {vista: immagine o {posa: immagine}}}, percorsi dalla cartella corrente')
+    y.add_argument("--seed", type=int, default=3); y.add_argument("--character", help="scheda del personaggio (gfx pose-card)")
+    y.set_defaults(fn=lambda a: out(_friendly(lambda: drape.job(a.spec, a.guides, a.out, a.only, seed=a.seed, character=a.character, **json.load(open(a.with_, encoding="utf-8"))))))
+    y = ms.add_parser("check", help="i disegni che non hanno tenuto la posa, parte per parte (braccia dritte, mani in più, scarpe fuori posto)")
+    y.add_argument("spec"); y.add_argument("--least", type=float, default=.6); y.set_defaults(fn=lambda a: out(_friendly(drape.check, a.spec, a.least)))
+    y = ms.add_parser("finish", help="tutte le pose dai pochi disegni: ogni parte dal disegno che la mostra meglio, contorni dal modello, testa approvata")
+    y.add_argument("spec"); y.add_argument("--out", required=True); y.add_argument("--only", nargs="*", metavar="vista:posa"); y.set_defaults(fn=lambda a: out(_friendly(drape.finish, a.spec, a.out, a.only)))
+    y = ms.add_parser("steady", help="quanto cambia lo stesso punto di stoffa da una posa alla successiva: i picchi si vedono come scatti")
+    y.add_argument("spec"); y.add_argument("drawn", help="cartella scritta da finish"); y.set_defaults(fn=lambda a: out(_friendly(drape.steady, a.spec, a.drawn)))
+    x = sg.add_parser("mocap", help="una camminata vera (.bvh) ridotta a un ciclo medio che si chiude, e le sue misure: si sceglie quella più vicina al personaggio")
+    x.add_argument("files", nargs="+"); x.add_argument("--save", help="cartella: un .npz per file, con le rotazioni di ogni osso (x avanti, y sinistra, z in alto)")
+    x.set_defaults(fn=lambda a: out(_friendly(mocap.measure, a.files, a.save)))
     x = sg.add_parser("follow", help="capelli, gonne, mantelli e pance che seguono il corpo in ritardo, su disegni senza scheletro (dentro gfx walk basta `follow` nella vista)")
     x.add_argument("spec", help="references/seguito.example.json")
     x.add_argument("--out", required=True)
@@ -640,7 +662,8 @@ def main(argv=None):
     x.add_argument("job"); x.add_argument("--model", default=os.environ.get("REMASTER_MODEL_KLEIN"), help="cartella locale dei pesi; default REMASTER_MODEL_KLEIN")
     x.add_argument("--threads", type=int); x.add_argument("--dry-run", action="store_true", help="controlla il lavoro senza caricare il modello")
     x.add_argument("--resume", action="store_true", help="salta le immagini che ci sono già")
-    x.set_defaults(fn=lambda a: out({"images": klein.plan(a.job)} if a.dry_run else klein.redraw(a.job, _klein(a.model), a.threads, a.resume)))
+    x.add_argument("--card", metavar="CARTELLA", help="usa la scheda video con stable-diffusion.cpp (bin/sd-cli e i pesi .gguf): bastano 3 GB"); x.add_argument("--vram", type=float, default=2.36, help="GB che il programma può usare")
+    x.set_defaults(fn=lambda a: out({"images": klein.plan(a.job)} if a.dry_run else _friendly(klein.redraw_card, a.job, a.card, a.vram, a.resume) if a.card else klein.redraw(a.job, _klein(a.model), a.threads, a.resume)))
 
     s = g.add_parser("font", help="atlanti font HD")
     sg = s.add_subparsers(dest="action", required=True)
