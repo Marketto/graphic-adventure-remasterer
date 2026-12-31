@@ -15,7 +15,7 @@ Si parte dai disegni approvati del personaggio (skill `hd-graphics`). Capelli e 
 |---|---|---|
 | posa, ingombri, contatto dei piedi | solido (`gfx solid guide`) | ossa vere: bacino e petto girano al contrario, ginocchio, caviglia |
 | linee, mani, anatomia, scarpe | modello di ridisegno, su **ogni** fotogramma | i fotogrammi ricavati dai vicini si strappano dove una gamba copre l'altra |
-| ombre di pelle e vestiti, pieghe | solido (`gfx solid shade`) | disegnate da capo ogni volta, saltano |
+| ombre e pieghe | disegnate: pochi neri pieni e pochi tratti. Dal solido (`gfx solid shade`) solo se lo stile approvato è a tinte sfumate | quelle del solido danno l'effetto cel shading |
 | volto | disegno approvato (`gfx solid face`) | ridisegnato ogni volta perde l'espressione |
 
 ## Procedura
@@ -52,10 +52,10 @@ La vista che è lo specchio di un'altra non si ridisegna: si rifinisce lo stesso
 | cartone che si piega o che oscilla | disegni piatti mossi | il modello completo, non un'altra correzione ai pezzi |
 | ha due mani destre | braccio lontano copiato dal vicino | mani vere, destra e sinistra |
 | nessuno cammina a pugni stretti | mani ricalcate da pochi pixel | mani rilassate, dita semiaperte |
-| sembra un videogioco in 3D | si vede la guida | si ridisegna sopra, tutti i fotogrammi |
+| sembra cel shading, un videogioco in 3D | guida con contorni e ombre nette, o ombre del solido sopra al disegno | manichino di creta senza linee, disegno approvato a figura intera come stile, ombre lasciate disegnate |
 | il viso è gonfio | il modello arrotonda la mascella | contorno più stretto verso il mento, capelli scuri attorno, poi `face` |
 | il viso è statico | occhi spalancati e uguali | `face` con gli occhi del disegno approvato, `eyes` compilato |
-| le ombre saltano | ogni disegno ha le sue | `shade` |
+| le ombre saltano | troppi tratteggi e sfumature | poche ombre piene, "no hatching, no dots"; `shade` solo in stili sfumati |
 | caviglia tozza, piede staccato | stinco troppo accorciato | `knee` più basso, si ridisegnano solo quei fotogrammi |
 | ha tre braccia, o il bracciale cambia polso | il modello completa ciò che non vede | `--notes` su quei fotogrammi |
 | la lettera sulla maglia cambia o è al contrario | disegnata dal modello | materiale con `paint` |

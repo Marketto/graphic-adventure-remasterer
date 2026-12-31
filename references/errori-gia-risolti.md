@@ -19,6 +19,7 @@ Si legge **per intero prima di qualunque lavoro grafico**, anche in un progetto 
 | Capelli disegnati dal 3D: tubi, spaghetti, plastica | il 3D usato come disegno | il 3D muove soltanto, il disegno è quello approvato | foglio con il disegno approvato accanto |
 | Corpo di cartone stampato che flette | il disegno intero deformato | corpo in 3D sotto, ogni fotogramma ridisegnato sopra (skill `solid-body`) | `gfx solid guide`, video |
 | Ombre che saltano tra un fotogramma e l'altro | ogni disegno ha le sue | ombre e pieghe dal corpo 3D, linee dal disegno | `gfx solid shade`, `steady` prima e dopo |
+| Fluido ma sembra cel shading | guida già inchiostrata a due toni, ombre del 3D rimesse alla fine | manichino di creta, stile dal disegno approvato a figura intera, ombre disegnate | prima, manichino e disegno affiancati |
 | Volto gonfio, statico o diverso a ogni passo | ridisegnato ogni volta | il volto approvato sulla testa 3D, sguardo fermo sulla meta | `gfx solid face` |
 | Il modello copia la posa del riferimento | riferimento a figura intera | solo il primo piano del volto | due fotogrammi di prova |
 | Braccia che sembrano protesi | arto attaccato sopra al busto, col contorno chiuso e lo spessore di un tubo | spalla fusa col petto (`merge`), braccio rastremato, mano rilassata ridisegnata a parte | la spalla ingrandita, in tre fotogrammi |

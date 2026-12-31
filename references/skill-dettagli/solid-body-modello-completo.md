@@ -20,6 +20,12 @@ Anche un corpo 3D generico non basta: un manichino rigido è stato bocciato come
 | Segni | occhiali, lettere, stemmi, gioielli attaccati alla superficie, dal lato giusto | lettera al contrario nella vista specchiata |
 
 La base può essere un corpo umano libero con scheletro completo di mani, portato alle proporzioni del personaggio. Licenza verificata e scritta prima di usarlo, come per ogni modello.
+**Base provata**: MakeHuman, dati CC0 (`base.obj`, `default.mhskel`, `default_weights.mhw` e i file `targets/` per età, sesso, peso e misure): 163 ossa, dita comprese, circa 3 MB, si anima e si disegna su CPU in pochi secondi a fotogramma.
+- Materiali decisi punto per punto dalla **posizione a riposo** sul corpo (scollo, scarpa, bracciale): bordi netti in ogni posa.
+- Sotto un vestito aderente la superficie si liscia; la gonna è un tubo teso attorno alle due cosce, calcolato nel sistema del bacino: l'orlo resta in piano e non si apre a metà.
+- Tacchi: caviglia ruotata, dita piegate in senso opposto, tacco e punta aggiunti e agganciati al piede; l'altezza del corpo si ricava dal punto più basso.
+- Dita: flessione verso il palmo, crescente dall'indice al mignolo, con un'oscillazione di pochi gradi in ritardo sul polso.
+- Capelli: ciocche grosse con volume attorno alla testa. Bastano ingombro e movimento, le ciocche fini le disegna il modello di disegno.
 
 ## Il movimento
 - Si parte da una camminata umana vera (cattura del movimento con licenza libera) adattata al personaggio; tempi e appoggi dei piedi dai fotogrammi originali. Il carattere viene dall'originale, la naturalezza dalla persona.
@@ -27,10 +33,30 @@ La base può essere un corpo umano libero con scheletro completo di mani, portat
 - Un braccio che oscilla tutto d'un pezzo, dalla spalla alle dita, è cartone, anche in 3D.
 - Il ciclo si chiude e vale per tutte le direzioni. Una correzione si fa sul modello, e aggiorna tutte le viste nello stesso giro.
 
+## Disegnato, non cel shading
+Lezione del 31/12/2026: movimento approvato, ma il risultato "sembra cel shading". Confrontando passaggio per passaggio, l'effetto nasceva in due punti nostri, non nel modello di disegno:
+| Dove | Che cosa si faceva | Che cosa si fa |
+|---|---|---|
+| guida | contorni neri e ombre a due toni: chi disegna sopra li ricalca | **creta**: colori opachi, luce morbida, nessuna linea, nessuna ombra netta |
+| riferimento di stile | solo il primo piano del volto: il corpo non ha uno stile da seguire | il **disegno approvato a figura intera**, anche in un'altra posa. La richiesta dice "image 1 is only a 3D mannequin that gives the pose, image 2 is the finished drawing" |
+| rifinitura | ombre disegnate sostituite con quelle del solido (`gfx solid shade`) | le ombre restano quelle disegnate: pochi neri pieni e pochi tratti. Si correggono solo le tinte, una per materiale |
+
+- La vecchia regola "una figura intera come riferimento fa copiare la posa" valeva con guide deboli: con il manichino completo la posa è rimasta quella giusta in tutte le prove (4 passi su 4).
+- Parole che servono: "brush ink outlines going from thin to thick, a few solid black shadow shapes, two or three short ink strokes". Parole da negare: dots, stippling, hatching, crosshatching, texture, gradients. Senza, escono puntini e tratteggi che in movimento tremano.
+- "No floor, no ground line, no shadow under the shoes", o disegna l'ombra a terra. Nei e piccoli segni non si nominano: cambiano posto; si aggiungono dopo, agganciati alla testa del modello.
+- Un gioiello su un solo braccio: si colora sul manichino e, nei fotogrammi in cui è nascosto, la richiesta dice "both wrists bare".
+
+### Richieste che sembrano contraddirsi
+| Richiesta | Richiesta | Come stanno insieme |
+|---|---|---|
+| ombre che non saltano | non deve sembrare cel shading | poche ombre, piene e grandi, disegnate; niente chiaroscuro diffuso da tenere fermo |
+| volto uguale al disegno approvato | volto non statico | stesso riferimento per tutti i fotogrammi, testa del modello che gira; il volto si riporta solo se nel video cambia |
+| movimento approvato | modello nuovo | gli angoli e i ritardi approvati si **trasferiscono** sullo scheletro nuovo; non si riparte da un'altra camminata |
+
 ## I passaggi, ognuno con il suo giudizio
 1. **Modello fermo**, accanto ai disegni approvati: fronte, tre quarti, lato, spalle. Mani e scarpe ingrandite.
-2. **Modello che cammina**, senza disegno, da tutti i lati, a velocità vera, accanto all'originale. Una domanda sola nel report: "si muove in modo naturale?". **Non si disegna niente finché la risposta non è sì.**
-3. **Un fotogramma disegnato per vista**, sopra il modello. Aspetto, volto e colori dai disegni approvati.
+2. **Modello che cammina**, senza disegno, da tutti i lati, a velocità vera, accanto all'originale. Una domanda sola nel report: "si muove in modo naturale?". **Non si disegna la serie finché la risposta non è sì.** Se il movimento era già approvato, e si è solo trasferito, si mostra insieme ai primi fotogrammi disegnati.
+3. **Quattro passi lontani tra loro** (0, 6, 12, 18 su 24) nella prima vista, uno nelle altre, sopra il modello: uno solo non dice se la mano resta la stessa. Aspetto, volto e colori dai disegni approvati.
 4. Tutti i fotogrammi, poi il gioco. Pose ferme, gesti e azioni vengono dallo **stesso modello**.
 
 Se l'utente boccia due volte la stessa parte, ci si ferma: il difetto è nel metodo o nel modello, non nel fotogramma.
@@ -42,5 +68,6 @@ Se l'utente boccia due volte la stessa parte, ci si ferma: il difetto è nel met
 - Video a velocità vera e rallentato: un foglio di fotogrammi fermi non mostra il cartone.
 
 ## Stato
-Metodo deciso, primo personaggio in lavorazione: strumenti e tempi si aggiungono qui quando sono provati. `gfx solid` oggi costruisce il solido dai disegni, una scheda per vista: resta utile per ombre, volto,
-lettere e rifinitura, e per figure lontane o secondarie; non sostituisce il modello completo quando mani, braccia o gambe si vedono bene.
+Provato sul primo personaggio, vista di tre quarti: modello completo, movimento trasferito, quattro passi disegnati con la stessa mano. Tempi su CPU a 2 core: guida pochi secondi, disegno circa 4 minuti a fotogramma (640x1056).
+Da provare: la serie intera in movimento, le altre viste, corpi non femminili. Il costruttore del manichino non è ancora un comando della suite. `gfx solid` costruisce il solido dai disegni, una scheda per vista: resta utile per lettere,
+rifinitura e figure lontane o secondarie; non sostituisce il modello completo quando mani, braccia o gambe si vedono bene.
