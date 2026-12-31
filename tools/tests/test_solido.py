@@ -190,6 +190,22 @@ class Solido(unittest.TestCase):
         self.assertEqual(solid._ground({"a": {"flat": (60, 90, 150), "shade": (30, 50, 90)}}), "white")
         self.assertNotEqual(solid._ground({"a": {"flat": (252, 252, 252), "shade": (190, 190, 200)}}), "white")
 
+    def test_la_posa_ferma_sta_in_piedi_su_tutti_e_due(self):
+        for base in (self.path, None):
+            if base is None:                                                                               # anche con il passo di gfx walk
+                base = os.path.join(self.dir, "da-walk-fermo.json")
+                solid.from_walk(self._walk(), "front", base)
+            with open(base, encoding="utf-8") as f:
+                spec = json.load(f)
+            p = os.path.join(self.dir, "fermo.json")
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump({**spec, "still": True, "frames": 1}, f)
+            s = solid.Solid(p)
+            B, lift = s.pose(0.)
+            feet = [float((B[f"foot_{k}"][0] @ (s._soles[k].mean(0) - B[f"foot_{k}"][1]) + B[f"foot_{k}"][2])[1]) + lift for k in "lr"]
+            self.assertLess(abs(feet[0] - feet[1]), 8)
+            self.assertEqual(solid.guide(p, os.path.join(self.dir, "ferma"))["frames"], 1)
+
     def test_due_blu_e_un_bianco_restano_distinti(self):
         mats = {"scuro": {"flat": (60, 69, 87), "shade": (38, 45, 60)}, "chiaro": {"flat": (72, 158, 199), "shade": (48, 112, 150)},
                 "bianco": {"flat": (252, 252, 252), "shade": (186, 190, 206)}, "grigio": {"flat": (150, 150, 152), "shade": (112, 114, 120)}}

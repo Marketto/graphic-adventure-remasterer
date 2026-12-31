@@ -17,24 +17,31 @@ Si parte dai disegni approvati del personaggio (skill `hd-graphics`). Capelli e 
 | volto | disegno approvato (`gfx solid face`) | ridisegnato ogni volta perde l'espressione |
 
 ## Procedura
-1. **Le parti**, una vista per volta, tutte sulla stessa tela: busto, gambe, braccia, testa. Ogni parte è completa anche dove un'altra la copriva; coscia e braccio continuano sotto il vestito.
-   Una vista di lato si fa con una gamba e un braccio soli: la seconda copia, più scura (`tone` 0,87), è l'arto lontano.
-2. **La scheda** `references/solido.example.json`: materiali (tinta e ombra, presi dal disegno approvato), ossa in pixel, catene dall'alto in basso. Tutte le voci: testa di `tools/remaster_tools/solid.py`.
-3. `rstool.py gfx solid guide corpo.json --out guida --only 0 6 12 18`, si guarda ingrandito, si corregge la scheda, poi tutti i fotogrammi. Prima di ridisegnare:
-   - orlo di un solo tratto, senza lembi né doppia riga (la parte finisce alla curva dell'orlo, `clip`; la coscia sta dietro, `z` negativo);
-   - i due piedi sempre leggibili, anche quando si incrociano (`pass` più alto), stinco non troppo accorciato (`knee` più basso);
-   - capelli davanti e dietro senza scalino: la calotta sfuma nella chioma.
-   Un difetto della guida ritorna in tutti i disegni: correggerla costa minuti, ridisegnare costa ore.
-4. **Il ridisegno** di ogni fotogramma con il modello di `gfx redraw`: la guida come immagine da seguire, stesso seme, stessa richiesta.
-   - Riferimento di stile: **solo il primo piano del volto**. Una figura intera come riferimento fa copiare anche la sua posa. Di spalle nessun riferimento.
-   - La richiesta dice la posa a parole, quante mani e quante scarpe si vedono, "same position and size", "remove every computer graphics look", fondo bianco.
-   - Si provano 2 fotogrammi lontani tra loro (appoggio e passaggio), poi la serie. Si riprende da dove era: un file per fotogramma.
-5. Tela della guida, fondo trasparente, colori del gioco, poi `rstool.py gfx solid shade corpo.json disegni --out ombre`. `ok` falso o `weak`: materiali da correggere.
-   `"folds": true` su un materiale: le pieghe interne vengono dal solido, sempre le stesse. Le firme lasciate dal modello spariscono.
-6. `rstool.py gfx solid face corpo.json ombre --out finali`: occhi, naso e bocca del disegno approvato, dentro al contorno disegnato. La testa gira, lo sguardo resta sulla meta, le palpebre si muovono poco.
-   `region` sta 3-5 pixel dentro al viso: la cucitura cade su pelle liscia. Senza movimento proprio (`--still`) sembra una maschera.
-7. **Controllo**: `rstool.py gfx solid steady cartella` prima e dopo `shade`: `jump` deve scendere. Poi tutti i fotogrammi in un foglio (gambe, orlo, scarpe) e un video con prima e dopo.
-8. **Nel gioco**: `gfx pack-frames`; pose ferme e speciali dagli stessi disegni, o il personaggio cambia quando si ferma.
+I comandi scritti da soli (guide, job, finish...) sono passi di gfx solid in `rstool.py`. Una scheda per vista.
+La vista che è lo specchio di un'altra non si ridisegna: si rifinisce lo stesso lavoro e si specchiano i fotogrammi. Se c'è una lettera, la rifinitura si fa con una seconda scheda in cui la lettera è già girata al contrario.
+1. **La scheda del corpo.**
+   - Il personaggio cammina già con `gfx walk`: `from-walk camminata.json --view front --out corpo.json`. Stessi disegni, articolazioni e passo approvati; se ha occhi e palpebre animati (`head`) li tiene.
+   - Altrimenti si scrive da `references/solido.example.json`: parti (busto, testa, gambe, braccia) sulla stessa tela, complete anche dove un'altra le copriva. Di lato bastano una gamba e un braccio: l'arto lontano è lo stesso con `tone` 0,87.
+   - **Materiali**: `from-walk` ne propone dai colori del disegno; si dà loro un nome e si usano **gli stessi in tutte le viste**, con tinta e ombra del gioco. `folds: true`: le pieghe interne vengono dal solido.
+     `only` in ogni parte dice quali materiali ha: senza, una scarpa bianca prende il grigio di una lettera e una mano il marrone della cintura.
+     `paint: true`: tutto dal solido, per lettere, stemmi, disegni sulla maglia, che il modello riscrive ogni volta e che nella vista specchiata uscirebbero al contrario.
+   - Tutte le voci: testa di `tools/remaster_tools/solid.py`.
+2. **La guida**: `guide corpo.json --out guida --only 0 6 12 18`, si guarda ingrandita, si corregge, poi tutti i fotogrammi. Un difetto della guida torna in ogni disegno: correggerla costa minuti, ridisegnare costa ore.
+   - Occhi, naso e bocca leggibili: uno scarabocchio o una macchia nel disegno di partenza torna in ogni fotogramma. Si pulisce lì.
+   - Orlo di un solo tratto (la parte finisce alla curva dell'orlo, `clip`; coscia dietro, `z` negativo). Piedi sempre distinti (`pass`), stinco non troppo accorciato (`knee`; con il passo di `gfx walk`, il secondo numero di ogni riga di `legs`).
+   - Mento e colletto dalla parte giusta tra testa e busto (`clip`, `without`); capelli davanti e dietro senza scalino.
+3. **Il lavoro**: `job corpo.json guida --out lavoro/job.json --who "..." --portrait volto.png`.
+   - `--who`, in inglese: chi è, che cosa indossa pezzo per pezzo, verso dove cammina, "both arms and both shoes complete". Solo cose vere: una parola in più diventa un disegno in più (una "stripe" diventa due fasce sulle maniche). Di spalle: "seen from behind, no face visible", nessun ritratto. Se il personaggio ha la scheda di `gfx pose-card`, si passa con `--character`.
+   - `--portrait`: **solo il primo piano del volto**. Una figura intera come riferimento fa copiare anche la sua posa.
+   - `--notes`: parole in più per singoli fotogrammi. Se un braccio passa dietro al corpo: "the other arm is hidden behind the body: do not add another arm"; un bracciale o un guanto si nomina solo dove si vede.
+   - Il fondo lo sceglie il comando: bianco, o una tinta lontana dai vestiti se il personaggio porta del bianco.
+4. **Il ridisegno**: `rstool.py gfx redraw lavoro/job.json --resume` riparte da dove era. Prima 2 fotogrammi lontani tra loro per ogni vista, si guardano con il passo 5, poi la serie.
+5. **La rifinitura**: `finish corpo.json lavoro/job.json --out finiti`: riporta i disegni sulla tela, toglie fondo e firme, mette i colori del gioco, le ombre del solido e il volto approvato.
+   - `ok` falso: `off_the_guide` = disegni che non seguono la posa, si rifanno; `weak` = materiali da correggere; `jump` deve scendere da prima a dopo.
+   - `face.region` sta 3-5 pixel dentro al viso, così la cucitura cade su pelle liscia. Senza `eyes` o `look` il volto sembra una maschera.
+6. **Si guarda**: tutti i fotogrammi in un foglio (dita, scarpe, orlo, oggetti su braccio giusto, arti in più), poi un video con prima e dopo. Si rifanno solo i fotogrammi sbagliati: si cancellano da `raw/` e si riprende.
+7. **La posa ferma**: la stessa scheda con `"still": true, "frames": 1`, stessi passi. Senza, il personaggio cambia aspetto quando si ferma.
+8. **Nel gioco**: `gfx pack-frames`, poi la partita di prova.
 
 ## Se non va
 | L'utente dice | Causa | Si cambia |
@@ -45,12 +52,17 @@ Si parte dai disegni approvati del personaggio (skill `hd-graphics`). Capelli e 
 | il viso è statico | occhi spalancati e uguali | `face` con gli occhi del disegno approvato, `eyes` compilato |
 | le ombre saltano | ogni disegno ha le sue | `shade` |
 | caviglia tozza, piede staccato | stinco troppo accorciato | `knee` più basso, si ridisegnano solo quei fotogrammi |
+| ha tre braccia, o il bracciale cambia polso | il modello completa ciò che non vede | `--notes` su quei fotogrammi |
+| la lettera sulla maglia cambia o è al contrario | disegnata dal modello | materiale con `paint` |
+| le orecchie o la nuca escono doppie | testa piatta troppo spessa dietro | `back` 0,3 sulla testa |
+| due vestiti dello stesso colore si confondono | materiali senza la loro luce | tinta e ombra misurate sul disegno, una per materiale |
 | manca una scarpa | i piedi si coprono nella guida | `pass` più alto; "both shoes complete and visible" |
 | l'orlo ha due righe | sotto al vestito è rimasta pelle nella parte del busto | `clip` alla curva dell'orlo |
 
 Se si corregge la guida si confrontano vecchia e nuova e si ridisegnano solo i fotogrammi cambiati; quelli con un difetto visibile sempre.
 
 ## Tempi e limiti
-Su un computer senza scheda video: guida e ombre pochi secondi a fotogramma, il ridisegno 3-4 minuti. Una vista di 24 fotogrammi è circa un'ora e mezza: si lavora di notte, una vista per volta, e si mostra la prima prima di fare le altre.
-Mentre il modello disegna non si lancia altro di pesante: raddoppia i tempi.
-Provato: camminata di fronte, di spalle e di lato di una figura con vestito corto. Non ancora provato: cappotto lungo, corpi non umani, corsa e salto (servono pose proprie, non `move`).
+Su un computer senza scheda video: guida e rifinitura pochi secondi a fotogramma, il ridisegno 3-4 minuti. Una vista di 24 fotogrammi è circa un'ora e mezza: si mostra la prima prima di fare le altre.
+Mentre il modello disegna non si lancia altro di pesante: raddoppia i tempi. Un solo modello alla volta.
+Se si corregge la guida si confrontano vecchia e nuova e si rifanno solo i fotogrammi cambiati davvero, più quelli con un difetto visibile.
+Provato: camminate di fronte, di spalle e di lato; vestito corto, jeans larghi, figura magra e figura massiccia. Non ancora provato: cappotto lungo, corpi non umani, corsa e salto (servono pose proprie).
