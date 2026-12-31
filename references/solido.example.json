@@ -1,0 +1,25 @@
+{
+  "_": "corpo in 3D sotto al disegno, vista di lato (cammina verso destra). Voci: tools/remaster_tools/solid.py. Pixel dei disegni, tutti sulla stessa tela",
+  "size": [960, 1280], "floor": 1246, "view": "side", "frames": 24,
+  "materials": {
+    "skin": {"flat": [236, 170, 130], "shade": [200, 116, 92]},
+    "jacket": {"flat": [60, 90, 150], "shade": [32, 52, 96], "folds": true},
+    "shoe": {"flat": [70, 62, 60], "shade": [38, 34, 36]}
+  },
+  "bones": {
+    "pelvis": [430, 690], "chest": [430, 560], "head": [425, 285],
+    "thigh_l": [384, 704], "shin_l": [388, 874], "foot_l": [388, 1130], "upper_l": [338, 352], "fore_l": [340, 524],
+    "thigh_r": [384, 704], "shin_r": [388, 874], "foot_r": [388, 1130], "upper_r": [338, 352], "fore_r": [340, 524]
+  },
+  "far": {"thigh_l": [384, 704, 26], "thigh_r": [432, 704, -46], "upper_l": [340, 350, 135], "upper_r": [492, 364, -80]},
+  "move": {"knee": 42, "arms": 17},
+  "parts": [
+    {"name": "busto", "image": "busto.png", "chain": [["chest"], ["pelvis", 565, 170]], "hem": {"from": 670, "to": 750, "share": 0.35}},
+    {"name": "gamba vicina", "image": "gamba.png", "chain": [["thigh_l"], ["shin_l", 876, 48], ["foot_l", 1139, 42]], "z": -14},
+    {"name": "gamba lontana", "image": "gamba.png", "chain": [["thigh_r"], ["shin_r", 876, 48], ["foot_r", 1139, 42]], "tone": 0.87},
+    {"name": "braccio vicino", "image": "braccio.png", "chain": [["upper_l"], ["fore_l", 524, 48]], "caps": [[338, 352, 36]]},
+    {"name": "braccio lontano", "image": "braccio.png", "chain": [["upper_r"], ["fore_r", 524, 48]], "caps": [[338, 352, 36]], "tone": 0.88},
+    {"name": "testa", "image": "testa.png", "chain": [["head"], ["chest", 268, 50]], "z": 22, "raw": true}
+  ],
+  "face": {"image": "testa.png", "region": [[388, 166], [420, 126], [470, 124], [492, 165], [486, 228], [452, 254], [402, 212]], "eyes": [[420, 169], [474, 170]]}
+}

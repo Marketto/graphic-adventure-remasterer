@@ -5,8 +5,8 @@
   "why": "vieta proprio il passaggio che dà il risultato approvato", "instead": "ridisegno con scheda di identità e di posa, colori del gioco e confronto con l'originale"},
  {"id": "bande-a-pagamento", "areas": ["formato"], "any": ["fal_16_9", "fal_scelti", "fal\\.ai[^.\\n]{0,60}(bande|16:9|lati)", "(bande|16:9)[^.\\n]{0,60}fal\\.ai"],
   "why": "spesa non necessaria e bande senza continuità con la stanza", "instead": "bande locali: skills/widescreen, `widescreen wall`, `joints`, `paths`"},
- {"id": "fotogramma-per-fotogramma", "areas": ["personaggi"], "any": ["(ogni|un) fotogramma[^.\\n]{0,40}(generat|ridisegnat)", "frame by frame"],
-  "why": "ogni fotogramma viene diverso dal precedente", "instead": "scheletro sui disegni approvati: `gfx walk`"},
+ {"id": "fotogramma-per-fotogramma", "areas": ["personaggi"], "any": ["^(?!.*(guida|solid)).*(ogni|un) fotogramma[^.\\n]{0,40}(generat|ridisegnat)", "^(?!.*(guide|solid)).*frame by frame"],
+  "why": "ogni fotogramma viene diverso dal precedente", "instead": "scheletro sui disegni approvati: `gfx walk`; per il volume `gfx solid`, dove ogni fotogramma si ridisegna sopra una guida 3D (skills/solid-body)"},
  {"id": "capelli-elastici", "areas": ["personaggi"], "any": ["\"locks\"\\s*:"],
   "why": "la chioma si deforma come gelatina", "instead": "`kind: strands` con `guide`: skills/hair-and-cloth"}
 ]}

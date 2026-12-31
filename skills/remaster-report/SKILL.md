@@ -50,6 +50,8 @@ rstool.py report ask protagonisti passo-di-lato --question "La base va bene?" --
 - Nel JSON della voce: `ask: {question, options: [{id, label, hint, then}]}`. `then`: `ok` approva, `fix` rimanda in lavorazione, assente registra la scelta.
 - Una domanda per voce, sull'immagine a cui si riferisce. Prima risposta = quella consigliata, con il perché in `hint`. Le varianti sono voci affiancate nello stesso
   `group`, ognuna generata davvero: mai una variante descritta e basta.
+- **Molte decisioni uguali** (volti, icone, stanze): la stessa domanda su ogni voce (`si|Va bene|ok`, `no|Da rifare|fix`). La sezione mostra "Guarda uno alla volta": a schermo intero, con
+  l'originale accanto; dopo un sì arriva da sola la prossima, dopo un no si scrive che cosa non va. Si pubblica a gruppi, man mano che sono pronti: chi giudica non aspetta la fine. I volti dei dialoghi hanno la loro sezione, `volti`, una voce per espressione.
 - **Movimento**: `anim: {after: [fotogrammi], before: [fotogrammi], ms: <durata del ciclo>}`; originale e nuovo girano insieme sotto lo stesso cursore. Fotogrammi
   sulla stessa tela, con i piedi nello stesso punto. Una camminata non si giudica dai fotogrammi fermi.
 - Il riepilogo apre con le decisioni che aspettano. Una domanda senza risposta non si approva mai da sola; `report questions` le elenca.

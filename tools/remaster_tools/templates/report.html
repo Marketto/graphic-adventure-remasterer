@@ -38,7 +38,7 @@ h3{font-size:20px;margin:22px 0 0}.grid{display:grid;gap:10px;margin-top:10px;gr
 .ln{position:relative;z-index:1;pointer-events:none;background:linear-gradient(#fff,#fff) var(--v) 0/3px 100% no-repeat;filter:drop-shadow(0 0 2px #000)}.ln[hidden]{display:none}#sl{margin:0 auto;max-width:100%}
 audio{width:100%;height:44px}.more{margin-top:12px}.mk{display:grid;gap:8px}.it>.nt{padding:0 8px 8px}.nt textarea{min-height:56px;resize:vertical;display:block}.nt small{display:block;font-size:13px;min-height:17px}.ch{display:flex;flex-wrap:wrap;gap:6px}.ch button{border:1.5px solid var(--ink);background:none;padding:4px 12px}.ch button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on)}
 .ask{border:0;margin:0;padding:8px;display:grid;gap:6px;background:var(--second);color:#111}.mk .ask{border-radius:6px}.ask legend{float:left;width:100%;padding:0;font-weight:700;line-height:1.25}.ask button{text-align:left;background:#fff;color:#111;border:2px solid #111;padding:8px 12px}.ask button small{display:block;font-size:14px;line-height:1.3}.ask button[aria-checked=true]{background:#111;color:#fff}.ask button[aria-checked=true]::before{content:"✓ "}
-.mv{margin:8px 8px 0;background:none;border:1.5px solid var(--ink)}#asks{display:grid;gap:8px;margin-bottom:16px;background:var(--second);color:#111;border-radius:12px;padding:16px}#asks a{color:#111;display:block;background:#fff;border-radius:6px;padding:12px}
+.one{margin-top:14px;width:100%;max-width:420px;background:var(--second);color:#111;font-weight:700;padding:14px}.mv{margin:8px 8px 0;background:none;border:1.5px solid var(--ink)}#asks{display:grid;gap:8px;margin-bottom:16px;background:var(--second);color:#111;border-radius:12px;padding:16px}#asks a{color:#111;display:block;background:#fff;border-radius:6px;padding:12px}
 textarea{width:100%;min-height:64px;border:1.5px solid var(--ink);border-radius:6px;padding:8px;background:#fff;color:#111}
 </style>
 <main class="w" id="main"><p id="wait">Carico i dati…</p></main>
@@ -68,10 +68,17 @@ const edit=(k,i)=>M[k]=mark(k,i)||{bad:false,tags:[],text:"",rev:i.rev,at:0};
 // una decisione si prende qui, guardando la cosa: una risposta sola, si può cambiare
 const pick=(k,i)=>{const m=mark(k,i);return m?m.choice||"":i.answer||""};
 function ask(i,k){const b=el("fieldset","ask");b.setAttribute("role","radiogroup");b.append(el("legend","",i.ask.question));const bs=i.ask.options.map(o=>{const c=el("button","",o.label);c.type="button";c.setAttribute("role","radio");if(o.hint)c.append(el("small","",o.hint));
- c.onclick=()=>{const v=pick(k,i),q=edit(k,i);q.choice=v===o.id?"":o.id;save(k);asks()};b.append(c);return[c,o.id]});b.dataset.ask=k;b.r=()=>bs.forEach(([c,id])=>c.setAttribute("aria-checked",pick(k,i)===id));b.r();return b}
+ c.onclick=()=>{const v=pick(k,i),q=edit(k,i);q.choice=v===o.id?"":o.id;save(k);asks();if(run&&q.choice&&o.then!=="fix")ahead()};b.append(c);return[c,o.id]});b.dataset.ask=k;b.r=()=>bs.forEach(([c,id])=>c.setAttribute("aria-checked",pick(k,i)===id));b.r();return b}
 const askAll=()=>D.sections.flatMap(s=>s.items.filter(i=>i.ask).map(i=>[s,i,K(s,i)]));
 function asks(){document.querySelectorAll("[data-ask]").forEach(b=>b.r());const b=$("asks");if(!b)return;const left=askAll().filter(([,i,k])=>!pick(k,i));b.textContent="";b.hidden=!left.length;b.append(el("h2","",left.length===1?"Una decisione aspetta te":left.length+" decisioni aspettano te"));
- left.forEach(([s,i])=>{const a=el("a","",i.name+": "+i.ask.question);a.href="#"+(D.pages.find(p=>p.sections.includes(s.id))||{}).id;b.append(a)})}
+ const by=new Map();left.forEach(x=>{by.has(x[0])||by.set(x[0],[]);by.get(x[0]).push(x)});const link=(s,t)=>{const a=el("a","",t);a.href="#"+(D.pages.find(p=>p.sections.includes(s.id))||{}).id;b.append(a)};
+ by.forEach((q,s)=>{if(q.length>4)link(s,`${s.title}: ${q.length} da decidere, uno alla volta`);else q.forEach(([,i])=>link(s,i.name+": "+i.ask.question))})}
+// molte decisioni uguali: una dopo l'altra a schermo intero, e dopo un sì arriva da sola la prossima
+let run=null,wait=0;
+const cur=()=>run||list,open_=()=>run.findIndex(([,i,k])=>!pick(k,i));
+function ahead(){clearTimeout(wait);wait=setTimeout(()=>{if(!run)return;const n=run.length;let j=1;while(j<=n&&pick(run[(at+j)%n][2],run[(at+j)%n][1]))j++;if(j>n){$("v").close();msg("Hai deciso tutto: grazie");return}at=(at+j)%n;draw()},450)}
+function series(s){const q=s.items.filter(i=>i.ask&&(i.after||i.before)).map(i=>[s,i,K(s,i)]);if(q.length<2)return null;const b=el("button","one");b.type="button";b.dataset.ask=s.id;b.r=()=>{const n=q.filter(([,i,k])=>!pick(k,i)).length;b.textContent=n?`Guarda uno alla volta: ${n} da decidere`:`Rivedi uno alla volta: ${q.length} decisi`};b.r();
+ b.onclick=()=>{run=q;at=Math.max(0,open_());draw();$("v").showModal()};return b}
 // come le vede chi gioca: i pixel del gioco possono essere più alti che larghi
 const tall=i=>i.square?1:D.pixel_aspect||1;
 function cell(c,pix,box,k=1){const[f,W,H,x,y,w,h]=c,e=el("i");e.style.cssText=`width:${box||w+"px"};aspect-ratio:${w}/${h*k};background-repeat:no-repeat;background-size:${W/w*100}% ${H/h*100}%;background-position:${W>w?x/(W-w)*100:0}% ${H>h?y/(H-h)*100:0}%;image-rendering:${pix?"pixelated":"auto"}`;e.dataset.src=f;return e}
@@ -99,14 +106,14 @@ function card(s,i){const k=K(s,i),e=el("article","it"),t=el("div","t"),f=el("but
  t.append(el("b","",i.name));t.append(did(i));if(i.state!=="ready"&&i.state!=="approved")t.append(el("small","",D.states[i.state]+(i.asked?": "+i.asked:"")));if(i.note)t.append(el("small","",i.note));e.append(t);
  if(i.audio){const a=el("audio");a.controls=true;a.preload="none";a.src=i.audio;a.setAttribute("aria-label",i.name);a.onplay=()=>document.querySelectorAll("audio").forEach(o=>{if(o!==a)o.pause()});t.append(a);const m=el("div","mk");t.append(m);const r=()=>{marks(m,s,i,k,()=>e.classList.toggle("bad",on(k,i)))};r();cards[k].r=r;e.classList.toggle("bad",on(k,i));cards[k].f=el("b");return e}
  f.onclick=()=>{const q=edit(k,i);q.bad=!q.bad;save(k)};const w=note(i,k);cards[k].n=w.n;e.append(i.ask?ask(i,k):f,w);if(i.after||i.before)list.push([s,i,k]);paint(k);return e}
-function open(k){at=list.findIndex(x=>x[2]===k);draw();if(!$("v").open)$("v").showModal()}
-function draw(){const[s,i,k]=list[at],st=$("stage");st.textContent="";st.classList.toggle("cut",!!i.cut);$("vn").textContent=i.name;$("vt").textContent=[s.title,i.group,D.states[i.state],i.made.length&&"fatto: "+i.made.join(", "),i.missing&&"manca: "+i.missing.join(", "),i.note].filter(Boolean).join(" · ");
+function open(k){run=null;at=list.findIndex(x=>x[2]===k);draw();if(!$("v").open)$("v").showModal()}
+function draw(){const[s,i,k]=cur()[at],st=$("stage");st.textContent="";st.classList.toggle("cut",!!i.cut);$("vn").textContent=i.name+(run?` · ${at+1} di ${run.length}`:"");$("vt").textContent=[s.title,i.group,D.states[i.state],i.made.length&&"fatto: "+i.made.join(", "),i.missing&&"manca: "+i.missing.join(", "),i.note].filter(Boolean).join(" · ");
  const c=i.after||i.before,R=c[5]/(c[6]*tall(i)),size=()=>`min(100%,calc((100dvh - 300px)*${R}),${Math.max(c[5],c[6]*3>600?c[5]:c[5]*2)}px)`;
  if(i.before){const o=cell(i.before,1,size());o.style.aspectRatio=c[5]+"/"+c[6]*tall(i);show(o);st.append(o);if(i.anim)move(o,i.anim.before,i.ms)}let a=null;if(i.after){a=cell(i.after,0,size(),tall(i));show(a);st.append(a);if(i.anim)move(a,i.anim.after,i.ms)}
  const both=i.after&&i.before;$("sl").hidden=!both;$("was").textContent=i.before_name||"Originale";$("cmp").value=100;if(both){$("sl").style.width=size();split(st.firstChild,a,$("cmp"))}
  if(both){const to=v=>{$("cmp").value=v;$("cmp").oninput()};let was=null;st.onpointerdown=()=>{was=$("cmp").value;to(0)};st.onpointerup=st.onpointerleave=st.onpointercancel=()=>{if(was!=null){to(was);was=null}}}else st.onpointerdown=null;
  marks($("vm"),s,i,k,()=>paint(k));if(i.anim)$("vm").prepend(stop())}
-const go=d=>{at=(at+d+list.length)%list.length;draw()};$("pv").onclick=()=>go(-1);$("nx").onclick=()=>go(1);$("cl").onclick=()=>$("v").close();
+const go=d=>{clearTimeout(wait);const n=cur().length;at=(at+d+n)%n;draw()};$("v").addEventListener("close",()=>{clearTimeout(wait);run=null});$("pv").onclick=()=>go(-1);$("nx").onclick=()=>go(1);$("cl").onclick=()=>$("v").close();
 $("v").addEventListener("keydown",e=>{if(/TEXTAREA|INPUT/.test(e.target.tagName))return;if(e.key==="ArrowRight")go(1);if(e.key==="ArrowLeft")go(-1)});
 function bar(c){const b=el("div","bar"),n=Object.values(c).reduce((a,x)=>a+x,0)||1;for(const k in COL)if(c[k]){const q=el("span");q.style.cssText=`width:${c[k]/n*100}%;background:${COL[k]}`;b.append(q)}return b}
 function legend(c){const l=el("ul","leg");for(const k in D.states)if(c[k]){const q=el("li","",`${c[k].toLocaleString("it-IT")} ${D.counted[k]}`);q.style.setProperty("--c",COL[k]);l.append(q)}return l}
@@ -114,7 +121,7 @@ const num=n=>n.toLocaleString("it-IT");
 function home(){const h=el("div"),t=el("div","all");t.append(el("p","num",D.percent+"%"),el("p","","del lavoro, in media tra le sezioni"));const every={};D.pages.forEach(p=>{for(const k in p.counts)every[k]=(every[k]||0)+p.counts[k]});const lg=el("ul","leg");for(const k in D.states)if(every[k]){const q=el("li","",D.states[k]);q.style.setProperty("--c",COL[k]);lg.append(q)}t.append(lg);const g=el("div");g.id="home";
  D.pages.forEach(p=>{const a=el("a");a.href="#"+p.id;if(document.documentElement.dataset.glyphs)a.append(el("span","g",p.glyph));a.append(el("b","",p.title),el("span","num",p.total?p.percent+"%":"–"),el("small","",p.total?`${num(p.finished)} finiti su ${num(p.total)} ${p.unit}`:"Da decidere"),bar(p.counts));g.append(a)});const w=el("div");w.id="asks";h.append(w,t,g);if(D.intro)h.append(el("p","",D.intro));return h}
 function part(s){const x=el("section");x.id=s.id;x.append(el("h2","",s.title));if(s.goal)x.append(el("p","",s.goal));if(Object.keys(s.counts).length)x.append(bar(s.counts),legend(s.counts));
- const T=Object.entries(s.made||{});if(T.length){const y=el("ul","did");y.setAttribute("aria-label","Trasformazioni nella sezione");T.sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>y.append(el("li","",`${k}: ${num(v)}`)));x.append(y)}if(s.note)x.append(el("p","",s.note));
+ const T=Object.entries(s.made||{});if(T.length){const y=el("ul","did");y.setAttribute("aria-label","Trasformazioni nella sezione");T.sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>y.append(el("li","",`${k}: ${num(v)}`)));x.append(y)}if(s.note)x.append(el("p","",s.note));const one=series(s);if(one)x.append(one);
  const G=new Map();s.items.forEach(i=>{const g=i.group||"";G.has(g)||G.set(g,[]);G.get(g).push(i)});
  G.forEach((q,g)=>{if(g)x.append(el("h3","",`${g} (${q.length})`));const wide=q.some(i=>i.audio)?" row":(q[0].after||q[0].before||[])[5]>=480?" big":"",d=el("div","grid"+wide);x.append(d);const N=wide?24:36;let n=0;
   const m=el("button","more"),add=()=>{q.slice(n,n+N).forEach(i=>d.append(card(s,i)));n+=N;m.hidden=n>=q.length;m.textContent=`Mostra altri ${Math.min(N,q.length-n)} di ${q.length-n}`};m.type="button";m.onclick=add;x.append(m);add()});return x}

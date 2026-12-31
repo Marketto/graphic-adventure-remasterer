@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import importlib
 
-_MODULES = ("assets details posecard closeups walkmatch follow masses outpaint related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
+_MODULES = ("assets details posecard closeups walkmatch follow masses solid outpaint related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
             "loading manual plan platforms playthrough progress project qa rawframe recipe release report review style regia text theme timing "
             "symmetry transcribe usage video voice voiceref voiceseg walls widescreen work").split()
 
@@ -551,6 +551,18 @@ def main(argv=None):
     y.set_defaults(fn=lambda a: out(_friendly(masses.join, a.job, a.new, a.out, a.shade)))
     y = ms.add_parser("check", help="radice ferma, niente che si allunga, niente strappi, punte che si muovono davvero; foglio da guardare")
     y.add_argument("spec", help="lo stesso file di gfx walk"); y.add_argument("--out"); y.set_defaults(fn=lambda a: out(_friendly(masses.check, a.spec, a.out)))
+    x = sg.add_parser("solid", help="corpo in 3D vero sotto al disegno: guida per ridisegnare ogni fotogramma, ombre che non saltano, volto approvato (skill solid-body)")
+    ms = x.add_subparsers(dest="step", required=True)
+    y = ms.add_parser("guide", help="i fotogrammi 3D sopra cui si ridisegna: non si mostrano mai")
+    y.add_argument("spec", help="references/solido.example.json"); y.add_argument("--out", required=True); y.add_argument("--only", type=int, nargs="*")
+    y.set_defaults(fn=lambda a: out(_friendly(solid.guide, a.spec, a.out, a.only)))
+    y = ms.add_parser("shade", help="tiene linee e forme disegnate, prende le ombre dal corpo 3D")
+    y.add_argument("spec"); y.add_argument("drawn", help="cartella con 00.png, 01.png ..."); y.add_argument("--out", required=True); y.set_defaults(fn=lambda a: out(_friendly(solid.shade, a.spec, a.drawn, a.out)))
+    y = ms.add_parser("face", help="porta il volto approvato sulla testa che cammina; --still: senza movimento proprio")
+    y.add_argument("spec"); y.add_argument("drawn"); y.add_argument("--out", required=True); y.add_argument("--still", action="store_true")
+    y.set_defaults(fn=lambda a: out(_friendly(solid.face, a.spec, a.drawn, a.out, 0. if a.still else 1.)))
+    y = ms.add_parser("steady", help="quanto salta la luce tra un fotogramma e il successivo: si confronta prima e dopo shade")
+    y.add_argument("drawn"); y.add_argument("--frames", type=int, default=24); y.set_defaults(fn=lambda a: out(_friendly(solid.steady, a.drawn, a.frames)))
     x = sg.add_parser("follow", help="capelli, gonne, mantelli e pance che seguono il corpo in ritardo, su disegni senza scheletro (dentro gfx walk basta `follow` nella vista)")
     x.add_argument("spec", help="references/seguito.example.json")
     x.add_argument("--out", required=True)
