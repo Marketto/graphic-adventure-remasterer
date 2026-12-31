@@ -4,6 +4,7 @@ shadow: whoever draws over it reads the pose and has no cartoon to trace.
 
   fetch   the body: MakeHuman, data released as CC0. About 3 MB, kept outside the repository
   guide   one picture per frame and per view, plus a contact of the walk to be judged BEFORE anything is drawn
+  cut     the raw drawings, on a plain ground, back on the canvas of the mannequin without ground and without the shadow under the shoes
   pin     every drawing back on its own mannequin: a few pixels of drift per frame are what makes a walk hop
   tint    the finished drawings with the colours measured on the original sprite: lines, blacks and shadows stay as drawn
 
@@ -493,6 +494,55 @@ def guide(spec, out, views=None, only=None):
             "next": "prima si guarda il manichino che cammina, senza disegno; poi `gfx redraw` sopra a quattro passi lontani"}
 
 
+def cut(drawn, guide_, out, window=None):
+    """window [x, y, w, h]: the piece of the mannequin's canvas that was drawn (all of it if missing). Nothing is cut by its distance from the mannequin: hair,
+    cuffs and heels may well stick out. Only the ground goes, and the black strokes on the floor"""
+    os.makedirs(out, exist_ok=True)
+    done, odd = 0, []
+    for name in sorted(n for n in os.listdir(drawn) if n.endswith(".png") and os.path.exists(os.path.join(guide_, n))):
+        g = Image.open(os.path.join(guide_, name)).convert("RGBA")
+        x, y, w, h = window or (0, 0, *g.size)
+        raw = Image.open(os.path.join(drawn, name)).convert("RGB")
+        a, m = np.asarray(raw).astype(float), np.asarray(g.crop((x, y, x + w, y + h)).resize(raw.size, 1))[..., 3] > 128
+        rows, cols, k = *a.shape[:2], a.shape[0] / 1056
+        ground = np.median(np.r_[a[:20].reshape(-1, 3), a[:, :8].reshape(-1, 3), a[:, -8:].reshape(-1, 3)], 0)
+        off, top, spread = np.abs(a - ground).max(2), a.max(2), np.ptp(a, axis=2)
+        plain, n = ndi.label((off < 20) & (np.abs(spread - np.ptp(ground)) < 14))
+        size = ndi.sum(plain > 0, plain, range(1, n + 1))
+        edge = np.unique(np.r_[plain[0], plain[-1], plain[:, 0], plain[:, -1]])
+        mostly_out = (ndi.mean(~m, plain, range(1, n + 1)) > .35) | (ndi.mean(off, plain, range(1, n + 1)) < 9)      # a grey letter inside the figure is not a hole
+        back = np.isin(plain, np.union1d(edge[edge > 0], 1 + np.nonzero((size > 60 * k * k) & mostly_out)[0]))
+        on = ~back
+        low = np.arange(rows)[:, None] > rows * .84
+        paint = on & (((top > 58) & (spread > 24)) | (np.abs(top - ground.max()) > 22) & (top > ground.max()))      # colour, or a white shoe
+        lab, n = ndi.label(paint)
+        paint = np.isin(lab, 1 + np.nonzero(ndi.sum(paint, lab, range(1, n + 1)) > 60 * k * k)[0])
+        near, close = ndi.distance_transform_edt(~paint), ndi.distance_transform_edt(~m)
+        reach = int(25 * k)
+        sole = np.array([np.nonzero(m[:, max(0, c - reach):c + reach + 1].any(1))[0].max(initial=0) for c in range(cols)])[None]
+        on &= ~low | ((near < 8.5 * k + 1) & (close < 30 * k)) | (close < 20 * k) & (np.arange(rows)[:, None] <= sole - 9 * k)
+        lab, n = ndi.label(on)
+        size = ndi.sum(on, lab, range(1, n + 1))
+        on = np.isin(lab, 1 + np.nonzero(size > size.max() * .02)[0])
+        alpha = ndi.gaussian_filter(on.astype(float), .6)
+        alpha = np.where(back & (off < 6), 0, alpha)
+        rim = ndi.binary_dilation(back, iterations=2) & on
+        alpha = np.where(rim, np.minimum(alpha, np.clip(off / 70, 0, 1)), alpha)
+        if (on & m).sum() < .8 * m.sum():
+            odd.append(name)
+        layers = [Image.fromarray(q.astype(np.float32)).resize((w, h), Image.LANCZOS) for q in (*np.moveaxis(a * alpha[..., None], 2, 0), alpha * 255)]
+        q = np.dstack([np.asarray(z) for z in layers])
+        al = q[..., 3:].clip(0, 255)
+        q = np.dstack([np.where(al > 1, q[..., :3] * 255 / np.maximum(al, 1), 0).clip(0, 255), al]).round().astype(np.uint8)
+        full = Image.new("RGBA", g.size)
+        full.paste(Image.fromarray(q), (x, y))
+        full.save(os.path.join(out, name))
+        done += 1
+    if not done:
+        raise ValueError(f"nessun disegno di {drawn} ha il suo manichino in {guide_}")
+    return {"ok": not odd, "frames": done, "draw_again": odd, "out": out}
+
+
 def pin(drawn, guide_, out, most=28):
     """a smooth shift, measured zone by zone on the patches of colour, takes every drawing onto its mannequin. Says how far each one was: a drawing that is
     still away did not follow the pose and has to be drawn again"""
@@ -528,7 +578,7 @@ def pin(drawn, guide_, out, most=28):
         same = lambda p, q: float((p & q).sum() / max((p | q).sum(), 1))  # noqa: E731
         low = int(a.shape[0] * .55)                                                       # below the hips: hair is free to differ, legs are not
         before[name], after[name] = same(ma[low:], mg[low:]), same(new[low:, :, 3] > 100, mg[low:])
-        if after[name] < .8:
+        if after[name] < .7:
             again.append(name)
         Image.fromarray(new.round().astype(np.uint8)).save(os.path.join(out, name))
     if not after:
@@ -537,8 +587,9 @@ def pin(drawn, guide_, out, most=28):
             "draw_again": again, "out": out}
 
 
-def tint(drawn, out, colours):
-    """colours {"skin": [[drawn r, g, b], [wanted r, g, b]], ...}. Every pixel is multiplied, so ink and blacks stay ink and blacks"""
+def tint(drawn, out, colours, guide_=None):
+    """colours {"skin": [[drawn r, g, b], [wanted r, g, b], [on the mannequin r, g, b]], ...}. Every pixel is multiplied, so ink and blacks stay ink and blacks.
+    With the mannequin and the third colour a material is looked for near where it really is: jeans in the shade are not taken for a dark sweater"""
     c = json.load(open(colours, encoding="utf-8")) if isinstance(colours, str) else colours
     was, want = (np.array([p[k] for p in c.values()], float) for k in (0, 1))
     os.makedirs(out, exist_ok=True)
@@ -551,7 +602,18 @@ def tint(drawn, out, colours):
         if not sure.any():
             continue
         tone = rgb / np.maximum(top, 1)[..., None]
-        kind = (((tone[:, :, None] - was / was.max(1, keepdims=True)) ** 2).sum(3) + 1e-5 * np.abs(top[..., None] - was.max(1))).argmin(2)
+        kind = (((tone[:, :, None] - was / was.max(1, keepdims=True)) ** 2).sum(3) + 1e-5 * np.abs(top[..., None] - was.max(1)))
+        if guide_ and os.path.exists(os.path.join(guide_, name)):
+            g = np.asarray(Image.open(os.path.join(guide_, name)).convert("RGBA").resize(on.shape[::-1], 0)).astype(float)
+            tall_ = g[..., :3] / np.maximum(g[..., :3].max(2), 1)[..., None]
+            owners = {k: np.array(p[2], float) for k, p in enumerate(c.values()) if len(p) > 2}
+            if len(owners) > 1:
+                who = np.array(list(owners))[((tall_[:, :, None] - np.array([v / v.max() for v in owners.values()])) ** 2).sum(3).argmin(2)]
+                for k in owners:
+                    here = (who == k) & (g[..., 3] > 128)
+                    if here.sum() > 50:
+                        kind[..., k] += .035 * np.clip(ndi.distance_transform_edt(~here) / (.05 * on.shape[0]) - .5, 0, 1)
+        kind = kind.argmin(2)
         kind = ndi.median_filter(kind[tuple(ndi.distance_transform_edt(~sure, return_distances=False, return_indices=True))], 3)
         new, total = np.zeros_like(rgb), np.zeros(top.shape)
         for k, label in enumerate(c):
