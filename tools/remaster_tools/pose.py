@@ -121,3 +121,49 @@ def heights(frames, reference=None):
         raise ValueError(f"riferimento {ref} assente: {', '.join(rows)}")
     return {"reference": ref, "precision": round(1 / rows[ref], 4),
             "frames": {k: {"height": v, "ratio": round(v / rows[ref], 4)} for k, v in rows.items()}}
+
+
+def _head(path, part, rows=300):
+    """silhouette of the top of a figure, every figure brought to the same total height"""
+    a = np.asarray(Image.open(path).convert("RGBA"))[..., 3] > 127
+    ys, xs = np.where(a)
+    if not len(ys):
+        raise ValueError(f"{path}: nessuna figura (serve lo sfondo trasparente)")
+    a = a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    a = a[:max(2, round(a.shape[0] * part))]
+    w = max(2, round(a.shape[1] * rows / a.shape[0]))
+    return np.asarray(Image.fromarray((a * 255).astype(np.uint8)).resize((w, rows), Image.BILINEAR)) > 127
+
+
+def _overlap(a, b):
+    """best agreement (intersection over union) sliding b sideways over a, and the two on the same canvas"""
+    w = max(a.shape[1], b.shape[1]) * 2
+    ca, x0 = np.zeros((a.shape[0], w), bool), (w - a.shape[1]) // 2
+    ca[:, x0:x0 + a.shape[1]] = a
+    best = (-1., None)
+    mid, reach = (w - b.shape[1]) // 2, max(2, a.shape[1] // 4)
+    for x in range(max(0, mid - reach), min(w - b.shape[1], mid + reach) + 1):
+        cb = np.zeros_like(ca)
+        cb[:, x:x + b.shape[1]] = b
+        v = float((ca & cb).sum() / (ca | cb).sum())
+        if v > best[0]:
+            best = (v, cb)
+    return best[0], ca, best[1]
+
+
+def views(front, back, part=.27, least=.9, out=None):
+    """the back view must have the head outline of the front view, mirrored: tuft, side locks and ears on the right side.
+    `not_mirrored` is the agreement with the front as it is: when it wins, the back was drawn the wrong way round"""
+    if not 0 < part <= 1:
+        raise ValueError("--part va da 0 a 1 (parte alta della figura da confrontare)")
+    f, b = _head(front, part), _head(back, part)
+    m, canvas, placed = _overlap(f[:, ::-1], b)
+    d = _overlap(f, b)[0]
+    res = {"agree": round(m, 3), "not_mirrored": round(d, 3), "ok": bool(m >= least and m >= d)}
+    if out:
+        os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+        i = np.full(canvas.shape + (3,), 214, np.uint8)
+        i[canvas & placed], i[canvas & ~placed], i[~canvas & placed] = (120, 120, 120), (40, 110, 220), (220, 60, 40)
+        Image.fromarray(i).save(out)
+        res["sheet"] = out
+    return res

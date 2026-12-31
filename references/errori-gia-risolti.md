@@ -10,6 +10,8 @@ Si legge **per intero prima di qualunque lavoro grafico**, anche in un progetto 
 | Occhi, rivetti, fili spariti | ingrandimento | si rimettono dall'originale | `gfx details` |
 | Colori diversi da una posa all'altra | colori del modello generativo | colori del gioco nelle forme nuove | `gfx pose-card recolour`, `gfx match-colors` |
 | Figura troppo bassa, testa o arti di misura sbagliata | si guarda l'altezza totale | si misura ogni segmento | `gfx pose-check`, `gfx heights` |
+| Disegno nuovo che «sembra come prima» | sprite ricalcato e colori ridotti alla tavolozza | ricostruire a zone dalla fonte più grande di ogni vista; tinta per materiale, chiari e scuri conservati | originale e nuovo accanto, a schermo intero |
+| Viste belle da sole ma di personaggi diversi | ogni vista chiesta per conto suo | spalle dal fronte specchiato, stessa grana e stessi riflessi | `gfx views-check`, tutte le viste insieme |
 | Camminata rigida, o un fotogramma generato alla volta | nessuno scheletro | un solo movimento 3D per tutte le direzioni | `gfx walk` |
 | Busto o capelli di gelatina, foglio di carta | il disegno è stirato | busto solido che gira; capelli e vestiti con la guida 3D (`guide`, skill `hair-and-cloth`) | `gfx masses check`, poi si guarda **in movimento** |
 | Capelli disegnati dal 3D: tubi, spaghetti, plastica | il 3D usato come disegno | il 3D muove soltanto, il disegno è quello approvato | foglio con il disegno approvato accanto |
@@ -17,6 +19,8 @@ Si legge **per intero prima di qualunque lavoro grafico**, anche in un progetto 
 | Buchi o macchie dietro braccia e spalle quando i capelli si muovono | corpo e parte sciolta sullo stesso disegno | due disegni interi: corpo completo sotto, parte sciolta completa dove era coperta | `gfx masses blank`, `join` |
 | Gioco schiacciato o stirato | proporzione dei pixel decisa dopo | si decide e si prova nel gioco prima di disegnare | `widescreen aspect-decide`, `aspect-verify` |
 | Bande laterali che non continuano la stanza | giudicate in miniatura | pareti dal punto di fuga, giunzioni ingrandite | `widescreen joints`, `wall` |
+| Lampade, aste o scaffali che si fermano al vecchio bordo | elementi ripetuti non contati | stesso passo e stessa luce, in geometria nella guida | elenco di ciò che si ripete a ogni bordo |
+| Lo stesso errore in ogni tentativo | è nella guida | si corregge la guida, non il seme | guida guardata ingrandita prima di generare |
 | Oggetti o veicoli inventati nelle bande | nominati nella richiesta, anche per negarli | si descrive solo ciò che c'è | foglio delle bande |
 | Persone e veicoli che spariscono al vecchio bordo | passaggi non cercati | si cercano prima di allargare | `widescreen paths` |
 | Acqua, luci o insegne ferme solo ai lati | ciclo di colore non esteso | mappa delle voci che ruotano | `widescreen turn` |

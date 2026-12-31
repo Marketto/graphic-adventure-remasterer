@@ -71,6 +71,21 @@ def test_heights_ratio(tmp_path):
     assert r["reference"] == "uno" and r["frames"]["due"] == {"height": 64, "ratio": round(64 / 62, 4)}
 
 
+def test_the_back_has_the_mirrored_head_of_the_front(tmp_path):
+    front = Image.new("RGBA", (200, 400))
+    d = ImageDraw.Draw(front)
+    d.ellipse((60, 10, 140, 100), fill=(180, 0, 0, 255))
+    d.polygon([(130, 20), (190, 40), (130, 60)], fill=(180, 0, 0, 255))      # a tuft on one side only
+    d.rectangle((70, 95, 130, 390), fill=(90, 90, 90, 255))
+    front.save(tmp_path / "fronte.png")
+    front.transpose(Image.FLIP_LEFT_RIGHT).save(tmp_path / "giusta.png")
+    front.save(tmp_path / "girata.png")
+    good = pose.views(str(tmp_path / "fronte.png"), str(tmp_path / "giusta.png"), out=str(tmp_path / "foglio.png"))
+    assert good["ok"] and good["agree"] > .97 and os.path.exists(good["sheet"])
+    bad = pose.views(str(tmp_path / "fronte.png"), str(tmp_path / "girata.png"))
+    assert not bad["ok"] and bad["not_mirrored"] > bad["agree"]
+
+
 def _decal(tmp_path, yaw):
     f = Image.new("RGB", (200, 200), (40, 60, 80))
     ImageDraw.Draw(f).rectangle([80, 60, 120, 140], fill=(220, 220, 220))

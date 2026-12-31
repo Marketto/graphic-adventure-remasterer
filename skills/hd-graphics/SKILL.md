@@ -67,6 +67,8 @@ ridisegnato: non è la consegna. Mai un fotogramma generato alla volta: si diseg
 - **Due giri, sempre in quest'ordine.** Primo: `gfx closeups-find` cerca in tutto l'estratto gli elementi disegnati più grandi (volti che parlano, mani, gioielli, vestiti in
   primo piano), `gfx closeups job|rank|choose|graft|recolour|check|confirm` (più semi, classifica, scelta) li migliora uno per uno e l'utente li approva. Secondo: le figure intere, con quegli elementi come riferimento. Il secondo
   giro si ferma da solo finché il primo non è finito. Procedura: `skill-dettagli/hd-graphics-pose-e-luci.md`, "Primo giro".
+- **Si ricostruisce, non si ricalca**: dallo sprite solo misure, posa e colori; forme e dettagli dalla fonte più grande **di ogni vista** (volti che parlano, animazioni di altre scene, copertina e manuale).
+  Si disegna a zone, non si riduce mai a tinte piatte. **Le viste si controllano insieme**: spalle = fronte specchiato (`gfx views-check`). `hd-graphics-pose-e-luci.md`, "Modello principale a zone".
 - **Scheda di posa, obbligatoria per ogni posa ridisegnata**: `gfx pose-card read` (si guarda l'originale ingrandito e si scrive cosa fanno mani,
   braccia, testa, bocca, gambe, cosa tiene, cosa non si vede), `prompt` (rifiuta le schede incomplete), `audit` (sagoma e dettagli, originale accanto),
   `confirm`. Senza conferma sull'ultimo disegno la posa non è finita. I dieci passi, uguali per ogni personaggio, sono in `skill-dettagli/hd-graphics-pose-e-luci.md`.

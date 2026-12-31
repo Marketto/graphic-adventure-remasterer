@@ -32,6 +32,7 @@ Con pareti chiare le lampade bruciano il disegno: `knee` .75-.88 frena le alte l
   immagini affiancate e ciò che è sfuggito si elenca in `--restore`. Soglie più strette lasciano il tratteggio a chiazze.
 - **Colori**: il ridisegno li cambia. Se ne occupa `gfx faithful`; `gfx tone` (forza ~0,7) riporta solo i toni lenti, quando il contenuto è già giusto.
 - **Bande 16:9 di scene in prospettiva**: mai specchiare un pezzo di parete o di strada, la fuga risulta sbagliata. Un **edificio** tagliato, invece, si completa rispetto al suo asse (`04a`, "Edifici tagliati dal bordo"). Se la pagina intera (passo 2) non riesce dopo due frasi diverse, si disegna uno **schizzo** che prolunga le linee vere (insegna, trave, lampade allo stesso passo, linea di terra) e lo si fa rifinire insieme al pezzo originale accanto. Una sola banda grigia data al modello senza la scena intera è tornata grigia: gli serve tutta la pagina.
+- **Elementi che si ripetono** (lampade, vetrate, scaffali): si continuano in geometria con lo stesso passo e la stessa luce (`04a`, "Elementi che si ripetono").
 - **Insegne che proseguono**: stessa tavola, stessa inclinazione, stessa luce e pennellata, non un secondo cartello.
 - **Trame ripetute** (cascate, tegole, mattoni): si prolungano nei pixel originali a 1x e poi si ingrandiscono; il modello di riempimento inventa un motivo diverso.
 - **Oggetti poco leggibili**: prima di ridisegnarli si chiede all'utente cosa sono. Un quadro con segni scuri è stato scambiato due volte per un testo.
