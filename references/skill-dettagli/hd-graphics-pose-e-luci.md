@@ -58,6 +58,28 @@ Il gioco disegna la stessa cosa a più grandezze. Si parte da dove è più grand
 Stesso ordine fuori dai personaggi: l'oggetto grande (icona, primo piano) prima di quello piccolo nella stanza; il fondale ravvicinato prima di quello intero, che poi
 si arricchisce con `gfx related-apply … enrich --hd`.
 
+### Modello principale a zone (fronte, poi profilo, poi spalle: uno per volta, ognuno approvato)
+Nato da due bocciature: un disegno ricalcato dallo sprite e ridotto alla sua tavolozza («sembra tutto come prima») e un corpo 3D ridisegnato a fotogrammi («sembra un burattino»).
+1. **Fonte più grande per ogni vista**, non solo per il volto: `gfx closeups-find --part body` e `whole`, animazioni di una sola scena, copertina e manuale. In un gioco reale la vista
+   di spalle e quella di profilo più grandi erano ciascuna in una scena sola. Vale più dello sprite per forme e dettagli; lo sprite vale per misure, posa e colori.
+2. **Figura intera** da una guida pulita, per l'insieme: posa, vestiti, luce.
+3. **Misure**: il modello allarga spalle e gambe anche con una guida giusta. Si tiene il suo tratto e lo si riporta alle misure dello sprite con una sessantina di coppie di punti (deformazione morbida, thin plate spline):
+   spalle, gomiti, polsi, orlo, ginocchia, caviglie, punte delle scarpe, orecchie, mento.
+4. **Zone**: testa, busto e gambe ingranditi e ridisegnati uno alla volta, ciascuno con **il suo** riferimento più grande; poi si riuniscono. Le lettere e i loghi si disegnano in geometria.
+5. **Colori per materiale senza appiattire**: si fissa la tinta e si conservano chiari e scuri del disegno (chiarezza divisa per quella tipica del materiale). Mai portare ogni pixel al colore di tavolozza più vicino.
+   I riflessi restano della famiglia del materiale: capelli rossi con riflessi rosso chiaro, mai grigi.
+6. **Una vista per volta nel report**, accanto all'originale; dalla seconda in poi anche **tutte le viste insieme alla stessa altezza**.
+
+**Testa di profilo o di spalle.** Descrivere la persona la rende realistica e la gira di tre quarti. Si dà una guida a forme nette e si chiede solo di ricalcarla pulita; tratteggio, ciocche e trama si aggiungono con una
+**seconda passata** che non cambia altro. Un foglio con due figure fa disegnare anche la seconda. Con 3 GB di memoria video stanno al massimo tre riferimenti, e una figura per immagine.
+
+**Le spalle si ricavano dal fronte approvato**, non si inventano:
+- la sagoma della testa è quella del fronte **specchiata**: ciuffo, ciocche e orecchie passano dall'altra parte. Si ribalta il disegno approvato, se ne prende il contorno e dentro si disegnano solo capelli;
+- attaccatura sulla nuca, pieghe della schiena e tasche dallo sprite di spalle e dalla sua versione più grande;
+- niente che le altre viste non abbiano (vortici, ciuffi in cima, riflessi di un'altra forma), stessa grana dei tessuti: si misura sulle zone lisce del fronte e si riporta;
+- `rstool.py gfx views-check fronte.png spalle.png --out foglio.png`: blu ciò che manca, rosso ciò che è di troppo. In un caso reale la versione bocciata dall'utente dava 0,84, quella rifatta così 0,92 (soglia 0,9).
+  Se `not_mirrored` supera `agree` le spalle sono girate al contrario.
+
 ### Le due schede (`references/scheda-posa.example.json`)
 - **Identità** (`identity`): `faces` sono i volti che parlano (se il gioco non ne ha, `no_faces` dice dove si è cercato: senza uno dei due la richiesta e il
   ridisegno si fermano); danno lineamenti, occhi, lenti, capelli, orecchini, mentre espressione e bocca restano quelle dello sprite. `close_ups` sono i file con il riquadro da guardare e che cosa mostrano; `marks` i segni da non perdere (neo, trucco, unghie, anelli, cicatrici, toppe);
@@ -73,6 +95,7 @@ si arricchisce con `gfx related-apply … enrich --hd`.
 ### Misure e comandi
 1. **Rapporti**: `gfx heights <riferimento.raw> <altri.raw>`, stessa posa ferma. Il rapporto fissa la scala HD di ciascuno.
 2. **Fronte e profilo in un foglio solo**, con il quadro dei primi piani come secondo riferimento. L'utente approva: il fronte diventa la posa di riferimento.
+   Spalle: `gfx views-check` contro il fronte prima di mostrarle.
 3. **Ogni posa nuova**: guida con le misure del fronte → `gfx redraw` con il fronte approvato come riferimento (più un solo primo piano se serve).
 4. **Misura**: segna le articolazioni in `pose.json` (`references/pose.example.json`) e lancia `gfx pose-check`. Guarda i segmenti, non l'altezza totale.
 5. **Correggi**: `gfx pose-fit --pose <nome>` con un poligono per segmento; mani e scarpe restano rigide. Poi una passata di `gfx redraw` per le giunture.

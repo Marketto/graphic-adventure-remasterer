@@ -36,6 +36,17 @@ che va completato, poi completarlo in modo speculare». Un edificio tagliato qua
 Non vale per pareti di stanze e strade in fuga: lì `vanish` e `wall`. Oggetti tagliati dal bordo (un monitor, un tavolino) seguono la stessa idea: prima che cos'è e com'è fatto, poi la forma completa disegnata in
 geometria nella bozza; lasciati al modello diventano un oggetto diverso.
 
+## Elementi che si ripetono: contare, misurare, continuare
+Due bocciature nella stessa revisione: una pensilina con i faretti solo nella parte vecchia, e una vetrata a rombi con le aste spezzate nella parte nuova.
+1. **Elenco di ciò che si ripete** vicino a ogni bordo: lampade, aste, scaffali, piastrelle, merli, finestre. Si guarda anche **l'ultima colonna di pixel**: un fascio di luce o mezzo oggetto tagliato dice dove comincia il prossimo.
+2. **Passo e grandezza** dagli elementi già disegnati: in prospettiva crescono (o calano) dello stesso rapporto, tra un elemento e l'altro e tra le loro distanze. Con due elementi e un bordo il rapporto è già noto.
+3. **Reticoli**: si segnano gli incroci veri, si continua ogni asta come curva che passa per i suoi incroci, e solo dopo si colorano le caselle rispettando l'alternanza. Mai aste tracciate a occhio una per una.
+4. **Luce compresa**: ogni lampada aggiunta ha fascio, alone e riflesso come le altre; il fianco nuovo di un edificio è in ombra se la luce viene dall'altra parte; l'ombra a terra continua.
+5. **La guida si corregge, non il seme.** Il modello rifinisce fedelmente anche gli errori: un'asta spezzata nella bozza resta spezzata in tutti i tentativi.
+6. **Giunta** lungo una linea del disegno (un'asta, uno spigolo), mai in mezzo a una superficie liscia. Se l'allineamento automatico tra risposta e originale ha una correlazione sotto 0,7 non si applica: sfoca.
+
+**Stessa scena in più capitoli**: prima di disegnare si confrontano gli originali pixel per pixel. Se sono uguali il disegno è uno solo e va in tutti; correggerne uno solo li fa divergere.
+
 ## LaMa direttamente sull'HD (scartato)
 Lavorando sull'HD, LaMa (big-lama TorchScript, ~200 MB) produce bande molto sfocate.
 
