@@ -11,12 +11,20 @@ spec.json
   base      folder of `fetch`     shape {"macrodetails/caucasian-female-young": 1, "measure/measure-waist-circ-decr": .7, ...}: targets and how much of each
   size [w, h]   floor y of the soles   tall  height in pixels   centre x   frames 24   head 1.13 (a little larger than life, as drawings are)
   walk      {"thigh": 25, "knee": 50, "arms": 19, "fore": 23, "pelvis": 10, "chest": 9, "hips": 4.5, "stand": false}: degrees
+            "legs" and "arms" may be the ones of `gfx walk` (references/passo.example.json): a walk already approved is carried over, not invented again
+  limbs     {"upperarm": [1.4, .9], "head": [1.2, 1.2]}: how thick and how long the bones with that prefix are, 1 = as they are
+  posture   {"back": 0, "arms_out": .17, "fore_out": .13, "legs_in": .055, "toes_out": 4, "hands": 1, "hips": false}: a bent back (the head stays up), arms
+            away from the body, feet on one line, fingers more or less closed (1 relaxed, 3 a loose fist), hands on the hips
+  stand     true: one more picture, <frames>.png, of the figure standing still
   heel      degrees the foot stands up (0 flat shoes, 36 high heels)
   skin      [r, g, b]
   zones     [{"colour", "bones": ["spine", "pelvis"], "from": y, "to": y or [[x, y], ...]}]: clothes that follow the body, painted by where a point is on the
-            body at rest: 0 the sole, 1 the top of the head, x from the middle in the same unit. A collar line stays sharp in every pose
+            body at rest (z: [from, to] and x: [from, to] narrow it; "puff" lifts loose cloth off the body, "cloth" irons what is under it, "flare": [from, to, much]
+            opens a trouser leg; "image" with "box": [x0, y0, x1, y1] paints only where the picture is not transparent, on the front: a letter is never back to front):
+            0 the sole, 1 the top of the head, x from the middle in the same unit. A collar line stays sharp in every pose
   smooth    [from, to]: cloth pulled tight hides what is under it
   skirt     {"from": y, "to": y, "colour"}: a tube pulled around both thighs, level with the pelvis: the hem never opens between the legs
+  shoe      true: a closed tip over the toes, for flat shoes too      rings  {"radius", "tube", "colour"}: round glasses on the eyes
   hair      {"colour", "locks": 36, "length": .3, "radius": .034, "wave": .03, "from": -84, "to": 122}: degrees around the nape, 0 = behind; leave the face free"""
 import json
 import os
@@ -30,6 +38,7 @@ from .solid import raster
 SOURCE = "https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/"
 FILES = {"base.obj": "3dobjs/base.obj", "default.mhskel": "rigs/default.mhskel", "default_weights.mhw": "rigs/default_weights.mhw"}
 WALK = dict(thigh=25, knee=50, arms=19, fore=23, pelvis=10, chest=9, hips=4.5, stand=False)
+POSTURE = dict(back=0, arms_out=.17, fore_out=.13, legs_in=.055, toes_out=4, hands=1, hips=False)
 TAU, X, Y, Z = 2 * np.pi, *np.eye(3)
 
 
@@ -83,7 +92,8 @@ def grid(rows, cols):
 
 class Body:
     def __init__(self, spec, folder="."):
-        self.s = s = spec
+        self.s, self.still, self.folder = spec, False, folder
+        s = spec
         base = s["base"] if os.path.isabs(s["base"]) else os.path.join(folder, s["base"])
         if not os.path.exists(os.path.join(base, "base.obj")):
             raise ValueError(f"manca il corpo in {base}: prima `gfx mannequin fetch`")
@@ -124,23 +134,70 @@ class Body:
         back = np.full(len(v), -1)
         back[used] = np.arange(len(used))
         self.v, self.f, self.w = v[used], back[f], w[used] / np.maximum(w[used].sum(1, keepdims=True), 1e-9)
+        if s.get("limbs"):
+            self.stretch(s["limbs"])
         self.low, self.unit = self.v[:, 1].min(), np.ptp(self.v[:, 1])
         if s.get("smooth"):
             self.pull(*(self.low + y * self.unit for y in s["smooth"]))
         big = self.share(("head", "jaw", "eye", "special", "oris", "oculi", "orbic", "levator", "tempor", "risor", "tongue"))
         self.v += (self.v - self.head[self.at["neck03"]]) * ((s.get("head", 1.) - 1) * big)[:, None]
-        self.skull = big
+        self.skull, self.rest = big, self.v.copy()
+        for z in s.get("zones", []):
+            self.dress(z)
+
+    def stretch(self, limbs):
+        """thicker, thinner, longer, shorter bones: the ones after follow"""
+        n = len(self.names)
+        m, new = np.tile(np.eye(3), (n, 1, 1)), self.head.copy()
+        for b, name in enumerate(self.names):
+            thick, long_ = next((q for k, q in limbs.items() if name.startswith(k)), (1, 1))
+            d = self.tail[b] - self.head[b]
+            d = np.outer(d, d) / max(d @ d, 1e-9)
+            m[b] = thick * (np.eye(3) - d) + long_ * d
+            p = self.parent[b]
+            if p >= 0:
+                a = self.tail[p] - self.head[p]
+                a = np.outer(a, a) / max(a @ a, 1e-9)
+                step, q = self.head[b] - self.head[p], next((q for k, q in limbs.items() if self.names[p].startswith(k)), (1, 1))
+                new[b] = new[p] + a @ step * q[1] + (np.eye(3) - a) @ step * (q[0] if name.startswith(("finger", "metacarpal", "toe", "eye", "oris")) else 1)
+        self.v = sum(self.w[:, b, None] * ((self.v - self.head[b]) @ m[b].T + new[b]) for b in range(n))
+        self.tail = np.einsum("bij,bj->bi", m, self.tail - self.head) + new
+        self.head = new
+
+    def dress(self, z):
+        """loose cloth of one zone"""
+        if not (z.get("puff") or z.get("cloth") or z.get("flare")):
+            return
+        u, y = self.unit, (self.rest[:, 1] - self.low) / self.unit
+        top = z["to"] if np.isscalar(z["to"]) else np.interp(np.abs(self.rest[:, 0]) / u, *zip(*z["to"]))
+        on = (self.share(z["bones"]) > .5) * ease(z["from"] - .004, z["from"] + .004, y) * ease(top + .004, top - .004, y)
+        if z.get("cloth"):
+            a, many = self.near()
+            for _ in range(z["cloth"]):
+                self.v = self.v * (1 - .6 * on[:, None]) + (a @ self.v / many) * .6 * on[:, None]
+        if z.get("puff"):
+            self.v += normals(self.v, self.f) * (on * z["puff"] * u)[:, None]
+        if z.get("flare"):
+            lo, hi, much = z["flare"]
+            for k in "LR":
+                m = (self.share([f"lowerleg01.{k}", f"lowerleg02.{k}", f"foot.{k}"]) > .5) * on * ease(hi, lo, y) * much * u
+                a, b = self.head[self.at[f"lowerleg01.{k}"]], self.head[self.at[f"foot.{k}"]]
+                r = self.v - (a + (b - a) * np.clip((self.v[:, 1:2] - a[1]) / (b[1] - a[1]), 0, 1))
+                r[:, 1] = 0
+                self.v += r / np.maximum(np.linalg.norm(r, axis=1, keepdims=True), 1e-6) * m[:, None]
+
+    def near(self):
+        import scipy.sparse as sp
+        e, n = np.r_[self.f[:, [0, 1]], self.f[:, [1, 2]], self.f[:, [2, 0]]], len(self.v)
+        a = sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)).tocsr()
+        a = ((a + a.T) > 0).astype(float)
+        return a, np.maximum(np.asarray(a.sum(1)).ravel(), 1)[:, None]
 
     def share(self, prefixes):
         return self.w[:, [i for i, n in enumerate(self.names) if n.startswith(tuple(prefixes))]].sum(1)
 
     def pull(self, lo, hi):
-        import scipy.sparse as sp
-        e = np.r_[self.f[:, [0, 1]], self.f[:, [1, 2]], self.f[:, [2, 0]]]
-        n = len(self.v)
-        a = sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)).tocsr()
-        a = ((a + a.T) > 0).astype(float)
-        many = np.maximum(np.asarray(a.sum(1)).ravel(), 1)[:, None]
+        a, many = self.near()
         y = self.v[:, 1]
         k = (.6 * (y > lo) * ease(hi, hi - .02 * self.unit, y) * (self.share(("spine", "pelvis", "root", "breast", "upperleg")) > .5))[:, None]
         for _ in range(14):
@@ -148,14 +205,17 @@ class Body:
 
     def bend(self, t):
         """the turn of every bone: each joint of the arm comes a little after the one before it, or the arm swings like cardboard"""
-        g = dict(WALK, **self.s.get("walk", {}))
-        f, live, r, i = TAU * t, 0. if g["stand"] else 1., {}, self.at
+        g, m = dict(WALK, **self.s.get("walk", {})), dict(POSTURE, **self.s.get("posture", {}))
+        f, live, r, i = TAU * t, 0. if g["stand"] or self.still else 1., {}, self.at
+        upper, fore_ = ([g["arms"].get("upper", [-4, 19]), g["arms"].get("fore", [11, 23])] if isinstance(g["arms"], dict) else [[-4, g["arms"]], [11, g["fore"]]])
+        delay = TAU * g["arms"].get("delay", .06) if isinstance(g["arms"], dict) else .38
+        steps = np.array(g["legs"], float) if g.get("legs") else None
         body = lambda yaw, roll, pitch: turn(Y, yaw) @ turn(Z, roll) @ turn(X, pitch)  # noqa: E731
         r["root"] = body(-g["pelvis"] * live * np.cos(f), g["hips"] * live * np.sin(f), 2)
         r["spine05"] = body(-.6 * g["pelvis"] * live * np.cos(f - .1), .45 * g["hips"] * live * np.sin(f), 0)
-        r["spine04"] = body(0, -.2 * g["hips"] * live * np.sin(f), -1)
-        chest = r["spine03"] = body(g["chest"] * live * np.cos(f - .25), -.6 * g["hips"] * live * np.sin(f - .2), -2)
-        r["neck01"] = body(.45 * g["chest"] * live * np.cos(f - .3), 0, 3)
+        r["spine04"] = body(0, -.2 * g["hips"] * live * np.sin(f), .5 * m["back"] - 1)
+        chest = r["spine03"] = body(g["chest"] * live * np.cos(f - .25), -.6 * g["hips"] * live * np.sin(f - .2), m["back"] - 2)
+        r["neck01"] = body(.45 * g["chest"] * live * np.cos(f - .3), 0, 1.15 * m["back"] + 3)
         r["head"] = body(-2 * live * np.cos(f - .4), 1.3 * live * np.sin(2 * f - 1.1), 1.5 + 1.2 * live * np.sin(2 * f - .8))
         heel = self.s.get("heel", 0)
         for k, h, side in (("R", f, -1), ("L", f + np.pi, 1)):
@@ -164,18 +224,22 @@ class Body:
             thigh = (g["thigh"] * c + 3) * live
             knee = (6 + g["knee"] * bump(1.42, .72) + 10 * bump(.25, .5)) * live + (0 if live else 3)
             foot = np.interp(h, [0, .35, 2.2, 3.3, 4.6, 5.6, TAU], [12, 0, 0, -34, -36, 4, 12]) * live
-            out_ = turn(Y, -4 * live * c)
+            shin = thigh - knee
+            if steps is not None:                                                         # thigh, shin, foot at even times, round and round
+                at = lambda q: float(np.interp(h / TAU * len(steps), np.linspace(-len(steps), 2 * len(steps) - 1, 48 * len(steps)), self.round(steps[:, q])))  # noqa: B023,E731
+                thigh, shin, foot = (at(q) * live for q in range(3))
+            out_ = turn(Y, -4 * live * c + side * (m["toes_out"] - 4))
             along = lambda a, b: self.tail[i[f"{b}.{k}"]] - self.head[i[f"{a}.{k}"]]  # noqa: E731
-            r[f"upperleg01.{k}"] = out_ @ turn(X, -thigh) @ onto(along("upperleg01", "upperleg02"), np.array((-side * .055, -1, 0)))
-            r[f"lowerleg01.{k}"] = out_ @ turn(X, knee - thigh) @ onto(along("lowerleg01", "lowerleg02"), np.array((-side * .01, -1, -.02)))
+            r[f"upperleg01.{k}"] = out_ @ turn(X, -thigh) @ onto(along("upperleg01", "upperleg02"), np.array((-side * m["legs_in"], -1, 0)))
+            r[f"lowerleg01.{k}"] = out_ @ turn(X, -shin) @ onto(along("lowerleg01", "lowerleg02"), np.array((-side * m["legs_in"] / 5, -1, -.02)))
             r[f"foot.{k}"] = out_ @ turn(Y, side * 4) @ turn(X, heel - foot)
             toes = out_ @ turn(Y, side * 4) @ turn(X, heel / 6 - foot + .75 * min(foot, 0))
             r.update({n: toes for n in self.names if n.startswith("toe") and n.endswith(k)})
             a = h + np.pi
             r[f"clavicle.{k}"] = chest @ turn(Z, -2 * side) @ turn(Y, -3 * side * live * np.cos(a))
-            up = (g["arms"] * np.cos(a - .12) - 4) * live
-            fore = max((g["fore"] * np.cos(a - .5) + 11) * live + (5 if live else 9), up + 7)
-            u, v = chest @ turn(X, -up) @ np.array((side * .17, -1, 0)), chest @ turn(X, -fore) @ np.array((side * .13, -1, 0))
+            up = (upper[1] * np.cos(a - .12) + upper[0]) * live
+            fore = max((fore_[1] * np.cos(a - .12 - delay) + fore_[0]) * live + (5 if live else 9), up + 7)
+            u, v = chest @ turn(X, -up) @ np.array((side * m["arms_out"], -1, 0)), chest @ turn(X, -fore) @ np.array((side * m["fore_out"], -1, 0))
             ru = onto(along("upperarm01", "upperarm02"), u)
             rf = onto(ru @ along("lowerarm01", "lowerarm02"), v) @ ru
             r[f"upperarm01.{k}"], r[f"lowerarm01.{k}"], r[f"lowerarm02.{k}"] = turn(u, 18 * side) @ ru, turn(v, 12 * side) @ rf, turn(v, 34 * side) @ rf
@@ -184,15 +248,27 @@ class Body:
             palm = np.cross(first - wrist, last - wrist)
             palm *= -np.sign(palm[1]) or 1                                                # at rest the palms look down
             way = 1 if np.cross(across, (first + last) / 2 - wrist) @ palm > 0 else -1     # a positive angle closes the hand
+            if m["hips"]:
+                self.on_hip(r, k, side, chest, wrist, (first + last) / 2 - wrist, palm, across, way)
+                continue
             hand = r[f"wrist.{k}"] = turn(v, 34 * side) @ rf @ turn(across, way * (10 * np.sin(a - .95) * live + 4))
             late = 6 * np.sin(a - 1.5) * live
             for n in range(2, 6):
                 q = hand
                 for j, deg in enumerate(((10, 13, 17, 21), (17, 21, 25, 28), (9, 11, 13, 14))):
-                    q = r[f"finger{n}-{j + 1}.{k}"] = q @ turn(across, way * (deg[n - 2] + late * (1, 1, .5)[j]))
+                    q = r[f"finger{n}-{j + 1}.{k}"] = q @ turn(across, way * (deg[n - 2] * m["hands"] + late * (1, 1, .5)[j]))
             q = hand
             for j, deg in enumerate((4, 9, 12)):
                 q = r[f"finger1-{j + 1}.{k}"] = q @ turn(across, way * deg)
+        return self.chain(r)
+
+    @staticmethod
+    def round(values):
+        from scipy.interpolate import CubicSpline
+        n = len(values)
+        return CubicSpline(np.arange(n + 1), np.r_[values, values[:1]], bc_type="periodic")(np.linspace(-n, 2 * n - 1, 48 * n))
+
+    def chain(self, r):
         n = len(self.names)
         rr, tt = np.zeros((n, 3, 3)), np.zeros((n, 3))
         for b, name in enumerate(self.names):
@@ -201,6 +277,37 @@ class Body:
             tt[b] = self.head[b] if p < 0 else rr[p] @ (self.head[b] - self.head[p]) + tt[p]
         return rr, tt
 
+    def on_hip(self, r, k, side, chest, wrist, finger, palm, across, way):
+        """the hand stays on the hip while the body walks: shoulder and hip decide where the elbow goes"""
+        i, u = self.at, self.unit
+        rr, tt = self.chain(r)
+        hip, elbow, shoulder = i["root"], self.head[i[f"lowerarm01.{k}"]], self.head[i[f"upperarm01.{k}"]]
+        thigh = self.head[i[f"upperleg01.{k}"]]
+        wide = np.abs(self.v[(np.abs(self.v[:, 1] - thigh[1] - .07 * u) < .01 * u) & (self.share(("spine", "pelvis", "root", "upperleg")) > .5)][:, 0]).max()
+        goal = rr[hip] @ (np.array((side * wide * 1.02, thigh[1] + .07 * u, self.head[hip][2] + .083 * u)) - self.head[hip]) + tt[hip]
+        start = tt[i[f"upperarm01.{k}"]]
+        a, b = np.linalg.norm(elbow - shoulder), np.linalg.norm(wrist - elbow)
+        way_, far = (goal - start) / np.linalg.norm(goal - start), min(np.linalg.norm(goal - start), (a + b) * .995)
+        along = (a * a - b * b + far * far) / (2 * far)
+        pole = chest @ np.array((side, -.05, -.62))
+        pole -= way_ * (pole @ way_)
+        knee = start + way_ * along + pole / np.linalg.norm(pole) * np.sqrt(max(a * a - along * along, 0))
+        d1, d2 = (knee - start) / a, goal - knee
+        ru = onto(elbow - shoulder, d1)
+        r[f"upperarm01.{k}"] = turn(d1, -25 * side) @ ru
+        r[f"lowerarm01.{k}"] = r[f"lowerarm02.{k}"] = onto(ru @ (wrist - elbow), d2) @ ru
+
+        def frame(d, p):
+            d = d / np.linalg.norm(d)
+            p = p - d * (p @ d)
+            p = p / np.linalg.norm(p)
+            return np.c_[d, p, np.cross(d, p)]
+        hand = r[f"wrist.{k}"] = frame(rr[hip] @ np.array((-side * .8, -.48, .4)), rr[hip] @ np.array((-side * .42, -.1, -.9))) @ frame(finger, palm).T
+        for n in range(2, 6):
+            q = hand
+            for j, deg in enumerate((8, 16, 10)):
+                q = r[f"finger{n}-{j + 1}.{k}"] = q @ turn(across, way * deg)
+
     def pose(self, t):
         """points of the body, turns, joints; the lowest point of shoe or heel is on the floor"""
         rr, tt = self.bend(t)
@@ -208,7 +315,8 @@ class Body:
         for b in range(len(self.names)):
             m = self.w[:, b] > 1e-4
             v[m] += self.w[m, b][:, None] * ((self.v[m] - self.head[b]) @ rr[b].T + tt[b])
-        spikes = [q for k in "RL" for q in (self.spike(k, rr, tt), self.toe(k, rr, tt))] if self.s.get("heel", 0) > 12 else []
+        spikes = [self.spike(k, rr, tt) for k in "RL"] if self.s.get("heel", 0) > 12 else []
+        spikes += [self.toe(k, rr, tt) for k in "RL"] if spikes or self.s.get("shoe") else []
         down = min([v[:, 1].min()] + [q[:, 1].min() for q in spikes])
         shift = np.array((0, down, tt[0][2]))
         return v - shift, [q - shift for q in spikes], rr, tt - shift
@@ -261,7 +369,7 @@ class Body:
         """thick locks around the head that come after it: only room and movement, the fine strands are the drawing's"""
         q = dict(locks=36, length=.3, radius=.034, wave=.03, **{"from": -84, "to": 122})
         q.update(self.s["hair"])
-        h, u, f, live = self.at["head"], self.unit, TAU * t, 0 if self.s.get("walk", {}).get("stand") else 1
+        h, u, f, live = self.at["head"], self.unit, TAU * t, 0 if self.still or self.s.get("walk", {}).get("stand") else 1
         s = self.v[self.skull > .5]
         c = np.array((0, np.percentile(s[:, 1], 62), np.percentile(s[:, 2], 40)))
         r = np.array((np.ptp(s[:, 0]) * .47, s[:, 1].max() - c[1], np.ptp(s[:, 2]) * .47))
@@ -312,7 +420,7 @@ class Body:
             p = np.c_[s["centre"] + p[:, 0] * far, s["floor"] - p[:, 1] * far, p[:, 2]]
             raster(p, np.c_[n, extra if extra is not None else np.zeros((len(v), 3 + len(zones))), np.ones(len(v))], f, 6 + len(zones), ident, depth, data, ids)
         v, spikes, rr, tt = self.pose(t)
-        rest = np.c_[self.v[:, 0] / self.unit, (self.v[:, 1] - self.low) / self.unit, self.v[:, 2] / self.unit]
+        rest = np.c_[self.rest[:, 0] / self.unit, (self.rest[:, 1] - self.low) / self.unit, self.rest[:, 2] / self.unit]
         put(v, self.f, 1, np.c_[rest, *(self.share(z["bones"]) for z in zones)] if zones else rest)
         for q in spikes:
             put(q, grid(5, 10), 2)
@@ -320,6 +428,16 @@ class Body:
             put(*self.skirt(v, rr, tt), 3)
         if s.get("hair"):
             put(*self.hair(t, rr, tt), 4)
+        if s.get("rings"):
+            b, q = self.at["head"], s["rings"]
+            a, c = np.arange(24) * TAU / 24, np.arange(6) * TAU / 6
+            for k in "LR":
+                e = self.head[self.at[f"eye.{k}"]]
+                front = self.v[(self.skull > .5) & (np.abs(self.v[:, 1] - e[1]) < .01 * self.unit) & (np.abs(self.v[:, 0] - e[0]) < .01 * self.unit)][:, 2].max()
+                r = q["radius"] * self.unit + q["tube"] * self.unit * np.cos(c)[None]
+                p = np.stack([e[0] + np.cos(a)[:, None] * r, e[1] + np.sin(a)[:, None] * r, front + .006 * self.unit + q["tube"] * self.unit * np.sin(c)[None] * np.ones((24, 1))], 2)
+                f = grid(25, 6)
+                put(((p.reshape(-1, 3) - self.head[b]) @ rr[b].T + tt[b]), np.where(f >= 144, f - 144, f), 5)
         colour = np.zeros((h, w, 3))
         colour[ids == 1] = s["skin"]
         if s.get("hair"):
@@ -327,9 +445,19 @@ class Body:
         for k, z in enumerate(zones):
             top = z["to"] if np.isscalar(z["to"]) else np.interp(np.abs(data[..., 3]), *zip(*z["to"]))
             on = (ids == 1) & (data[..., 6 + k] > .5) & (data[..., 4] > z["from"]) & (data[..., 4] < top)
+            for name, at in (("x", np.abs(data[..., 3])), ("z", data[..., 5])):
+                if name in z:
+                    on &= (at > z[name][0]) & (at < z[name][1])
+            if z.get("image"):
+                x0, y0, x1, y1 = z["box"]
+                pic = np.asarray(Image.open(os.path.join(self.folder, z["image"])).convert("RGBA"))[..., 3]
+                a, b = (data[..., 3] - x0) / (x1 - x0), (y1 - data[..., 4]) / (y1 - y0)
+                on &= (a >= 0) & (a < 1) & (b >= 0) & (b < 1) & (data[..., 5] > self.head[self.at["spine02"]][2] / self.unit)
+                on[on] = pic[(b[on] * pic.shape[0]).astype(int), (a[on] * pic.shape[1]).astype(int)] > 127
             colour[on] = z["colour"]
         colour[ids == 2] = s.get("heel_colour", (50, 48, 60))
         colour[ids == 3] = s.get("skirt", {}).get("colour", (0, 0, 0))
+        colour[ids == 5] = s.get("rings", {}).get("colour", (0, 0, 0))
         colour[ids == 4] = s.get("hair", {}).get("colour", (0, 0, 0))
         n = data[..., :3] / np.maximum(np.linalg.norm(data[..., :3], axis=2, keepdims=True), 1e-6)
         n *= np.where(n[..., 2:] < 0, -1, 1)
@@ -357,6 +485,10 @@ def guide(spec, out, views=None, only=None):
         os.makedirs(os.path.join(out, name), exist_ok=True)
         for f in only or range(n):
             b.picture(f / n, yaw).save(os.path.join(out, name, f"{f:02d}.png"))
+        if s.get("stand"):
+            b.still = True
+            b.picture(0, yaw).save(os.path.join(out, name, f"{n:02d}.png"))
+            b.still = False
     return {"ok": True, "views": list(views), "frames": len(only or range(n)), "out": out,
             "next": "prima si guarda il manichino che cammina, senza disegno; poi `gfx redraw` sopra a quattro passi lontani"}
 
