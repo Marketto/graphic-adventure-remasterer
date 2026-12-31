@@ -19,6 +19,13 @@ Si parte dai disegni approvati del personaggio (skill `hd-graphics`). Capelli e 
 | volto | disegno approvato (`gfx solid face`) | ridisegnato ogni volta perde l'espressione |
 
 ## Procedura
+**Personaggi principali: `gfx mannequin`** (scheda, esempi e lezioni in `solid-body-modello-completo.md`):
+1. `fetch`, poi la scheda: stazza del disegno approvato, vestiti, postura, passo già approvato. `guide` disegna tutte le viste.
+2. L'utente guarda il manichino che cammina, e quattro passi disegnati lontani tra loro.
+3. `gfx redraw` su ogni posa; `cut`, `pin`, `tint`. `draw_again` elenca le pose da rifare.
+4. Foglio con tutte le pose, video accanto alla versione prima, poi `gfx pack-frames` e la partita di prova.
+
+**Figure lontane o secondarie, stili a tinte sfumate: `gfx solid`**, una scheda per vista.
 I comandi scritti da soli (guide, job, finish...) sono passi di gfx solid in `rstool.py`. Una scheda per vista.
 La vista che è lo specchio di un'altra non si ridisegna: si rifinisce lo stesso lavoro e si specchiano i fotogrammi. Se c'è una lettera, la rifinitura si fa con una seconda scheda in cui la lettera è già girata al contrario.
 1. **La scheda del corpo.**

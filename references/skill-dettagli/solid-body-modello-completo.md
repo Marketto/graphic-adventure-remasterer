@@ -9,7 +9,21 @@ Ogni giro correggeva un sintomo (busto che si gonfia, spalle incollate, polsi, m
 Anche un corpo 3D generico non basta: un manichino rigido è stato bocciato come "burattino". Servono anatomia, vestiti e movimento veri **insieme**.
 
 ## Comandi
-`rstool.py gfx mannequin fetch scheda.json --out corpo-libero` (una volta, fuori dal repository), `guide scheda.json --out guida` (una cartella per vista), poi `gfx redraw`, `pin`, `tint`. Scheda: `references/manichino.example.json`.
+`rstool.py gfx mannequin fetch scheda.json --out corpo-libero` (una volta, fuori dal repository), `guide scheda.json --out guida` (una cartella per vista), poi `gfx redraw`, `cut` (sfondo e ombra a terra), `pin` (aggancio), `tint` (colori dell'originale). L'ordine è questo. Scheda: `references/manichino.example.json`.
+
+### La scheda, voce per voce (dal personaggio al manichino)
+| Se il personaggio | Si scrive |
+|---|---|
+| è magro, massiccio, ha la pancia | `shape`: le forme `universal-<sesso>-<età>-<muscoli>-<peso>`, più misure e pancia |
+| ha testa grande, braccia grosse, gambe corte | `head`, `limbs`: spessore e lunghezza per ogni gruppo di ossa. Il manichino deve avere **la stazza del disegno approvato**: se è più stretto, il modello lo riallarga e tutto si sposta |
+| è curvo, tiene le braccia larghe, cammina a papera | `posture` |
+| ha già un passo approvato con `gfx walk` | `walk` con le stesse righe `legs` e `arms` |
+| porta maglia larga, jeans a zampa, canottiera, cintura | `zones` con `puff`, `cloth`, `flare`; cintura e fibbia sono zone sottili |
+| ha una lettera sul petto, occhiali tondi | `image` e `box`; `rings` |
+| cammina con le mani sui fianchi | `posture.hips` |
+| si ferma | `stand`: la posa ferma nasce dallo stesso manichino |
+
+La vista opposta si disegna davvero se il personaggio ha una lettera, un gioiello o un ciuffo da un lato solo; altrimenti si specchia.
 
 ## Che cosa ha il modello
 | Parte | Come deve essere | Errore tipico |
@@ -47,7 +61,10 @@ Lezione del 31/12/2026: movimento approvato, ma il risultato "sembra cel shading
 - **Le gambe del riferimento si copiano**: con la figura intera 4 passi lontani erano giusti, ma nella serie, dove le gambe si incrociano, il modello ne disegnava altre. Riferimento tagliato sopra il ginocchio e filo sui bordi del manichino: posa giusta anche lì.
 - Senza filo e senza differenza di tono due gambe dello stesso colore si confondono. È la causa più comune di posa inventata.
 - Parole che servono: "brush ink outlines going from thin to thick, a few solid black shadow shapes, two or three short ink strokes". Parole da negare: dots, stippling, hatching, crosshatching, texture, gradients. Senza, escono puntini e tratteggi che in movimento tremano.
-- "No floor, no ground line, no shadow under the shoes", o disegna l'ombra a terra. Nei e piccoli segni non si nominano: cambiano posto; si aggiungono dopo, agganciati alla testa del modello.
+- **Riferimento di lato**: se mostra una falcata, si taglia sotto la cintura, o la falcata finisce in ogni fotogramma. A chi fa passi corti non si dice "walking": "in a very short slow step with both feet low".
+- Ombra a terra: le frasi che la negano ("no shadow") spesso la fanno comparire. Funziona "the figure floats alone in the middle of an empty flat light grey background: nothing under the shoes".
+- Un fotogramma sbagliato si ritenta una volta con un altro seme; se cambia lo stile si tiene il migliore dei due. In 24 pose uno imperfetto non si vede.
+- Nei e piccoli segni non si nominano: cambiano posto; si aggiungono dopo, agganciati alla testa del modello.
 - Un gioiello su un solo braccio: si colora sul manichino e, nei fotogrammi in cui è nascosto, la richiesta dice "both wrists bare".
 
 ### Perché la camminata saltella, e come si ferma
@@ -77,6 +94,6 @@ Se l'utente boccia due volte la stessa parte, ci si ferma: il difetto è nel met
 - Video a velocità vera e rallentato: un foglio di fotogrammi fermi non mostra il cartone.
 
 ## Stato
-Provato sul primo personaggio, vista di tre quarti: modello completo, movimento trasferito, quattro passi disegnati con la stessa mano. Tempi su CPU a 2 core: guida pochi secondi, disegno circa 4 minuti a fotogramma (640x1056).
-Da provare: la serie intera in movimento, le altre viste, corpi non femminili. `gfx solid` costruisce il solido dai disegni, una scheda per vista: resta utile per lettere,
-rifinitura e figure lontane o secondarie; non sostituisce il modello completo quando mani, braccia o gambe si vedono bene.
+Provato: una donna in abito corto e tacchi (24 pose di lato, approvate dall'utente: "è perfetta"), un uomo magro con maglione e jeans a zampa, uno massiccio in canottiera. Viste: tre quarti, fronte, spalle, mani sui fianchi.
+Tempi su CPU a 2 core: manichino 1 secondo a fotogramma, disegno 4 minuti a 640x1056 e 3 minuti a 528x864; rifinitura 2 secondi. Una vista di 24 pose più quella ferma: 75-105 minuti.
+Da provare: cappotto lungo, corpi non umani, corsa e salto. `gfx solid` costruisce il solido dai disegni, una scheda per vista: resta utile per figure lontane o secondarie e per stili a tinte sfumate.
