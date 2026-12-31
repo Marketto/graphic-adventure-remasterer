@@ -13,6 +13,11 @@ Si legge **per intero prima di qualunque lavoro grafico**, anche in un progetto 
 | Camminata rigida, o un fotogramma generato alla volta | nessuno scheletro | un solo movimento 3D per tutte le direzioni | `gfx walk` |
 | Busto o capelli di gelatina, foglio di carta | il disegno è stirato | busto solido che gira; capelli e vestiti con la guida 3D (`guide`, skill `hair-and-cloth`) | `gfx masses check`, poi si guarda **in movimento** |
 | Capelli disegnati dal 3D: tubi, spaghetti, plastica | il 3D usato come disegno | il 3D muove soltanto, il disegno è quello approvato | foglio con il disegno approvato accanto |
+| Corpo di cartone stampato che flette | il disegno intero deformato | corpo in 3D sotto, ogni fotogramma ridisegnato sopra (skill `solid-body`) | `gfx solid guide`, video |
+| Ombre che saltano tra un fotogramma e l'altro | ogni disegno ha le sue | ombre e pieghe dal corpo 3D, linee dal disegno | `gfx solid shade`, `steady` prima e dopo |
+| Volto gonfio, statico o diverso a ogni passo | ridisegnato ogni volta | il volto approvato sulla testa 3D, sguardo fermo sulla meta | `gfx solid face` |
+| Il modello copia la posa del riferimento | riferimento a figura intera | solo il primo piano del volto | due fotogrammi di prova |
+| Arti strappati nei fotogrammi intermedi | ricavati da quelli vicini | si disegnano tutti | foglio con tutti i fotogrammi |
 | Crepe e bordi a zig-zag dentro la chioma o la stoffa | ogni ciocca spostata per conto suo | un solo disegno guidato da tutte le guide, che vicino ai confini si mescolano | `gfx masses check`: `loose_bits` |
 | Buchi o macchie dietro braccia e spalle quando i capelli si muovono | corpo e parte sciolta sullo stesso disegno | due disegni interi: corpo completo sotto, parte sciolta completa dove era coperta | `gfx masses blank`, `join` |
 | Gioco schiacciato o stirato | proporzione dei pixel decisa dopo | si decide e si prova nel gioco prima di disegnare | `widescreen aspect-decide`, `aspect-verify` |
