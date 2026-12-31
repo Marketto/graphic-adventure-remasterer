@@ -24,9 +24,12 @@ spec.json (pixels of the drawings, all on the same canvas):
   motion    the motion of `gfx walk` (references/passo.example.json, or its path): the same walk, limb by limb. Without it, the walk of `move`
   drawn     {"thigh_l": degrees, ...}: side only, how the limb is bent in the drawing (0 = straight down, positive = forward)
   move      changes to the walk: {"hips": 9, "chest": 9, "step": 25, "knee": 40, "arms": 18, "track": 15, "pass": 20, "sway": 15}
+  merge     [{"bone": "upper_l", "radius": 50}]: a bare shoulder is one body with the chest. Around that joint no line and no shade between the parts;
+            the outline of the figure stays. The chest must go on under the arm as far as the shoulder, or the arm looks like a prosthesis stuck on
   still     true: the figure stands, both feet on the floor. With "frames": 1 the same steps make the pose it stops in
   hold      {"l": [x, y], "r": [x, y]}: the hand stays there on the hip and the elbow follows
   far       {"thigh_r": [x, y, z], "upper_r": [x, y, z]}: side only, where the far limbs are hung
+  out       {"upper_l": 15, "upper_r": -9}: side only, degrees the arm opens away from the body: it starts at the shoulder and still passes over the hip
   face      {"image", "region": [[x,y], ...], "eyes": [[x,y], ...]}; "look": the `head` of a view of `gfx walk`: eyes that jump and lids that drop
 
 `from_walk` writes this file from the one of `gfx walk`: same drawings, same motion."""
@@ -293,7 +296,7 @@ class Solid:
         B["chest"] = (turn(0 if side else 1.5 * np.cos(2 * f), -m["chest"] * np.cos(f - .25), lean), o["chest"], at("pelvis", o["chest"]))
         if "head" in o:
             B["head"] = (turn(0 if side else 1.2 * np.cos(2 * f - .5), -3 * np.cos(f - .45), 1.6 * np.sin(f - .5) if not side else 1.3 * np.sin(2 * f - 1.1)), o["head"], at("chest", o["head"]))
-        far = self.spec.get("far", {}) if side else {}
+        far, aside = self.spec.get("far", {}) if side else {}, self._aside()
         for k, q in (("l", 1), ("r", -1)):
             h = (f if k == "l" else f + np.pi) % (2 * np.pi)
             U, F = f"upper_{k}", f"fore_{k}"
@@ -301,7 +304,7 @@ class Solid:
                 shoulder = np.array(far.get(U, o[U]), float)
                 hold = self.spec.get("hold", {}).get(k)
                 if side:
-                    B[U] = (turn(0, 0, -m["arms"] * np.cos(h + np.pi - .12)), o[U], at("chest", shoulder))
+                    B[U] = (turn(0, 0, -m["arms"] * np.cos(h + np.pi - .12)) @ aside[k], o[U], at("chest", shoulder))
                 else:
                     B[U] = (B["chest"][0] @ turn(0 if hold else m["arms"] * np.cos(h + np.pi), q * 2 * np.cos(f - .7), q * 1.5 * np.sin(2 * f - .6)), o[U], at("chest", shoulder))
                 if F in o:
@@ -310,7 +313,7 @@ class Solid:
                         w0 = np.array([*hold, 35.][:3], float)
                         B[F] = (carry(w0 - o[F], .35 * at("chest", w0) + .65 * at("pelvis", w0) - elbow), o[F], elbow)
                     elif side:
-                        B[F] = (turn(0, 0, -(1.06 * m["arms"] * np.cos(h + np.pi - .45) + 4)), o[F], elbow)
+                        B[F] = (turn(0, 0, -(1.06 * m["arms"] * np.cos(h + np.pi - .45) + 4)) @ aside[k], o[F], elbow)
                     else:
                         B[F] = (B["chest"][0] @ turn(1.2 * m["arms"] * np.cos(h + np.pi - .35) + .4 * m["arms"]), o[F], elbow)
             if k not in self.legs:
@@ -335,11 +338,14 @@ class Solid:
             B = {k: (flip @ r @ flip, a * (1, 1, -1), b * (1, 1, -1)) for k, (r, a, b) in B.items()}
         return B, (self.spec["floor"] - max(low)) if low else 0.
 
+    def _aside(self):
+        return {k: turn(self.spec.get("out", {}).get(f"upper_{k}", 0)) for k in "lr"}
+
     def _bend_walk(self, t):
         """the motion of `gfx walk` on these bones: angles from straight down, positive forward"""
         m, o, side, B, s = self.walk, self.bones, self.view == "side", {}, self.spec
         at = lambda b, p: B[b][0] @ (p - B[b][1]) + B[b][2]  # noqa: E731
-        u, far, drawn = s.get("height", self.size[1]) / walk.REF, s.get("far", {}) if side else {}, s.get("drawn", {})
+        u, far, drawn, aside = s.get("height", self.size[1]) / walk.REF, s.get("far", {}) if side else {}, s.get("drawn", {}), self._aside()
         go = 0 if self.still else 1
         pitch, (roll, tip) = [m.lean["pelvis"], m.lean["chest"], m.lean["head"]] if self.still else m.spine(t), np.array(m.tilts(t)) * go
         cam = np.radians(s.get("angle", 90))
@@ -356,14 +362,14 @@ class Solid:
                 a = (m.arm["upper"][0], .5 * m.arm["fore"][0]) if self.still else m.arm_angles(ph)
                 hold = s.get("hold", {}).get(k)
                 shoulder = at("chest", np.array(far.get(U, o[U]), float))
-                B[U] = (turn(0, 0, -(a[0] - drawn.get(U, 0))) if side else B["chest"][0] if hold else turn(a[0]), o[U], shoulder)
+                B[U] = (turn(0, 0, -(a[0] - drawn.get(U, 0))) @ aside[k] if side else B["chest"][0] if hold else turn(a[0]), o[U], shoulder)
                 if F in o:
                     elbow = at(U, o[F])
                     if hold:
                         w0 = np.array([*hold, 35.][:3], float)
                         B[F] = (carry(w0 - o[F], .35 * at("chest", w0) + .65 * at("pelvis", w0) - elbow), o[F], elbow)
                     else:
-                        B[F] = (turn(0, 0, -(a[1] - drawn.get(F, 0))) if side else turn(a[1]), o[F], elbow)
+                        B[F] = (turn(0, 0, -(a[1] - drawn.get(F, 0))) @ aside[k] if side else turn(a[1]), o[F], elbow)
             if k not in self.legs:
                 continue
             th, sh, toe = (0, 0, 0) if self.still else m.leg(ph)
@@ -401,6 +407,7 @@ class Solid:
     def look(self, t):
         """everything a frame needs: which part, where on its drawing, how much in the shade (0..1, soft)"""
         w, h = self.size
+        Y_, X_ = np.mgrid[:h, :w].astype(np.float32)
         B, lift = self.pose(t)
         depth, data, ids = np.full((h, w), FAR, np.float32), np.zeros((h, w, 9), np.float32), np.zeros((h, w), int)
         ex = np.cross((0, 1., 0), LIGHT)
@@ -421,6 +428,8 @@ class Solid:
         lit, cast = m @ LIGHT, np.zeros((h, w), np.float32)
         for dx, dy in ((0, 0), (-4, -2), (4, -2), (0, 5), (-2, 3), (3, 2), (0, -5)):         # a cast shadow with a soft edge
             cast += (data[..., 7] - ndi.map_coordinates(lamp, [data[..., 6] + dy, data[..., 5] + dx], order=0, mode="nearest") < -9) / 7
+        own = ndi.map_coordinates(li, [data[..., 6], data[..., 5]], order=0, mode="nearest") == ids
+        cast = np.where(own & (lit > .12), 0, cast)                                        # a round part does not shade itself on its lit side: it came out in steps
         shade = np.zeros((h, w), np.float32)
         for p in self.parts:
             M = ids == p.id
@@ -428,8 +437,17 @@ class Solid:
                 continue
             g = np.maximum(ndi.gaussian_filter(M.astype(np.float32), 3.5), 1e-3)
             soft = lambda a: ndi.gaussian_filter(np.where(M, a, 0).astype(np.float32), 3.5) / g  # noqa: B023,E731
-            shade = np.where(M, 1 - ease(.27, .53, soft(lit)) * (1 - ease(.15, .85, soft(cast))), shade)
-        return {"body": body, "ids": ids, "uv": data[..., :2], "depth": depth, "shade": shade, "pose": B, "lift": lift}
+            tone, core = 1 - ease(.27, .53, soft(lit)) * (1 - ease(.15, .85, soft(cast))), ndi.binary_erosion(M, iterations=5)
+            if core.any():                                                                 # the rim of a solid made of small faces is notched: it takes the shade just inside
+                tone = ndi.gaussian_filter(tone[tuple(ndi.distance_transform_edt(~core, return_distances=False, return_indices=True))], 1.5)
+            shade = np.where(M, tone, shade)
+        joints = self._joints(B, lift)
+        for x, y, near in joints:
+            shade = shade * (1 - ease(1.32 * near, .72 * near, np.hypot(X_ - x, Y_ - y)))
+        return {"joints": joints, "body": body, "ids": ids, "uv": data[..., :2], "depth": depth, "shade": shade, "pose": B, "lift": lift}
+
+    def _joints(self, B, lift):
+        return [(*self.screen((B[q["bone"]][2] + (0, lift, 0))[None])[0, :2], q.get("radius", 50)) for q in self.spec.get("merge", []) if q["bone"] in B]
 
     def carry(self, look, what, order=1):
         """a picture of the parts (attribute name) as the frame sees it"""
@@ -468,6 +486,10 @@ class Solid:
         z = np.where(k["body"], k["depth"], -1e4)
         top = ndi.maximum_filter(z, 3)
         e = (top - z > 22) & (top > -5e3) | ~k["body"] & ndi.binary_dilation(k["body"])
+        inner = ndi.distance_transform_edt(k["body"]) > 4
+        Y, X = np.mgrid[:self.size[1], :self.size[0]]
+        for x, y, near in k["joints"]:
+            e &= ~(inner & (np.hypot(X - x, Y - y) < near))
         e = ndi.gaussian_filter(ndi.binary_dilation(e, iterations=1).astype(np.float32), .7)
         line = np.maximum(e, ink)[..., None]
         out = out * (1 - line) + INK * line
