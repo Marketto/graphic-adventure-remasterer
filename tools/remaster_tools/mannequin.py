@@ -641,9 +641,10 @@ def pin(drawn, guide_, out, most=28):
             "draw_again": again, "out": out}
 
 
-def tint(drawn, out, colours, guide_=None):
+def tint(drawn, out, colours, guide_=None, strict=()):
     """colours {"skin": [[drawn r, g, b], [wanted r, g, b], [on the mannequin r, g, b]], ...}. Every pixel is multiplied, so ink and blacks stay ink and blacks.
-    With the mannequin and the third colour a material is looked for near where it really is: jeans in the shade are not taken for a dark sweater"""
+    With the mannequin and the third colour a material is looked for near where it really is: jeans in the shade are not taken for a dark sweater.
+    strict: names of materials that never appear far from their place on the mannequin, usually skin and white. What is left there (a light along the edge, copied from the reference) becomes the flat tone of the cloth it lies on"""
     c = json.load(open(colours, encoding="utf-8")) if isinstance(colours, str) else colours
     was, want = (np.array([p[k] for p in c.values()], float) for k in (0, 1))
     os.makedirs(out, exist_ok=True)
@@ -668,20 +669,38 @@ def tint(drawn, out, colours, guide_=None):
                     here = (who == k) & (g[..., 3] > 128)
                     if here.sum() > 50:
                         kind[..., k] += (.035 if here.sum() > .08 * (g[..., 3] > 128).sum() else .1) * np.clip(ndi.distance_transform_edt(~here) / (.05 * on.shape[0]) - .5, 0, 1)
+        stray, place = np.zeros(on.shape, bool), None
+        if strict and guide_ and len(owners) > 1:
+            solid_ = g[..., 3] > 128
+            place = who[tuple(ndi.distance_transform_edt(~solid_, return_distances=False, return_indices=True))]
+            first = kind.argmin(2)
+            for k, label in enumerate(c):
+                if label in strict and k in owners:
+                    here = ndi.binary_opening((who == k) & solid_, iterations=2)
+                    stray |= (first == k) & (ndi.distance_transform_edt(~here) > .014 * on.shape[0] if here.any() else True)
+            stray = ndi.binary_dilation(ndi.binary_opening(stray & sure), iterations=3) & sure
         kind = kind.argmin(2)
         kind = ndi.median_filter(kind[tuple(ndi.distance_transform_edt(~sure, return_distances=False, return_indices=True))], 3)
+        if place is not None:
+            kind = np.where(stray, place, kind)
         new, total = np.zeros_like(rgb), np.zeros(top.shape)
         for k, label in enumerate(c):
             m = (kind == k) & on
             if m.sum() < 30:
                 missing.add(label) if done == 0 else None
                 continue
-            v = rgb[m & sure] if (m & sure).sum() > 30 else rgb[m]
+            keep = m & sure & ~stray
+            v = rgb[keep] if keep.sum() > 30 else rgb[m]
             tall, edge = np.histogram(v.max(1), 48)
             flat = np.median(v[np.abs(v.max(1) - edge[np.argmax(ndi.gaussian_filter1d(tall.astype(float), 1.2))]) < 9], 0)       # the flat tone, not its shadow
             w = ndi.gaussian_filter(m.astype(float), .8)
             plain = want[k] * (top / max(flat.max(), 8))[..., None]                       # mostly by its light alone: a shade that leans to another hue stays the same cloth
-            new += (.7 * plain + .3 * rgb * (want[k] / np.maximum(flat, 8))) * w[..., None]
+            if stray.any():
+                plain = np.where(stray[..., None], want[k], plain)
+                rgb_ = np.where(stray[..., None], flat, rgb)
+            else:
+                rgb_ = rgb
+            new += (.7 * plain + .3 * rgb_ * (want[k] / np.maximum(flat, 8))) * w[..., None]
             total += w
         a[..., :3] = np.where(on[..., None], new / np.maximum(total, 1e-3)[..., None], rgb)
         Image.fromarray(a.clip(0, 255).round().astype(np.uint8)).save(os.path.join(out, name))

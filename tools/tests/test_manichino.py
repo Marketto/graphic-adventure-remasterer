@@ -168,5 +168,23 @@ class Disegni(unittest.TestCase):
             self.assertLess(np.abs(a[200, 120].astype(int) - (40, 60, 120)).max(), 4)      # the body is still the mannequin
             self.assertEqual(len({tuple(a[5, 5]), tuple(a[295, 5])}), 1)
 
+    def test_luce_di_bordo(self):
+        with tempfile.TemporaryDirectory() as d:
+            for n in "gd":
+                os.makedirs(os.path.join(d, n))
+                im = Image.new("RGBA", (200, 400), (0, 0, 0, 0))
+                p = ImageDraw.Draw(im)
+                p.rectangle((60, 20, 140, 100), fill=(230, 140, 90))
+                p.rectangle((60, 101, 140, 380), fill=(50, 60, 100))
+                if n == "d":
+                    p.rectangle((132, 200, 140, 300), fill=(230, 140, 90))                # a light along the sleeve
+                im.save(os.path.join(d, n, "00.png"))
+            c = {"skin": [[230, 140, 90], [200, 110, 80], [230, 140, 90]], "wool": [[50, 60, 100], [40, 50, 90], [50, 60, 100]]}
+            for strict, wanted in (((), (200, 110, 80)), (("skin",), (40, 50, 90))):
+                mannequin.tint(os.path.join(d, "d"), os.path.join(d, "o"), c, os.path.join(d, "g"), strict)
+                a = np.asarray(Image.open(os.path.join(d, "o", "00.png"))).astype(int)
+                self.assertLess(np.abs(a[250, 136, :3] - wanted).max(), 12)
+                self.assertLess(np.abs(a[60, 100, :3] - (200, 110, 80)).max(), 12)
+
 if __name__ == "__main__":
     unittest.main()

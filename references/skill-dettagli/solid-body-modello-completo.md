@@ -63,7 +63,7 @@ Lezione del 31/12/2026: movimento approvato, ma il risultato "sembra cel shading
 - Parole che servono: "brush ink outlines going from thin to thick, a few solid black shadow shapes, two or three short ink strokes". Parole da negare: dots, stippling, hatching, crosshatching, texture, gradients. Senza, escono puntini e tratteggi che in movimento tremano.
 - **Riferimento di lato**: se mostra una falcata, si taglia sotto la cintura, o la falcata finisce in ogni fotogramma. A chi fa passi corti non si dice "walking": "in a very short slow step with both feet low".
 - **Il passo del riferimento torna in ogni fotogramma** (braccia e gambe sempre uguali, di solito a metà ciclo): cambiare le parole o il seme non basta. Si fa così, in quest'ordine:
-  1. si disegna e si approva la **posa ferma** della vista; è lei il riferimento di stile, tagliata **sopra la cintura e le mani**. Ciò che il riferimento mostra viene ricopiato alla sua altezza: cintura doppia, una mano in più;
+  1. si disegna e si approva la **posa ferma** della vista; è lei il riferimento di stile, tagliata **sopra la cintura e le mani** di lato; di fronte, dove la cintura non cambia altezza, fin sotto la cintura: così resta dritta e i polsini sono uguali. Ciò che il riferimento mostra viene ricopiato alla sua altezza: cintura doppia, una mano in più;
   2. `gfx mannequin head ferma.png guida/side --out base --tall 150`: la testa disegnata va sul manichino, così il volto è lo stesso in tutte le pose;
   3. in `gfx redraw` ogni immagine ha `"start": 0.8`: si parte dalla guida coperta di rumore e non dal solo rumore. Posa esatta, e un passo in meno: circa un terzo di tempo in meno;
   4. dalla richiesta si toglie "walking": resta "side view facing right". Un braccio nascosto si dice: "the far arm is hidden behind the body".
@@ -77,6 +77,8 @@ Lezione del 31/12/2026: movimento approvato, ma il risultato "sembra cel shading
 1. Ogni disegno cade qualche pixel fuori posto (misurati fino a 16 sulla testa): `gfx mannequin pin disegni guida/side --out fermi` lo riporta sul suo manichino, zona per zona. `draw_again` elenca quelli che non seguono la posa: si ridisegnano, non si raddrizzano.
 2. Parti che spariscono: il ritaglio non si fa mai per distanza dal manichino, perché taglia tacchi, ciocche e gambe. Si toglie solo lo sfondo.
 3. Colori: `gfx mannequin tint fermi colori.json --out finiti`, con le tinte **misurate sullo sprite originale**. Il modello di disegno schiarisce la pelle: non si mostra mai un disegno grezzo come definitivo.
+
+4. Luci di bordo: se il riferimento ha una luce sul contorno, il modello la copia e la tinta ne fa macchie color pelle sulla manica. `gfx mannequin tint … --strict pelle bianco` riporta quei materiali al loro posto. Mai la cintura o i calzoni: spesso il disegno li mette più su o più giù del manichino, e hanno ragione loro.
 
 ### Richieste che sembrano contraddirsi
 | Richiesta | Richiesta | Come stanno insieme |
