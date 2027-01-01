@@ -19,6 +19,10 @@ Si legge **per intero prima di qualunque lavoro grafico**, anche in un progetto 
 | Ombre che saltano tra un fotogramma e l'altro | ogni disegno ha le sue | ombre e pieghe dal corpo 3D, linee dal disegno | `gfx solid shade`, `steady` prima e dopo |
 | Volto gonfio, statico o diverso a ogni passo | ridisegnato ogni volta | il volto approvato sulla testa 3D, sguardo fermo sulla meta | `gfx solid face` |
 | Il modello copia la posa del riferimento | riferimento a figura intera | solo il primo piano del volto | due fotogrammi di prova |
+| Braccia che sembrano protesi | arto attaccato sopra al busto, col contorno chiuso e lo spessore di un tubo | spalla fusa col petto (`merge`), braccio rastremato, mano rilassata ridisegnata a parte | la spalla ingrandita, in tre fotogrammi |
+| Colore di un vestito finito su un altro | materiali simili cercati ovunque | ogni parte dice i suoi (`only`), un pixel appartiene a un solo materiale | foglio dopo `gfx solid finish` |
+| Lettera sulla maglia diversa a ogni passo o al contrario | scritta dal modello, vista specchiata | materiale con `paint`, preso dal solido | la vista specchiata, ingrandita |
+| Terzo braccio, oggetto sul polso sbagliato | il modello completa ciò che è nascosto | parole in più solo per quei fotogrammi (`--notes`) | foglio con tutti i fotogrammi |
 | Arti strappati nei fotogrammi intermedi | ricavati da quelli vicini | si disegnano tutti | foglio con tutti i fotogrammi |
 | Crepe e bordi a zig-zag dentro la chioma o la stoffa | ogni ciocca spostata per conto suo | un solo disegno guidato da tutte le guide, che vicino ai confini si mescolano | `gfx masses check`: `loose_bits` |
 | Buchi o macchie dietro braccia e spalle quando i capelli si muovono | corpo e parte sciolta sullo stesso disegno | due disegni interi: corpo completo sotto, parte sciolta completa dove era coperta | `gfx masses blank`, `join` |
