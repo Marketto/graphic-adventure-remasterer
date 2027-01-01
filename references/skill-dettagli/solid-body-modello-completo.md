@@ -87,6 +87,8 @@ Lezione del 31/12/2026: movimento approvato, ma il risultato "sembra cel shading
 
 8. **Il volto che si muove**: prima di disegnare la serie si ingrandiscono i volti di tutti i fotogrammi originali. Se il personaggio si guarda intorno, chiude gli occhi o gira la testa, una testa sola per tutte le pose cancella il suo carattere: a `gfx mannequin head` si dà una cartella con una testa per fotogramma. Le teste già approvate si riusano, portate alla tinta di pelle del corpo nuovo.
 
+9. **La testa approvata si rimette a fine lavoro.** Il ridisegno la tiene simile, ma perde ciò che la rende quella: riflessi dei capelli, colore degli occhi, trucco, nei. Dopo `tint` si riporta sopra al disegno, agganciata posa per posa, mento e linea sotto compresi. Prima di mostrare si confronta ingrandita con il volto approvato e con la scheda del personaggio, voce per voce.
+
 ### Richieste che sembrano contraddirsi
 | Richiesta | Richiesta | Come stanno insieme |
 |---|---|---|
