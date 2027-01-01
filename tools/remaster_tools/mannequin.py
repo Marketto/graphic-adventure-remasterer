@@ -31,7 +31,7 @@ import json
 import os
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 
 from .solid import raster
@@ -510,15 +510,16 @@ def figure(im):
     return lab == 1 + np.argmax(ndi.sum(on, lab, range(1, n + 1)))
 
 
-def head(still, guide_, out, tall):
+def head(still, guide_, out, tall, outline=None):
     """still: the approved standing drawing, same view and same canvas as the guides; tall: height of its head in pixels, from the top to the chin.
-    The drawn head goes on the mannequin in place of its bare one: the model keeps the same face in every frame, and has only the rest to draw"""
+    The drawn head goes on the mannequin in place of its bare one: the model keeps the same face in every frame, and has only the rest to draw.
+    outline [[x, y], ...] on the still: for a head sunk between the shoulders, where a band as tall as the head would take a piece of the back with it"""
     src = Image.open(still)
     on, a = figure(src), np.asarray(src.convert("RGB")).astype(float)
 
     def where(m):
         y = np.nonzero(m.any(1))[0][0]
-        rows = [np.nonzero(r)[0] for r in m[y + int(tall * .25):y + int(tall * .75)] if r.any()]
+        rows = [np.nonzero(r)[0] for r in m[y + int(tall * .1):y + int(tall * .45)] if r.any()]
         if not rows:
             raise ValueError(f"tall {tall}: nessuna testa in quell'altezza")
         return y, np.mean([(r[0] + r[-1]) / 2 for r in rows])
@@ -533,10 +534,17 @@ def head(still, guide_, out, tall):
         flat.paste(im, (0, 0), im if im.mode == "RGBA" else None)
         g, m = np.asarray(flat).astype(float).copy(), figure(im)
         y1, x1 = where(m)
-        bare = m & (np.arange(m.shape[0])[:, None] < y1 + tall * .8)
-        g[bare] = g[2, 2]
-        k = np.where(np.arange(m.shape[0])[:, None] < y0 + tall, on, False).astype(float)
         by = (int(round(y1 - y0)), int(round(x1 - x0)))
+        rows = np.arange(m.shape[0])[:, None]
+        if outline:
+            ring = Image.new("L", im.size)
+            ImageDraw.Draw(ring).polygon([tuple(v) for v in outline], fill=255)
+            ring = np.asarray(ring) > 0
+            around = ndi.shift(ndi.binary_dilation(ring, iterations=max(1, int(tall * .15))).astype(float), by, order=0) > .5
+            bare, k = m & around & (rows < y1 + tall * .6), (on & ring).astype(float)
+        else:
+            bare, k = m & (rows < y1 + tall * .8), np.where(rows < y0 + tall, on, False).astype(float)
+        g[bare] = g[2, 2]
         k = ndi.shift(ndi.gaussian_filter(k, 1.), by, order=1)[..., None]
         moved = np.dstack([ndi.shift(a[..., c], by, order=1, mode="nearest") for c in range(3)])
         Image.fromarray((g * (1 - k) + moved * k).clip(0, 255).astype(np.uint8)).save(os.path.join(out, name))

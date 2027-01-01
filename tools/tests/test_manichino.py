@@ -167,6 +167,10 @@ class Disegni(unittest.TestCase):
             self.assertLess(np.abs(a[45, 120].astype(int) - (230, 130, 90)).max(), 4)      # the drawn head, where the head of the mannequin was
             self.assertLess(np.abs(a[200, 120].astype(int) - (40, 60, 120)).max(), 4)      # the body is still the mannequin
             self.assertEqual(len({tuple(a[5, 5]), tuple(a[295, 5])}), 1)
+            mannequin.head(os.path.join(d, "still.png"), os.path.join(d, "g"), os.path.join(d, "o"), 60, [[70, 15], [130, 15], [130, 60], [70, 60]])
+            b = np.asarray(Image.open(os.path.join(d, "o", "00.png")))
+            self.assertLess(np.abs(b[45, 120].astype(int) - (230, 130, 90)).max(), 4)
+            self.assertLess(np.abs(b[75, 95].astype(int) - (40, 60, 120)).max(), 4)        # the shoulder is not brought along
 
     def test_luce_di_bordo(self):
         with tempfile.TemporaryDirectory() as d:

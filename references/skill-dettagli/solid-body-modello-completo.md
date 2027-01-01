@@ -64,7 +64,8 @@ Lezione del 31/12/2026: movimento approvato, ma il risultato "sembra cel shading
 - **Riferimento di lato**: se mostra una falcata, si taglia sotto la cintura, o la falcata finisce in ogni fotogramma. A chi fa passi corti non si dice "walking": "in a very short slow step with both feet low".
 - **Il passo del riferimento torna in ogni fotogramma** (braccia e gambe sempre uguali, di solito a metà ciclo): cambiare le parole o il seme non basta. Si fa così, in quest'ordine:
   1. si disegna e si approva la **posa ferma** della vista; è lei il riferimento di stile, tagliata **sopra la cintura e le mani** di lato; di fronte, dove la cintura non cambia altezza, fin sotto la cintura: così resta dritta e i polsini sono uguali. Ciò che il riferimento mostra viene ricopiato alla sua altezza: cintura doppia, una mano in più;
-  2. `gfx mannequin head ferma.png guida/side --out base --tall 150`: la testa disegnata va sul manichino, così il volto è lo stesso in tutte le pose;
+  2. `gfx mannequin head ferma.png guida/side --out base --tall 150`: la testa disegnata va sul manichino, così il volto è lo stesso in tutte le pose. Testa bassa tra le spalle: `--outline`, o arriva anche un pezzo di schiena e la spalla si sdoppia;
+     Prima si confronta la posa ferma con la sua guida: se cintura o spalle stanno ad altre altezze, anche lei si rifà con `"start": 0.8`;
   3. in `gfx redraw` ogni immagine ha `"start": 0.8`: si parte dalla guida coperta di rumore e non dal solo rumore. Posa esatta, e un passo in meno: circa un terzo di tempo in meno;
   4. dalla richiesta si toglie "walking": resta "side view facing right". Un braccio nascosto si dice: "the far arm is hidden behind the body".
   Provato: a 0.6 il disegno resta creta, a 0.8 è inchiostro; a 1 torna il difetto.
