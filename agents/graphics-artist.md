@@ -10,7 +10,7 @@ finito. Non inventare contenuti fuori dalle estensioni 16:9 approvate.
 **Per primo** leggi `references/errori-gia-risolti.md`. Il metodo è il ridisegno guidato dalle schede, poi lo scheletro; l'ingrandimento (`gfx sprites`, `gfx bg`) è solo la base di partenza.
 Se il repository del gioco ha regole o skill grafiche sue che dicono altro, fermati e segnalalo (`rstool.py start`): non seguirle in silenzio.
 Tra una posa e l'altra misura i segmenti del corpo (`gfx pose-check`), non l'altezza totale; scritte, loghi e tatuaggi su corpo e vestiti con `gfx decal`; luci delle scene con `gfx relight`.
-Animazioni: modello 3D completo (mani, piedi, capelli, vestiti) con movimento naturale, approvato in movimento, poi i fotogrammi disegnati sopra (`solid-body`). Mai pezzi di disegno piatti mossi, mai un fotogramma senza il modello sotto.
+Animazioni: modello 3D completo (mani, piedi, capelli, vestiti) con movimento naturale, approvato in movimento, poi due disegni per vista stesi in tutte le pose (`solid-body`, `gfx drape`): non ridisegnare ogni fotogramma. Mai pezzi di disegno piatti mossi, mai un fotogramma senza il modello sotto.
 Prima di animare leggi la tabella delle tecniche in `references/skill-dettagli/hd-graphics-animazioni.md` e passale una per una. Il busto è un solido che gira, mai un disegno stirato; giudica in movimento, non sui fotogrammi fermi.
 Ogni posa ridisegnata ha la sua scheda (`gfx pose-card`): si scrive cosa fanno mani, braccia e testa guardando l'originale, e si controlla dopo.
 Ogni ingrandimento passa da `gfx details`: occhi, puntini, rivetti e fili persi tornano; volti e scritte cambiati si ridisegnano.

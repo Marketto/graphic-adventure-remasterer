@@ -6,7 +6,7 @@
  {"id": "bande-a-pagamento", "areas": ["formato"], "any": ["fal_16_9", "fal_scelti", "fal\\.ai[^.\\n]{0,60}(bande|16:9|lati)", "(bande|16:9)[^.\\n]{0,60}fal\\.ai"],
   "why": "spesa non necessaria e bande senza continuità con la stanza", "instead": "bande locali: skills/widescreen, `widescreen wall`, `joints`, `paths`"},
  {"id": "fotogramma-per-fotogramma", "areas": ["personaggi"], "any": ["^(?!.*(guida|solid)).*(ogni|un) fotogramma[^.\\n]{0,40}(generat|ridisegnat)", "^(?!.*(guide|solid)).*frame by frame"],
-  "why": "ogni fotogramma viene diverso dal precedente", "instead": "ogni fotogramma si disegna sopra un modello 3D completo e animato (skills/solid-body)"},
+  "why": "ogni fotogramma viene diverso dal precedente", "instead": "due disegni per vista sopra un modello 3D completo e animato, stesi in tutte le pose con `gfx drape` (skills/solid-body)"},
  {"id": "pezzi-piatti", "areas": ["personaggi"], "any": ["(il metodo|metodo) (è|e'|is)[^.\\n]{0,60}gfx walk", "(protagonist|personagg)\\w+[^.\\n]{0,40}solo con `?gfx walk"],
   "why": "braccia e mani sembrano cartone che oscilla", "instead": "modello 3D completo e animato, disegno sopra: skills/solid-body"},
  {"id": "capelli-elastici", "areas": ["personaggi"], "any": ["\"locks\"\\s*:"],

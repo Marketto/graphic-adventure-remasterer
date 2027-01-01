@@ -44,3 +44,10 @@ Provato su due personaggi molto diversi (uno magro, uno massiccio e ingobbito), 
 - **Capelli lunghi: tante ciocche, non una molla.** Con una molla sola la chioma è stata giudicata "un blocco di plastica che ondeggia". Servono pesi e ritardi diversi per ciocca, radice ferma, onda che scende, e due ciocche vicine che scorrono senza accavallarsi.
 - **Anche tante fasce molli sono gelatina.** Seconda bocciatura ("un'enorme gelatina"): ogni fascia aveva il suo ritardo, ma il disegno restava un foglio elastico; linee interne che ondeggiano, larghezza che cambia. Approccio nuovo: la ciocca è un'asta che si piega. Si misura che la larghezza vicino alla punta resti uguale mentre la punta si sposta.
 - **Più rotazione apre fessure alle ascelle.** Sotto va il colore del **braccio**, sotto a tutto: la media dei colori vicini mescolava la maglia bianca e lasciava un velo chiaro, l'inchiostro sembrava una bretella.
+
+## Pochi disegni stesi sul modello 3D
+- Misura su un ciclo di 24 pose: due disegni per vista mostrano il 92-94% di ciò che si vede in tutto il ciclo, otto il 93-96%. Il resto non lo mostra nessun disegno (interno del braccio, sotto la suola): lo dà la guida.
+- Fronte e spalle si vedono lungo l'asse del corpo: un disegno vale anche specchiato, tranne lettere e segni.
+- Il trasporto funziona perché ogni pixel conosce la sua posizione **a riposo** sulla stoffa; il flusso ottico tra immagini vicine invece si strappa dove una gamba copre l'altra.
+- I contorni non si trasportano mai: li dà il modello in ogni posa. Si trasporta solo l'interno, a più di due pixel dal bordo.
+- Lo stesso ordine di preferenza dei disegni per tutto il ciclo: cambiarlo a metà è un salto visibile, anche tra due disegni belli.

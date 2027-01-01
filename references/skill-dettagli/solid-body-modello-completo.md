@@ -98,7 +98,7 @@ Lezione del 31/12/2026: movimento approvato, ma il risultato "sembra cel shading
 1. **Modello fermo**, accanto ai disegni approvati: fronte, tre quarti, lato, spalle. Mani e scarpe ingrandite.
 2. **Modello che cammina**, senza disegno, da tutti i lati, a velocità vera, accanto all'originale. Una domanda sola nel report: "si muove in modo naturale?". **Non si disegna la serie finché la risposta non è sì.** Se il movimento era già approvato, e si è solo trasferito, si mostra insieme ai primi fotogrammi disegnati.
 3. **Quattro passi lontani tra loro** (0, 6, 12, 18 su 24) nella prima vista, uno nelle altre, sopra il modello: uno solo non dice se la mano resta la stessa. Aspetto, volto e colori dai disegni approvati.
-4. Tutti i fotogrammi, poi il gioco. Pose ferme, gesti e azioni vengono dallo **stesso modello**.
+4. Con `gfx mannequin` tutti i fotogrammi, con `gfx drape` due disegni per vista stesi in tutte le pose, giudicati in movimento; poi il gioco. Pose ferme, gesti e azioni vengono dallo **stesso modello**.
 
 Se l'utente boccia due volte la stessa parte, ci si ferma: il difetto è nel metodo o nel modello, non nel fotogramma.
 
@@ -108,7 +108,17 @@ Se l'utente boccia due volte la stessa parte, ci si ferma: il difetto è nel met
 - Spalle: nessun bordo tra manica e busto sopra la spalla.
 - Video a velocità vera e rallentato: un foglio di fotogrammi fermi non mostra il cartone.
 
+## Come si costruisce
+1. **Misure** dai disegni approvati: altezza di ogni articolazione, lunghezza dei segmenti, larghezze. Un'unità = un pixel del disegno grande, suolo a zero, x avanti, y a sinistra, z in alto.
+2. **Base**: un corpo umano libero con scheletro completo delle dita (gli elementi di base di MakeHuman sono CC0; la licenza si ricontrolla sulla versione scaricata). Si tiene ciò che è difficile, le mani; busto, vestiti, scarpe e capelli si costruiscono sulle misure del personaggio.
+3. **Pezzi con un nome**: maglia, polsini, pantaloni, risvolti, scarpe, lacci, mani, testa. Ogni vertice sa a quale pezzo appartiene: è ciò che permette di stendere il disegno.
+4. **Movimento**: una cattura di camminata in .bvh con licenza libera (l'archivio di Carnegie Mellon permette ogni uso) → `gfx mocap`: ciclo medio già chiuso. Si portano le **rotazioni** della persona sulle lunghezze del personaggio, poi si fissano i piedi a terra
+   e si aggiungono le dita in ritardo e l'oscillazione dei capelli misurata sui fotogrammi originali.
+5. **Uscita**: `body.npz` (vertici a riposo, facce, pezzi) e `walk.npz` (stessi vertici in ogni posa), formato in testa a `tools/blender/passes.py`.
+
 ## Stato
-Provato su tre protagonisti, quattro viste ciascuno (24 pose e la posa ferma), tutti portati nel gioco e fatti camminare per la loro storia intera: una donna in abito corto e tacchi (approvata dall'utente: "è perfetta"), un uomo magro con maglione e jeans a zampa, uno massiccio e curvo in canottiera.
+Con `gfx mannequin`. Provato su tre protagonisti, quattro viste ciascuno (24 pose e la posa ferma), tutti portati nel gioco e fatti camminare per la loro storia intera: una donna in abito corto e tacchi (approvata dall'utente: "è perfetta"), un uomo magro con maglione e jeans a zampa, uno massiccio e curvo in canottiera.
 Tempi su CPU a 2 core: manichino 1 secondo a fotogramma; disegno a 528x864 circa 1 minuto e 50 con `"start": 0.8`, 3 minuti senza; rifinitura 2-4 secondi. Una vista di 24 pose: 45-50 minuti. Si mettono in conto 10-15 pose da rifare per personaggio.
-Da provare: cappotto lungo, corpi non umani, corsa e salto. `gfx solid` costruisce il solido dai disegni, una scheda per vista: resta utile per figure lontane o secondarie e per stili a tinte sfumate.
+Da provare: cappotto lungo, corpi non umani, corsa e salto. 
+Con `gfx drape`. Provato su un personaggio: modello e campione disegnato approvati, ciclo completo montato in quattro direzioni. Restano da provare il gioco e un secondo personaggio con vestiti lunghi. Costruire il modello è ancora lavoro a mano, personaggio per personaggio: gli strumenti generici
+coprono tutto il resto (`gfx mocap`, `passes.py`, `gfx drape`). `gfx solid` resta per figure lontane o secondarie (`solid-body-scheda-per-vista.md`).

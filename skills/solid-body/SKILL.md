@@ -1,11 +1,11 @@
 ---
 name: solid-body
-description: Il metodo per ogni personaggio che si muove (camminate, gesti, azioni). Prima un modello 3D completo di mani, piedi, capelli e vestiti con movimento naturale, poi i fotogrammi disegnati sopra, da ogni angolazione. Il 3D non si vede mai. Usala sempre prima di animare un personaggio, e quando sembra di cartone, le ombre saltano, le mani sono sbagliate, il volto cambia o si gonfia, o l'utente chiede volume, movimento meno rigido, corpo 3D come guida, ombre più fluide, volto uguale al disegno approvato.
+description: Il metodo per ogni personaggio che si muove (camminate, gesti, azioni). Prima un modello 3D completo di mani, piedi, capelli e vestiti con movimento naturale, poi pochi disegni chiave stesi sul modello in ogni posa e da ogni angolazione. Il 3D non si vede mai. Usala sempre prima di animare un personaggio, e quando sembra di cartone, le ombre saltano, le mani sono sbagliate, il volto cambia o si gonfia, o l'utente chiede volume, movimento meno rigido, corpo 3D come guida, ombre più fluide, volto uguale al disegno approvato.
 ---
 
 # Corpo solido sotto al disegno
 
-**Il 3D dice dove sta ogni cosa e come cade la luce. Ciò che si vede è disegnato, tutti i fotogrammi, uno per uno.**
+**Il 3D dice dove sta ogni cosa. Ciò che si vede è disegno.**
 **Si comincia dal modello completo, non dai pezzi di disegno**: corpo unico per tutte le viste, mani destra e sinistra con le dita, scarpe, capelli, vestiti, camminata naturale. L'utente approva il solo modello in movimento
 **prima** che si disegni un fotogramma. Requisiti, passaggi e controlli: `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/solid-body-modello-completo.md`, da leggere prima di iniziare.
 Si parte dai disegni approvati del personaggio (skill `hd-graphics`). Capelli e stoffa sciolti: skill `hair-and-cloth`, sulla stessa testa e lo stesso passo.
@@ -13,58 +13,73 @@ Si parte dai disegni approvati del personaggio (skill `hd-graphics`). Capelli e 
 ## Chi fa che cosa
 | Cosa | Da dove viene | Perché |
 |---|---|---|
-| posa, ingombri, contatto dei piedi | solido (`gfx solid guide`) | ossa vere: bacino e petto girano al contrario, ginocchio, caviglia |
-| linee, mani, anatomia, scarpe | modello di ridisegno, su **ogni** fotogramma | i fotogrammi ricavati dai vicini si strappano dove una gamba copre l'altra |
-| ombre e pieghe | disegnate: pochi neri pieni e pochi tratti. Dal solido (`gfx solid shade`) solo se lo stile approvato è a tinte sfumate | quelle del solido danno l'effetto cel shading |
-| volto | disegno approvato (`gfx solid face`) | ridisegnato ogni volta perde l'espressione |
+| posa, ingombri, contorni, contatto dei piedi | modello 3D | uguali in ogni fotogramma, nessun arto in più |
+| pieghe, tratteggio, mani, scarpe | **pochi disegni** del modello di ridisegno, stesi lungo la stoffa (`gfx drape`) | un punto della manica ha sempre lo stesso disegno: niente sfarfallio |
+| tinte | colori approvati, tessuto per tessuto | il ridisegno le sposta ogni volta |
+| volto e capelli | disegno approvato, agganciato all'osso della testa; tra due viste, parti dei disegni approvati (`gfx turnhead`) | ridisegnato perde l'espressione e la somiglianza |
+| zone che nessun disegno mostra | la guida a china | mai inventate, mai buchi |
 
-## Procedura
-**Personaggi principali: `gfx mannequin`** (scheda, esempi e lezioni in `solid-body-modello-completo.md`):
-1. `fetch`, poi la scheda: stazza del disegno approvato, vestiti, postura, passo già approvato. `guide` disegna tutte le viste.
-2. L'utente guarda il manichino che cammina, e quattro passi disegnati lontani tra loro.
-3. `gfx redraw` su ogni posa; `cut`, `pin`, `tint`. `draw_again` elenca le pose da rifare.
-4. Foglio con tutte le pose, video accanto alla versione prima, poi `gfx pack-frames` e la partita di prova.
+## Due strade per il disegno
+| | `gfx drape` | `gfx mannequin` |
+|---|---|---|
+| Che cosa si disegna | due pose per vista, stese lungo la stoffa nelle altre | ogni posa |
+| Serve | modello costruito pezzo per pezzo, Blender | una scheda: corpo libero MakeHuman, vestiti e capelli descritti |
+| Forte in | fermezza (niente sfarfallio), rotazioni, poche ore di disegno | tratto vivo, muscoli, pieghe che cambiano col passo; tre personaggi già nel gioco |
+| Costo | costruire il modello | 45-50 minuti per vista su CPU, 10-15 pose da rifare |
 
-**Figure lontane o secondarie, stili a tinte sfumate: `gfx solid`**, una scheda per vista.
-I comandi scritti da soli (guide, job, finish...) sono passi di gfx solid in `rstool.py`. Una scheda per vista.
-La vista che è lo specchio di un'altra non si ridisegna: si rifinisce lo stesso lavoro e si specchiano i fotogrammi. Se c'è una lettera, la rifinitura si fa con una seconda scheda in cui la lettera è già girata al contrario.
-1. **La scheda del corpo.**
-   - Il personaggio cammina già con `gfx walk`: `from-walk camminata.json --view front --out corpo.json`. Stessi disegni, articolazioni e passo approvati; se ha occhi e palpebre animati (`head`) li tiene.
-   - Altrimenti si scrive da `references/solido.example.json`: parti (busto, testa, gambe, braccia) sulla stessa tela, complete anche dove un'altra le copriva. Di lato la gamba lontana può essere la stessa con `tone` 0,87; **il braccio no**: serve la mano dell'altro lato, o il personaggio ha due mani destre.
-   - **Materiali**: `from-walk` ne propone dai colori del disegno; si dà loro un nome e si usano **gli stessi in tutte le viste**, con tinta e ombra del gioco. `folds: true`: le pieghe interne vengono dal solido.
-     `only` in ogni parte dice quali materiali ha: senza, una scarpa bianca prende il grigio di una lettera e una mano il marrone della cintura.
-     `paint: true`: tutto dal solido, per lettere, stemmi, disegni sulla maglia, che il modello riscrive ogni volta e che nella vista specchiata uscirebbero al contrario.
-   - Tutte le voci: testa di `tools/remaster_tools/solid.py`.
-2. **La guida**: `guide corpo.json --out guida --only 0 6 12 18`, si guarda ingrandita, si corregge, poi tutti i fotogrammi. Un difetto della guida torna in ogni disegno: correggerla costa minuti, ridisegnare costa ore.
-   - Occhi, naso e bocca leggibili: uno scarabocchio o una macchia nel disegno di partenza torna in ogni fotogramma. Si pulisce lì.
-   - Orlo di un solo tratto (la parte finisce alla curva dell'orlo, `clip`; coscia dietro, `z` negativo). Piedi sempre distinti (`pass`), stinco non troppo accorciato (`knee`; con il passo di `gfx walk`, il secondo numero di ogni riga di `legs`).
-   - Mento e colletto dalla parte giusta tra testa e busto (`clip`, `without`); capelli davanti e dietro senza scalino.
-   - Spalla nuda: braccio e petto sono un corpo solo (`merge`), senza linea né ombra che li stacchi. Braccio e mano brutti nel disegno di partenza si ridisegnano da soli prima di fare la guida: due minuti contro ore.
-3. **Il lavoro**: `job corpo.json guida --out lavoro/job.json --who "..." --portrait volto.png`.
-   - `--who`, in inglese: chi è, che cosa indossa pezzo per pezzo, verso dove cammina, "both arms and both shoes complete". Solo cose vere: una parola in più diventa un disegno in più (una "stripe" diventa due fasce sulle maniche). Di spalle: "seen from behind, no face visible", nessun ritratto. Se il personaggio ha la scheda di `gfx pose-card`, si passa con `--character`.
-   - `--portrait`: **solo il primo piano del volto**. Una figura intera come riferimento fa copiare anche la sua posa.
-   - `--notes`: parole in più per singoli fotogrammi. Se un braccio passa dietro al corpo: "the other arm is hidden behind the body: do not add another arm"; un bracciale o un guanto si nomina solo dove si vede.
-   - Il fondo lo sceglie il comando: bianco, o una tinta lontana dai vestiti se il personaggio porta del bianco.
-4. **Il ridisegno**: `rstool.py gfx redraw lavoro/job.json --resume` riparte da dove era. Prima 2 fotogrammi lontani tra loro per ogni vista, si guardano con il passo 5, poi la serie.
-5. **La rifinitura**: `finish corpo.json lavoro/job.json --out finiti`: riporta i disegni sulla tela, toglie fondo e firme, mette i colori del gioco, le ombre del solido e il volto approvato.
-   - `ok` falso: `off_the_guide` = disegni che non seguono la posa, si rifanno; `weak` = materiali da correggere; `jump` deve scendere da prima a dopo.
-   - `face.region` sta 3-5 pixel dentro al viso, così la cucitura cade su pelle liscia. Senza `eyes` o `look` il volto sembra una maschera.
-6. **Si guarda**: tutti i fotogrammi in un foglio (dita, scarpe, orlo, oggetti su braccio giusto, arti in più), poi un video con prima e dopo. Si rifanno solo i fotogrammi sbagliati: si cancellano da `raw/` e si riprende.
-7. **La posa ferma**: la stessa scheda con `"still": true, "frames": 1`, stessi passi. Senza, il personaggio cambia aspetto quando si ferma.
-8. **Nel gioco**: `gfx pack-frames`, poi la partita di prova.
+Si sceglie una volta per gioco, su un personaggio, e l'utente giudica le due camminate a velocità vera. Poi la stessa per tutti.
+
+**`gfx mannequin`**: `fetch` e scheda → `guide` → posa ferma disegnata e approvata → `head` → `redraw` con `"start": 0.8` → `cut`, `pin`, `tint` → foglio delle pose, video, `pack-frames`. Scheda ed errori: `solid-body-modello-completo.md`.
+
+## Procedura con `gfx drape`
+Comandi `rstool.py gfx ...`. Scheda: `references/drape.example.json`; tutte le voci in testa a `tools/remaster_tools/drape.py`.
+1. **Modello e movimento**, approvati prima di disegnare (dettaglio sopra). `mocap camminata.bvh --save cicli` ricava il ciclo chiuso da una cattura vera.
+2. **Le passate**: `tools/blender/passes.py body.npz walk.npz views.json passes` con il Python di Blender: per ogni pixel di ogni posa, quale pezzo è, dove sta sulla stoffa, come è girato.
+   `THREADS=2` e più processi con `--only`, uno per vista o gruppo di pose.
+3. **Quali pose disegnare**: `drape plan scheda.json`. Di solito due per vista bastano: aggiungerne altre sei copre solo 1-3 punti in più.
+4. **La guida**: `drape guide scheda.json guide`. Si guarda ingrandita: contorni a china e colori piatti. Un difetto qui torna in ogni disegno.
+5. **Il lavoro**: `drape job scheda.json guide --out lavoro/job.json --only front:3 ... --with riferimenti.json`. Riferimenti: guida, disegno approvato di quella vista, fotogramma del gioco della stessa fase. **Mai più di tre.**
+6. **Il ridisegno**: `redraw lavoro/job.json --resume`; con una scheda video, anche da 3 GB, `--card <cartella di stable-diffusion.cpp>`.
+7. **Il controllo**: `drape check scheda.json` dice quali parti non sono dove le ha il modello. Mano, braccio o gamba segnati, o `outside`: altro seme (`--seed`); se sbaglia due volte, è la posa: `drape plan scheda.json --avoid front:12` ne sceglie un'altra. Risvolti, orli e suole segnati da soli: si tiene, li dà un altro disegno o la guida.
+   Poi si guarda ogni disegno: dita, mani in più, scarpe.
+8. **Tutto il ciclo**: `drape finish scheda.json --out finiti` (secondi, non ore), poi `drape steady scheda.json finiti`: i picchi sono i punti da guardare per primi.
+9. **Si guarda in movimento**, a velocità vera, accanto all'originale, tutte le viste insieme. Una correzione al modello, ai colori o alla testa si rifà dal passo 8 senza ridisegnare, finché la posa dei disegni non cambia.
+10. **Pose ferme, gesti, azioni**: stesso modello, stessi disegni; si aggiunge un disegno solo per ciò che `plan` dà scoperto. Poi `gfx pack-frames` e la partita di prova.
+
+**Rotazioni e viste intermedie** (il personaggio si gira, cammina in diagonale): in `views` la vista nuova prende la stoffa dalle due vicine con `from`, senza disegni suoi; la testa si compone con `gfx turnhead` dai disegni approvati
+di fronte, profilo e spalle, **mai ridisegnata**. Come: `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/solid-body-rotazioni.md`.
+
+Figure lontane o secondarie, senza modello completo: `gfx solid`, una scheda per vista (`${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/solid-body-scheda-per-vista.md`).
 
 ## Se non va
+Con il modello completo (`gfx drape`):
+
+| Si vede | Causa | Si cambia |
+|---|---|---|
+| il ridisegno cambia posa, testa o braccia | la guida è una resa 3D liscia | guida a china (`drape guide`) |
+| una seconda testa nel disegno | un primo piano del volto tra i riferimenti | si toglie: il volto c'è già nel disegno approvato |
+| memoria della scheda video esaurita | quattro riferimenti, o `--vram` basso | tre al massimo, 2,36 GB su una scheda da 3 |
+| una manica cambia pieghe di colpo | cambia il disegno da cui viene | un solo ordine per tutto il ciclo (`keys`) |
+| macchie di un altro tessuto, briciole d'inchiostro | parte disegnata altrove | tinta e ombra giuste in `cloths`; `plain` per polsini e risvolti |
+| grigi che virano al verde o al marrone | il ridisegno | in `cloths` tinta neutra: resta solo la luce |
+| mentre si gira sembra un'altra persona | testa intermedia ridisegnata | `gfx turnhead`, parti dei disegni approvati |
+| testa schiacciata vista da dietro | nuca presa dal profilo | nuca dal disegno di spalle, larga come lì |
+| lettera sulla maglia scurita o a rovescio | presa come stoffa | un riquadro in `free` |
+
+Con le schede per vista (`gfx solid`):
+
 | L'utente dice | Causa | Si cambia |
 |---|---|---|
 | cartone che si piega o che oscilla | disegni piatti mossi | il modello completo, non un'altra correzione ai pezzi |
 | ha due mani destre | braccio lontano copiato dal vicino | mani vere, destra e sinistra |
 | nessuno cammina a pugni stretti | mani ricalcate da pochi pixel | mani rilassate, dita semiaperte |
-| sembra cel shading, un videogioco in 3D | guida con contorni e ombre nette, o ombre del solido sopra al disegno | manichino di creta senza linee, disegno approvato, dalla testa alla coscia, come stile, ombre lasciate disegnate |
+| sembra un videogioco in 3D | si vede la guida | si ridisegna sopra; se il problema torna, modello completo e `gfx drape` |
 | il viso è gonfio | il modello arrotonda la mascella | contorno più stretto verso il mento, capelli scuri attorno, poi `face` |
 | il viso è statico | occhi spalancati e uguali | `face` con gli occhi del disegno approvato, `eyes` compilato |
-| la camminata saltella, spariscono pezzi | disegni fuori posto di pochi pixel, ritaglio troppo stretto | `gfx mannequin pin`, poi si ridisegnano quelli elencati |
-| la pelle ha un altro colore | tinta del modello di disegno | `gfx mannequin tint` con le tinte misurate sullo sprite originale |
-| le ombre saltano | troppi tratteggi e sfumature | poche ombre piene, "no hatching, no dots"; `shade` solo in stili sfumati |
+| le ombre saltano | ogni disegno ha le sue | poche ombre piene, "no hatching, no dots"; `shade` solo in stili sfumati |
+| sembra cel shading | guida con linee e ombre nette, o ombre del solido sopra al disegno | manichino di creta, disegno approvato come stile, ombre lasciate disegnate |
+| la camminata saltella, spariscono pezzi | disegni fuori posto di pochi pixel | `gfx mannequin pin`, poi si ridisegnano quelli elencati |
+| la pelle ha un altro colore | tinta del modello di disegno | `gfx mannequin tint`, tinte misurate sullo sprite |
 | caviglia tozza, piede staccato | stinco troppo accorciato | `knee` più basso, si ridisegnano solo quei fotogrammi |
 | ha tre braccia, o il bracciale cambia polso | il modello completa ciò che non vede | `--notes` su quei fotogrammi |
 | la lettera sulla maglia cambia o è al contrario | disegnata dal modello | materiale con `paint` |
@@ -74,10 +89,7 @@ La vista che è lo specchio di un'altra non si ridisegna: si rifinisce lo stesso
 | manca una scarpa | i piedi si coprono nella guida | `pass` più alto; "both shoes complete and visible" |
 | l'orlo ha due righe | sotto al vestito è rimasta pelle nella parte del busto | `clip` alla curva dell'orlo |
 
-Se si corregge la guida si confrontano vecchia e nuova e si ridisegnano solo i fotogrammi cambiati; quelli con un difetto visibile sempre.
-
 ## Tempi e limiti
-Su un computer senza scheda video: guida e rifinitura pochi secondi a fotogramma, il ridisegno 3-4 minuti. Una vista di 24 fotogrammi è circa un'ora e mezza: si mostra la prima prima di fare le altre.
-Mentre il modello disegna non si lancia altro di pesante: raddoppia i tempi. Un solo modello alla volta.
-Se si corregge la guida si confrontano vecchia e nuova e si rifanno solo i fotogrammi cambiati davvero, più quelli con un difetto visibile.
-Provato: camminate di fronte, di spalle e di lato; vestito corto, jeans larghi, figura magra e figura massiccia. Non ancora provato: cappotto lungo, corpi non umani, corsa e salto (servono pose proprie).
+Misurati su un personaggio, 72 pose (24 per tre viste; la quarta è lo specchio), 16 processori e una scheda video da 3 GB: passate un minuto e mezzo, guide 30 secondi, **6 disegni circa 30 minuti (5 l'uno) invece delle 6 ore di 72**,
+montaggio 15 secondi. Si mettano in conto gli scarti: circa un disegno su cinque non tiene la posa, soprattutto con una suola verso chi guarda o un braccio piegato di spalle. Il costo vero è il modello; ogni movimento in più costa minuti. Mentre si disegna non si lancia altro di pesante.
+Provato con `drape`: una camminata, figura magra con maglia e pantaloni. Con `mannequin`: tre personaggi, quattro viste, nel gioco, anche con vestito corto. **Non ancora provato**: cappotti lunghi, corpi non umani, corsa e salto; una figura asimmetrica non può usare `mirror`.
