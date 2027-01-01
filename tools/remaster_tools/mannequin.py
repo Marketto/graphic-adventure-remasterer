@@ -631,7 +631,8 @@ def tint(drawn, out, colours, guide_=None):
             tall, edge = np.histogram(v.max(1), 48)
             flat = np.median(v[np.abs(v.max(1) - edge[np.argmax(ndi.gaussian_filter1d(tall.astype(float), 1.2))]) < 9], 0)       # the flat tone, not its shadow
             w = ndi.gaussian_filter(m.astype(float), .8)
-            new += rgb * (want[k] / np.maximum(flat, 8)) * w[..., None]
+            plain = want[k] * (top / max(flat.max(), 8))[..., None]                       # mostly by its light alone: a shade that leans to another hue stays the same cloth
+            new += (.7 * plain + .3 * rgb * (want[k] / np.maximum(flat, 8))) * w[..., None]
             total += w
         a[..., :3] = np.where(on[..., None], new / np.maximum(total, 1e-3)[..., None], rgb)
         Image.fromarray(a.clip(0, 255).round().astype(np.uint8)).save(os.path.join(out, name))
