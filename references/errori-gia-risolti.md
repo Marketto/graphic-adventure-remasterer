@@ -31,6 +31,7 @@ Si legge **per intero prima di qualunque lavoro grafico**, anche in un progetto 
 | Crepe e bordi a zig-zag dentro la chioma o la stoffa | ogni ciocca spostata per conto suo | un solo disegno guidato da tutte le guide, che vicino ai confini si mescolano | `gfx masses check`: `loose_bits` |
 | Buchi o macchie dietro braccia e spalle quando i capelli si muovono | corpo e parte sciolta sullo stesso disegno | due disegni interi: corpo completo sotto, parte sciolta completa dove era coperta | `gfx masses blank`, `join` |
 | Metà delle pose con le stesse braccia e gambe | il disegno di riferimento mostra un passo, e il modello lo copia | riferimento dalla posa ferma, testa disegnata sulla guida, si parte dalla guida sotto rumore | `gfx mannequin head`, `"start": 0.8` in `gfx redraw` |
+| Cintura doppia, una terza mano | il riferimento di stile le mostra a un'altezza diversa dalla guida | riferimento tagliato sopra la cintura: la guida dice già dove stanno | fianchi e mani ingranditi, guida e disegno uno sopra l'altro |
 | Gioco schiacciato o stirato | proporzione dei pixel decisa dopo | si decide e si prova nel gioco prima di disegnare | `widescreen aspect-decide`, `aspect-verify` |
 | Bande laterali che non continuano la stanza | giudicate in miniatura | pareti dal punto di fuga, giunzioni ingrandite | `widescreen joints`, `wall` |
 | Lampade, aste o scaffali che si fermano al vecchio bordo | elementi ripetuti non contati | stesso passo e stessa luce, in geometria nella guida | elenco di ciò che si ripete a ogni bordo |
