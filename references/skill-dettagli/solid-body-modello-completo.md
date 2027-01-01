@@ -85,6 +85,8 @@ Lezione del 31/12/2026: movimento approvato, ma il risultato "sembra cel shading
 6. Lenti e altri dettagli piccoli che cambiano tinta da una posa all'altra: si prende la zona dalla posa ferma e si riporta sulle altre, dove combacia meglio.
 7. Entrata nel gioco: scala, suola e mezzeria si misurano una volta per vista e si scrivono. La **fase del passo** di lato si trova confrontando le sagome, ma due pose opposte hanno la stessa sagoma: si decide guardando quale braccio è avanti. Di fronte e di spalle la sagoma non basta mai: si guarda quale piede è alzato nello sprite.
 
+8. **Il volto che si muove**: prima di disegnare la serie si ingrandiscono i volti di tutti i fotogrammi originali. Se il personaggio si guarda intorno, chiude gli occhi o gira la testa, una testa sola per tutte le pose cancella il suo carattere: a `gfx mannequin head` si dà una cartella con una testa per fotogramma. Le teste già approvate si riusano, portate alla tinta di pelle del corpo nuovo.
+
 ### Richieste che sembrano contraddirsi
 | Richiesta | Richiesta | Come stanno insieme |
 |---|---|---|

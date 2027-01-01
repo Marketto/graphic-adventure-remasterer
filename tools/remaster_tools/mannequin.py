@@ -513,21 +513,21 @@ def figure(im):
 def head(still, guide_, out, tall, outline=None):
     """still: the approved standing drawing, same view and same canvas as the guides; tall: height of its head in pixels, from the top to the chin.
     The drawn head goes on the mannequin in place of its bare one: the model keeps the same face in every frame, and has only the rest to draw.
-    outline [[x, y], ...] on the still: for a head sunk between the shoulders, where a band as tall as the head would take a piece of the back with it"""
-    src = Image.open(still)
-    on, a = figure(src), np.asarray(src.convert("RGB")).astype(float)
-
+    still may be a folder with one drawn head for each frame, same names as the guides: eyes that look around, a head that turns, eyelids.
+    outline [[x, y], ...] from the middle of the head and its top: for a head sunk between the shoulders, where a band as tall as the head would take a piece of the back with it"""
     def where(m):
         y = np.nonzero(m.any(1))[0][0]
         rows = [np.nonzero(r)[0] for r in m[y + int(tall * .1):y + int(tall * .45)] if r.any()]
         if not rows:
             raise ValueError(f"tall {tall}: nessuna testa in quell'altezza")
         return y, np.mean([(r[0] + r[-1]) / 2 for r in rows])
-    y0, x0 = where(on)
     os.makedirs(out, exist_ok=True)
     names = sorted(n for n in os.listdir(guide_) if n.endswith(".png"))
     for name in names:
         im = Image.open(os.path.join(guide_, name))
+        src = Image.open(os.path.join(still, name) if os.path.isdir(still) else still)
+        on, a = figure(src), np.asarray(src.convert("RGB")).astype(float)
+        y0, x0 = where(on)
         if im.size != src.size:
             raise ValueError(f"{name}: {im.size}, la posa ferma e' {src.size}")
         flat = Image.new("RGB", im.size, (205, 205, 208))
@@ -538,7 +538,7 @@ def head(still, guide_, out, tall, outline=None):
         rows = np.arange(m.shape[0])[:, None]
         if outline:
             ring = Image.new("L", im.size)
-            ImageDraw.Draw(ring).polygon([tuple(v) for v in outline], fill=255)
+            ImageDraw.Draw(ring).polygon([(v[0] + x0, v[1] + y0) for v in outline], fill=255)
             ring = np.asarray(ring) > 0
             around = ndi.shift(ndi.binary_dilation(ring, iterations=max(1, int(tall * .15))).astype(float), by, order=0) > .5
             bare, k = m & around & (rows < y1 + tall * .6), (on & ring).astype(float)
