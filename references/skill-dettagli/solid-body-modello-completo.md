@@ -109,6 +109,6 @@ Se l'utente boccia due volte la stessa parte, ci si ferma: il difetto è nel met
 - Video a velocità vera e rallentato: un foglio di fotogrammi fermi non mostra il cartone.
 
 ## Stato
-Provato: una donna in abito corto e tacchi (24 pose di lato, approvate dall'utente: "è perfetta"), un uomo magro con maglione e jeans a zampa, uno massiccio in canottiera. Viste: tre quarti, fronte, spalle, mani sui fianchi.
-Tempi su CPU a 2 core: manichino 1 secondo a fotogramma, disegno 4 minuti a 640x1056 e 3 minuti a 528x864; rifinitura 2 secondi. Una vista di 24 pose più quella ferma: 75-105 minuti.
+Provato su tre protagonisti, quattro viste ciascuno (24 pose e la posa ferma), tutti portati nel gioco e fatti camminare per la loro storia intera: una donna in abito corto e tacchi (approvata dall'utente: "è perfetta"), un uomo magro con maglione e jeans a zampa, uno massiccio e curvo in canottiera.
+Tempi su CPU a 2 core: manichino 1 secondo a fotogramma; disegno a 528x864 circa 1 minuto e 50 con `"start": 0.8`, 3 minuti senza; rifinitura 2-4 secondi. Una vista di 24 pose: 45-50 minuti. Si mettono in conto 10-15 pose da rifare per personaggio.
 Da provare: cappotto lungo, corpi non umani, corsa e salto. `gfx solid` costruisce il solido dai disegni, una scheda per vista: resta utile per figure lontane o secondarie e per stili a tinte sfumate.
