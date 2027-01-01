@@ -345,3 +345,38 @@ def test_many_equal_decisions_are_taken_one_after_the_other(data, tmp_path):
             b.close()
     finally:
         srv.terminate()
+
+
+def test_a_decision_in_the_summary_leads_to_its_own_item(data, tmp_path):
+    """in a browser: the link shows the question itself, even beyond "Mostra altri" and with a tall picture"""
+    play = pytest.importorskip("playwright.sync_api")
+    chrome = next((c for c in (shutil.which(n) for n in ("google-chrome", "chromium", "chromium-browser")) if c), None)
+    if not chrome:
+        pytest.skip("serve un browser")
+    d = r.load(data)
+    a = pic(tmp_path / "a.png", "red")
+    r.merge(d, "oggetti", [{"id": f"o{k}", "name": f"Oggetto {k}", "after": a, **({"ask": ASK} if k in (0, 20, 60) else {})} for k in range(70)])
+    r.save(d, data)
+    r.build(data, str(tmp_path / "pagina"))
+    srv = subprocess.Popen([sys.executable, "-m", "http.server", "8766", "--bind", "127.0.0.1", "-d", str(tmp_path / "pagina")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    inside = """k=>{const a=document.querySelector(`[data-ask="${k}"]`);if(!a)return false;const q=a.getBoundingClientRect();
+      return q.top>=document.querySelector("#menu").getBoundingClientRect().bottom&&q.bottom<=document.querySelector("#end").getBoundingClientRect().top}"""
+    try:
+        time.sleep(1)
+        with play.sync_playwright() as p:
+            b = p.chromium.launch(executable_path=chrome, args=["--no-sandbox"])
+            g = b.new_page(viewport={"width": 390, "height": 800})
+            g.goto("http://127.0.0.1:8766/index.html", wait_until="domcontentloaded")
+            for k in (60, 0, 20):
+                g.locator("#asks a", has_text=f"Oggetto {k}:").click()
+                g.wait_for_timeout(200)
+                assert g.evaluate(inside, f"oggetti--o{k}"), k
+                assert g.locator(".here b").first.inner_text() == f"Oggetto {k}"
+                g.locator("#nav a").first.click()
+                g.wait_for_timeout(100)
+            g.goto("http://127.0.0.1:8766/index.html?x#oggetti--o60", wait_until="domcontentloaded")     # the address alone is enough
+            g.wait_for_timeout(300)
+            assert g.evaluate(inside, "oggetti--o60")
+            b.close()
+    finally:
+        srv.terminate()
