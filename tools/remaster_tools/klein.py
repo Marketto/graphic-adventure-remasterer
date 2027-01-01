@@ -30,8 +30,10 @@ def plan(job):
         if miss:
             raise ValueError(f"immagine {i + 1}: manca {miss[0]}")
         _check_face(i, x, base, refs)
+        if "start" in x and not 0 < x["start"] <= 1:
+            raise ValueError(f"immagine {i + 1}: start va da 0 (resta la guida) a 1 (rumore puro)")
         items.append({"prompt": x["prompt"], "refs": refs, "size": (w, h), "seed": x.get("seed", 1),
-                      "steps": x.get("steps", 4), "out": os.path.join(base, x["out"])})
+                      "steps": x.get("steps", 3 if "start" in x else 4), "start": x.get("start"), "out": os.path.join(base, x["out"])})
     return items
 
 
@@ -115,6 +117,19 @@ def _fill(model, path, torch):
     return model.eval()
 
 
+def _from_guide(pipe, guide, size, seed, start, steps, torch):
+    """start from the first picture under noise and not from noise alone: the pose stays that of the guide even when another reference shows a different one"""
+    import numpy as np
+    from diffusers.pipelines.flux2.pipeline_flux2_klein import compute_empirical_mu
+    w, h = size
+    sig = [float(v) for v in np.linspace(start, start / steps, steps)]
+    pipe.scheduler.set_timesteps(sigmas=sig, mu=compute_empirical_mu(image_seq_len=(h // TILE) * (w // TILE), num_steps=4))
+    s, gen = float(pipe.scheduler.sigmas[0]), torch.Generator().manual_seed(seed)                # the scheduler shifts it: .8 becomes about .97
+    clean = pipe._encode_vae_image(pipe.image_processor.preprocess(guide, height=h, width=w).to(pipe.vae.dtype), generator=gen)
+    noise = torch.randn(clean.shape, generator=gen, dtype=torch.float32).to(clean.dtype)
+    return {"sigmas": sig, "latents": (1 - s) * clean + s * noise, "generator": gen}
+
+
 def redraw(job, model, threads=None, resume=False):
     """model: local folder of the diffusers repository; the 8-bit copies are written next to it the first time"""
     items = plan(job)
@@ -154,8 +169,9 @@ def redraw(job, model, threads=None, resume=False):
     rows = []
     for x, e in zip(items, emb):
         t = time.time()
-        im = pipe(prompt_embeds=e, image=[Image.open(r).convert("RGB") for r in x["refs"]], width=x["size"][0], height=x["size"][1],
-                  num_inference_steps=x["steps"], guidance_scale=1.0, generator=torch.Generator().manual_seed(x["seed"])).images[0]
+        refs = [Image.open(r).convert("RGB") for r in x["refs"]]
+        extra = _from_guide(pipe, refs[0], x["size"], x["seed"], x["start"], x["steps"], torch) if x["start"] else {"generator": torch.Generator().manual_seed(x["seed"])}
+        im = pipe(prompt_embeds=e, image=refs, width=x["size"][0], height=x["size"][1], num_inference_steps=x["steps"], guidance_scale=1.0, **extra).images[0]
         os.makedirs(os.path.dirname(x["out"]) or ".", exist_ok=True)
         part = x["out"] + ".part.png"                                          # a picture cut short by a stop is never taken for a finished one
         im.save(part)

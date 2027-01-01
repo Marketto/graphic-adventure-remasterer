@@ -150,6 +150,23 @@ class Disegni(unittest.TestCase):
             self.assertLess(np.abs(a[130, 150, :3].astype(int) - (48, 130, 32)).max(), 4)
             self.assertLess(a[130, 111, :3].max(), 30)
 
+    def test_testa_disegnata(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "g"))
+
+            def man(face, x, mode):
+                im = Image.new(mode, (200, 300), (0, 0, 0, 0) if mode == "RGBA" else (210, 210, 212))
+                p = ImageDraw.Draw(im)
+                p.rectangle((x - 30, 70, x + 30, 280), fill=(40, 60, 120))
+                p.ellipse((x - 25, 20, x + 25, 80), fill=face)
+                return im
+            man((230, 130, 90), 100, "RGB").save(os.path.join(d, "still.png"))
+            man((90, 200, 90), 120, "RGBA").save(os.path.join(d, "g", "00.png"))
+            self.assertTrue(mannequin.head(os.path.join(d, "still.png"), os.path.join(d, "g"), os.path.join(d, "o"), 60)["ok"])
+            a = np.asarray(Image.open(os.path.join(d, "o", "00.png")))
+            self.assertLess(np.abs(a[45, 120].astype(int) - (230, 130, 90)).max(), 4)      # the drawn head, where the head of the mannequin was
+            self.assertLess(np.abs(a[200, 120].astype(int) - (40, 60, 120)).max(), 4)      # the body is still the mannequin
+            self.assertEqual(len({tuple(a[5, 5]), tuple(a[295, 5])}), 1)
 
 if __name__ == "__main__":
     unittest.main()

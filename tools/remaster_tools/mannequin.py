@@ -494,6 +494,55 @@ def guide(spec, out, views=None, only=None):
             "next": "prima si guarda il manichino che cammina, senza disegno; poi `gfx redraw` sopra a quattro passi lontani"}
 
 
+def figure(im):
+    """the one figure of a picture, with or without a transparent ground"""
+    if im.mode == "RGBA" and np.asarray(im)[..., 3].min() < 128:
+        on = np.asarray(im)[..., 3] > 128
+    else:
+        a = np.asarray(im.convert("RGB")).astype(float)
+        ground = np.median(np.r_[a[:12].reshape(-1, 3), a[:, :6].reshape(-1, 3)], 0)
+        lab, _ = ndi.label((np.abs(a - ground).max(2) < 20) & (np.ptp(a, axis=2) < np.ptp(ground) + 14))
+        edge = np.unique(np.r_[lab[0], lab[-1], lab[:, 0], lab[:, -1]])
+        on = ~np.isin(lab, edge[edge > 0])
+    lab, n = ndi.label(on)
+    if not n:
+        raise ValueError("nessuna figura nell'immagine")
+    return lab == 1 + np.argmax(ndi.sum(on, lab, range(1, n + 1)))
+
+
+def head(still, guide_, out, tall):
+    """still: the approved standing drawing, same view and same canvas as the guides; tall: height of its head in pixels, from the top to the chin.
+    The drawn head goes on the mannequin in place of its bare one: the model keeps the same face in every frame, and has only the rest to draw"""
+    src = Image.open(still)
+    on, a = figure(src), np.asarray(src.convert("RGB")).astype(float)
+
+    def where(m):
+        y = np.nonzero(m.any(1))[0][0]
+        rows = [np.nonzero(r)[0] for r in m[y + int(tall * .25):y + int(tall * .75)] if r.any()]
+        if not rows:
+            raise ValueError(f"tall {tall}: nessuna testa in quell'altezza")
+        return y, np.mean([(r[0] + r[-1]) / 2 for r in rows])
+    y0, x0 = where(on)
+    os.makedirs(out, exist_ok=True)
+    names = sorted(n for n in os.listdir(guide_) if n.endswith(".png"))
+    for name in names:
+        im = Image.open(os.path.join(guide_, name))
+        if im.size != src.size:
+            raise ValueError(f"{name}: {im.size}, la posa ferma e' {src.size}")
+        flat = Image.new("RGB", im.size, (205, 205, 208))
+        flat.paste(im, (0, 0), im if im.mode == "RGBA" else None)
+        g, m = np.asarray(flat).astype(float).copy(), figure(im)
+        y1, x1 = where(m)
+        bare = m & (np.arange(m.shape[0])[:, None] < y1 + tall * .8)
+        g[bare] = g[2, 2]
+        k = np.where(np.arange(m.shape[0])[:, None] < y0 + tall, on, False).astype(float)
+        by = (int(round(y1 - y0)), int(round(x1 - x0)))
+        k = ndi.shift(ndi.gaussian_filter(k, 1.), by, order=1)[..., None]
+        moved = np.dstack([ndi.shift(a[..., c], by, order=1, mode="nearest") for c in range(3)])
+        Image.fromarray((g * (1 - k) + moved * k).clip(0, 255).astype(np.uint8)).save(os.path.join(out, name))
+    return {"ok": bool(names), "frames": len(names), "out": out}
+
+
 def cut(drawn, guide_, out, window=None):
     """window [x, y, w, h]: the piece of the mannequin's canvas that was drawn (all of it if missing). Nothing is cut by its distance from the mannequin: hair,
     cuffs and heels may well stick out. Only the ground goes, and the black strokes on the floor"""

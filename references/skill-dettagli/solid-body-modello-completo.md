@@ -9,7 +9,7 @@ Ogni giro correggeva un sintomo (busto che si gonfia, spalle incollate, polsi, m
 Anche un corpo 3D generico non basta: un manichino rigido è stato bocciato come "burattino". Servono anatomia, vestiti e movimento veri **insieme**.
 
 ## Comandi
-`rstool.py gfx mannequin fetch scheda.json --out corpo-libero` (una volta, fuori dal repository), `guide scheda.json --out guida` (una cartella per vista), poi `gfx redraw`, `cut` (sfondo e ombra a terra), `pin` (aggancio), `tint` (colori dell'originale). L'ordine è questo. Scheda: `references/manichino.example.json`.
+`rstool.py gfx mannequin fetch scheda.json --out corpo-libero` (una volta, fuori dal repository), `guide scheda.json --out guida` (una cartella per vista), poi `head` (dopo la posa ferma), `gfx redraw`, `cut` (sfondo e ombra a terra), `pin` (aggancio), `tint` (colori dell'originale). L'ordine è questo. Scheda: `references/manichino.example.json`.
 
 ### La scheda, voce per voce (dal personaggio al manichino)
 | Se il personaggio | Si scrive |
@@ -62,6 +62,12 @@ Lezione del 31/12/2026: movimento approvato, ma il risultato "sembra cel shading
 - Senza filo e senza differenza di tono due gambe dello stesso colore si confondono. È la causa più comune di posa inventata.
 - Parole che servono: "brush ink outlines going from thin to thick, a few solid black shadow shapes, two or three short ink strokes". Parole da negare: dots, stippling, hatching, crosshatching, texture, gradients. Senza, escono puntini e tratteggi che in movimento tremano.
 - **Riferimento di lato**: se mostra una falcata, si taglia sotto la cintura, o la falcata finisce in ogni fotogramma. A chi fa passi corti non si dice "walking": "in a very short slow step with both feet low".
+- **Il passo del riferimento torna in ogni fotogramma** (braccia e gambe sempre uguali, di solito a metà ciclo): cambiare le parole o il seme non basta. Si fa così, in quest'ordine:
+  1. si disegna e si approva la **posa ferma** della vista; è lei il riferimento di stile, tagliata sotto la cintura: non ha un passo da copiare;
+  2. `gfx mannequin head ferma.png guida/side --out base --tall 150`: la testa disegnata va sul manichino, così il volto è lo stesso in tutte le pose;
+  3. in `gfx redraw` ogni immagine ha `"start": 0.8`: si parte dalla guida coperta di rumore e non dal solo rumore. Posa esatta, e un passo in meno: circa un terzo di tempo in meno;
+  4. dalla richiesta si toglie "walking": resta "side view facing right". Un braccio nascosto si dice: "the far arm is hidden behind the body".
+  Provato: a 0.6 il disegno resta creta, a 0.8 è inchiostro; a 1 torna il difetto.
 - Ombra a terra: le frasi che la negano ("no shadow") spesso la fanno comparire. Funziona "the figure floats alone in the middle of an empty flat light grey background: nothing under the shoes".
 - Un fotogramma sbagliato si ritenta una volta con un altro seme; se cambia lo stile si tiene il migliore dei due. In 24 pose uno imperfetto non si vede.
 - Nei e piccoli segni non si nominano: cambiano posto; si aggiungono dopo, agganciati alla testa del modello.
