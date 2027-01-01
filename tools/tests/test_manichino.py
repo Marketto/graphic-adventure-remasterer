@@ -194,5 +194,21 @@ class Disegni(unittest.TestCase):
                 self.assertLess(np.abs(a[250, 136, :3] - wanted).max(), 12)
                 self.assertLess(np.abs(a[60, 100, :3] - (200, 110, 80)).max(), 12)
 
+    def test_scarpa_grigia(self):
+        with tempfile.TemporaryDirectory() as d:
+            for n, mode, ground in (("g", "RGBA", (0, 0, 0, 0)), ("d", "RGB", (206, 206, 210))):
+                os.makedirs(os.path.join(d, n))
+                im = Image.new(mode, (400, 1056), ground)
+                p = ImageDraw.Draw(im)
+                p.rectangle((170, 60, 230, 980), fill=(230, 150, 110), outline=(10, 10, 12), width=4)
+                p.rectangle((170, 980, 300, 1030), fill=(84, 84, 88), outline=(10, 10, 12), width=4)
+                if n == "d":
+                    p.rectangle((60, 1028, 160, 1034), fill=(12, 12, 14))                          # a shadow on the floor
+                im.save(os.path.join(d, n, "00.png"))
+            mannequin.cut(os.path.join(d, "d"), os.path.join(d, "g"), os.path.join(d, "o"))
+            a = np.asarray(Image.open(os.path.join(d, "o", "00.png")))[..., 3]
+            self.assertGreater(a[1020, 280], 250)
+            self.assertEqual(a[1031, 90], 0)
+
 if __name__ == "__main__":
     unittest.main()

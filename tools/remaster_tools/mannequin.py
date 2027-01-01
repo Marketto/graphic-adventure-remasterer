@@ -572,6 +572,7 @@ def cut(drawn, guide_, out, window=None):
         on = ~back
         low = np.arange(rows)[:, None] > rows * .86
         paint = on & (((top > 58) & (spread > 24)) | (np.abs(top - ground.max()) > 22) & (top > ground.max()))      # colour, or a white shoe
+        paint |= on & ndi.binary_dilation(m, iterations=max(1, int(6 * k))) & (top > 48) & (top < ground.max() - 40)      # a grey shoe, where the mannequin has its foot
         lab, n = ndi.label(paint)
         paint = np.isin(lab, 1 + np.nonzero(ndi.sum(paint, lab, range(1, n + 1)) > 60 * k * k)[0])
         near, close = ndi.distance_transform_edt(~paint), ndi.distance_transform_edt(~m)
