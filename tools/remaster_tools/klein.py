@@ -162,3 +162,33 @@ def redraw(job, model, threads=None, resume=False):
         os.replace(part, x["out"])
         rows.append({"out": x["out"], "seconds": round(time.time() - t)})
     return {"images": rows, "seconds": round(time.time() - t0)}
+
+
+def redraw_card(job, folder, vram=2.36, resume=False, only=None):
+    """the same work on a video card, even a small one (3 GB), with stable-diffusion.cpp. folder: bin/sd-cli, klein-q4.gguf, qwen-q4.gguf, vae.safetensors.
+    vram: GB the program may use; with three pictures 2.0 is not enough on a 3 GB card and 2.36 is. A fourth picture never fits"""
+    import subprocess
+    f = lambda *a: os.path.join(os.path.expanduser(folder), *a)  # noqa: E731
+    miss = [x for x in (f("bin", "sd-cli"), f("klein-q4.gguf"), f("qwen-q4.gguf"), f("vae.safetensors")) if not os.path.exists(x)]
+    if miss:
+        raise ValueError(f"manca {', '.join(miss)}")
+    items, t0, rows = plan(job), time.time(), []
+    if only:
+        items = [x for x in items if os.path.splitext(os.path.basename(x["out"]))[0] in only]
+    heavy = [os.path.basename(x["out"]) for x in items if len(x["refs"]) > 3]
+    if heavy:
+        raise ValueError(f"al massimo tre immagini di riferimento: {', '.join(heavy)}")
+    for x in items:
+        if resume and os.path.exists(x["out"]):
+            continue
+        t, (w, h) = time.time(), x["size"]
+        os.makedirs(os.path.dirname(x["out"]) or ".", exist_ok=True)
+        c = subprocess.run([f("bin", "sd-cli"), "--diffusion-model", f("klein-q4.gguf"), "--llm", f("qwen-q4.gguf"), "--vae", f("vae.safetensors"), *[a for r in x["refs"] for a in ("-r", r)],
+                            "-o", x["out"], "-W", str(w), "-H", str(h), "-s", str(x["seed"]), "--steps", str(x["steps"]), "--cfg-scale", "1", "--sampling-method", "euler", "--diffusion-fa",
+                            "--offload-to-cpu", "--max-vram", str(vram), "--vae-tiling", "--disable-image-metadata", "-p", x["prompt"]],
+                           env={**os.environ, "LD_LIBRARY_PATH": f("bin")}, capture_output=True, text=True, errors="replace")
+        if c.returncode or not os.path.exists(x["out"]):
+            raise RuntimeError(f"{x['out']}: {(c.stdout + c.stderr)[-600:]}")
+        rows.append({"out": x["out"], "seconds": round(time.time() - t)})
+        print(json.dumps(rows[-1]), flush=True)
+    return {"images": rows, "seconds": round(time.time() - t0)}
