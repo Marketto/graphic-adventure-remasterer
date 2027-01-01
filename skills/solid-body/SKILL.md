@@ -16,7 +16,7 @@ Si parte dai disegni approvati del personaggio (skill `hd-graphics`). Capelli e 
 | posa, ingombri, contorni, contatto dei piedi | modello 3D | uguali in ogni fotogramma, nessun arto in più |
 | pieghe, tratteggio, mani, scarpe | **pochi disegni** del modello di ridisegno, stesi lungo la stoffa (`gfx drape`) | un punto della manica ha sempre lo stesso disegno: niente sfarfallio |
 | tinte | colori approvati, tessuto per tessuto | il ridisegno le sposta ogni volta |
-| volto e capelli | disegno approvato, agganciato all'osso della testa | ridisegnato perde l'espressione e la somiglianza |
+| volto e capelli | disegno approvato, agganciato all'osso della testa; tra due viste, parti dei disegni approvati (`gfx turnhead`) | ridisegnato perde l'espressione e la somiglianza |
 | zone che nessun disegno mostra | la guida a china | mai inventate, mai buchi |
 
 ## Procedura
@@ -34,6 +34,9 @@ Comandi `rstool.py gfx ...`. Scheda: `references/drape.example.json`; tutte le v
 9. **Si guarda in movimento**, a velocità vera, accanto all'originale, tutte le viste insieme. Una correzione al modello, ai colori o alla testa si rifà dal passo 8 senza ridisegnare, finché la posa dei disegni non cambia.
 10. **Pose ferme, gesti, azioni**: stesso modello, stessi disegni; si aggiunge un disegno solo per ciò che `plan` dà scoperto. Poi `gfx pack-frames` e la partita di prova.
 
+**Rotazioni e viste intermedie** (il personaggio si gira, cammina in diagonale): in `views` la vista nuova prende la stoffa dalle due vicine con `from`, senza disegni suoi; la testa si compone con `gfx turnhead` dai disegni approvati
+di fronte, profilo e spalle, **mai ridisegnata**. Come: `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/solid-body-rotazioni.md`.
+
 Figure lontane o secondarie, senza modello completo: `gfx solid`, una scheda per vista (`${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/solid-body-scheda-per-vista.md`).
 
 ## Se non va
@@ -47,6 +50,8 @@ Con il modello completo (`gfx drape`):
 | una manica cambia pieghe di colpo | cambia il disegno da cui viene | un solo ordine per tutto il ciclo (`keys`) |
 | macchie di un altro tessuto, briciole d'inchiostro | parte disegnata altrove | tinta e ombra giuste in `cloths`; `plain` per polsini e risvolti |
 | grigi che virano al verde o al marrone | il ridisegno | in `cloths` tinta neutra: resta solo la luce |
+| mentre si gira sembra un'altra persona | testa intermedia ridisegnata | `gfx turnhead`, parti dei disegni approvati |
+| testa schiacciata vista da dietro | nuca presa dal profilo | nuca dal disegno di spalle, larga come lì |
 | lettera sulla maglia scurita o a rovescio | presa come stoffa | un riquadro in `free` |
 
 Con le schede per vista (`gfx solid`):

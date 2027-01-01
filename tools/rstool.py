@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import importlib
 
-_MODULES = ("assets details posecard closeups walkmatch follow masses solid drape mocap outpaint related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
+_MODULES = ("assets details posecard closeups walkmatch follow masses solid drape turnhead mocap outpaint related refpack pose decal walk framepack trainset lighting klein phrase audio audio_midi audio_restyle audio_band audio_sf2 authors controls detect extract falai font font_bitmap gfx hints keys modelli "
             "loading manual plan platforms playthrough progress project qa rawframe recipe release report review style regia text theme timing "
             "symmetry transcribe usage video voice voiceref voiceseg walls widescreen work").split()
 
@@ -592,6 +592,9 @@ def main(argv=None):
     y.add_argument("spec"); y.add_argument("--out", required=True); y.add_argument("--only", nargs="*", metavar="vista:posa"); y.set_defaults(fn=lambda a: out(_friendly(drape.finish, a.spec, a.out, a.only)))
     y = ms.add_parser("steady", help="quanto cambia lo stesso punto di stoffa da una posa alla successiva: i picchi si vedono come scatti")
     y.add_argument("spec"); y.add_argument("drawn", help="cartella scritta da finish"); y.set_defaults(fn=lambda a: out(_friendly(drape.steady, a.spec, a.drawn)))
+    x = sg.add_parser("turnhead", help="la testa tra due viste approvate (rotazioni, passo in diagonale) senza ridisegnarla: parti dei disegni approvati portate dove le mette il giro (skill solid-body)")
+    x.add_argument("spec", help="references/turnhead.example.json"); x.add_argument("--out", required=True); x.add_argument("--only", nargs="*", metavar="vista")
+    x.set_defaults(fn=lambda a: out(_friendly(turnhead.turn, a.spec, a.out, a.only)))
     x = sg.add_parser("mocap", help="una camminata vera (.bvh) ridotta a un ciclo medio che si chiude, e le sue misure: si sceglie quella più vicina al personaggio")
     x.add_argument("files", nargs="+"); x.add_argument("--save", help="cartella: un .npz per file, con le rotazioni di ogni osso (x avanti, y sinistra, z in alto)")
     x.set_defaults(fn=lambda a: out(_friendly(mocap.measure, a.files, a.save)))

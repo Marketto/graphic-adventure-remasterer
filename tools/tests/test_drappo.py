@@ -133,6 +133,33 @@ class Drappo(unittest.TestCase):
             self.assertLess(abs(x.mean() - W / 2), 2)
             self.assertLess(abs(np.ptp(y) - 40), 4)                                        # 60 pixels of drawing on 40 of model
             self.assertLess(abs(y.max() - (H - 8 - 190)), 3)
+            deep = {"image": "head.png", "points": [[50, 80], [50, 20]], "rest": [[20, 0, 160], [20, 0, 230]]}       # the neck ends inside the coat
+            seen = []
+            for over in ([], ["coat"]):
+                self.write({**self.spec, "head": {"back": {**deep, "over": over}}})
+                drape.finish(self.path, os.path.join(self.d, "heads"), ["back:1"], workers=1)
+                a = np.asarray(Image.open(os.path.join(self.d, "heads", "back-01.png"))).astype(int)
+                seen.append(a[H - 8 - 168, W // 2, :3])
+            self.assertGreater(seen[0][1], 150)
+            self.assertLess(np.abs(seen[1] - RED).max(), 30)                               # the collar stays in front
+        finally:
+            self.write(self.spec)
+
+    def test_a_view_in_between_has_no_drawings_of_its_own(self):
+        self.draw(0)
+        for i in range(6):
+            passes(os.path.join(self.d, "passes"), "turn", i, 5)
+        views = {"back": {"mirror": True}, "turn": {}}
+        try:
+            self.write({**self.spec, "views": views})
+            with self.assertRaisesRegex(ValueError, "turn"):
+                drape.finish(self.path, os.path.join(self.d, "turns"), ["turn:1"], workers=1)
+            self.write({**self.spec, "views": {**views, "turn": {"from": ["back"]}}})
+            r = drape.finish(self.path, os.path.join(self.d, "turns"), ["turn:1"], workers=1)
+            self.assertEqual(r["order"]["turn"]["coat"][0].partition(":")[0], "back")
+            a, q = np.asarray(Image.open(os.path.join(self.d, "turns", "turn-01.png"))).astype(int), drape.Drape(self.path).pose("turn", 1)
+            fold = (q["part"] == 1) & (np.abs(q["rest"][..., 2] - 120) < 2) & (np.abs(q["rest"][..., 1]) < 15)
+            self.assertLess(a[fold][:, :3].mean(), 60)
         finally:
             self.write(self.spec)
 

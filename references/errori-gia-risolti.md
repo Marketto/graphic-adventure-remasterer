@@ -20,6 +20,7 @@ Si legge **per intero prima di qualunque lavoro grafico**, anche in un progetto 
 | Corpo di cartone stampato che flette | il disegno intero deformato | modello 3D completo sotto, pochi disegni stesi sopra (skill `solid-body`) | `gfx drape`, video |
 | Ombre che saltano tra un fotogramma e l'altro | ogni disegno ha le sue | ombre e pieghe dal corpo 3D, linee dal disegno | `gfx solid shade`, `steady` prima e dopo |
 | Volto gonfio, statico o diverso a ogni passo | ridisegnato ogni volta | il volto approvato sulla testa 3D, sguardo fermo sulla meta | `gfx solid face` |
+| Il volto diventa di un altro mentre il personaggio si gira | teste tra due viste ridisegnate, anche con i riferimenti giusti | parti dei disegni approvati portate dove le mette il giro, niente ridisegno | `gfx turnhead`: `sheet.png` ingrandito, poi il giro in movimento |
 | Il modello copia la posa del riferimento | riferimento a figura intera | solo il primo piano del volto | due fotogrammi di prova |
 | Braccia che sembrano protesi | arto attaccato sopra al busto, col contorno chiuso e lo spessore di un tubo | spalla fusa col petto (`merge`), braccio rastremato, mano rilassata ridisegnata a parte | la spalla ingrandita, in tre fotogrammi |
 | Colore di un vestito finito su un altro | materiali simili cercati ovunque | ogni parte dice i suoi (`only`), un pixel appartiene a un solo materiale | foglio dopo `gfx solid finish` |

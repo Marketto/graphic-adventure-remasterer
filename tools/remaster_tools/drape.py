@@ -11,7 +11,8 @@ pose is carried to all the others along the cloth. So the model draws two poses 
 spec.json:
   passes   folder of `tools/blender/passes.py`: <view>-<NN>.npz (piece, position at rest, normal, depth for every pixel, at twice the size)
   frames   24
-  views    {"front": {"mirror": true}, "side": {}}   mirror: the body is symmetric and seen along its axis, so a drawing also serves flipped
+  views    {"front": {"mirror": true}, "side": {}, "threequarter": {"from": ["side", "front"]}}   from: a view in between (turns), with no drawings of
+           its own or few: the cloth comes from the drawings of these views too. mirror: the body is symmetric and seen along its axis, so a drawing also serves flipped
   cloths   {"wool": {"flat": [r,g,b], "shade": [r,g,b], "line": 1, "step": 13}}   colours approved; line: thickness of the inner lines (.6 for laces and
            fingers); step: how deep a fold of the shape must be to get a line; "ink": true, dark lines are part of it (laces, hands)
   parts    [{"name": "sleeve_l", "pieces": ["jersey"], "cloth": "wool", "where": [axis, "above" | "below", value]}, ...]
@@ -21,7 +22,8 @@ spec.json:
            "keys": {"front": ["3", "3m"]}: which drawings, best first ("m" = flipped). Without it the order is worked out from what each one shows
   free     [{"part": "chest", "box": [[x,y,z],[x,y,z]]}]   letters and marks: any colour is good there, and never flipped
   head     {"front": {"image": "head-front.png", "points": [[x,y],[x,y]], "rest": [[x,y,z],[x,y,z]]}}   approved head, cut at the base of the neck, and two of
-           its points (neck, crown) on the drawing and on the model at rest: the face is the same in every frame
+           its points (neck, crown) on the drawing and on the model at rest: the face is the same in every frame.
+           "over": ["collar"]: parts of the body that stay in front of it, for a head cut at the neck, without a collar of its own
   drawings folder with <view>-<NN>.png (any suffix after a dash)"""
 import functools
 import glob
@@ -187,7 +189,8 @@ class Drape:
 
     def _key(self, view, name):
         """a drawing as a source: (colours, part, position at rest, pixels that can be trusted)"""
-        flipped, frame = name[-1] == "m", int(name.strip("m"))
+        view = name.rpartition(":")[0] or view
+        flipped, frame = name[-1] == "m", int(name.rpartition(":")[2].strip("m"))
         p = self.pose(view, frame)
         im = np.asarray(Image.open(self.drawing(view, frame)).convert("RGBA").resize(p["part"].shape[::-1], 1)).astype(np.float32)
         rgb, part, rest = im[..., :3], p["part"], p["rest"]
@@ -212,6 +215,9 @@ class Drape:
         return rgb, part, rest, ok
 
     def sources(self, view, keys):
+        return self._own(view, keys) + [f"{v}:{n}" for v in self.spec["views"][view].get("from", []) for n in self._own(v, self.drawn(v))]
+
+    def _own(self, view, keys):
         return [f"{k}{m}" for k in keys for m in (("", "m") if self.spec["views"][view].get("mirror") else ("",))]
 
 
@@ -454,6 +460,10 @@ def _head(d, view, frame, body):
     g = np.dstack([ndi.affine_transform(ndi.gaussian_filter(g[..., k], blur), m, offset=(o.imag, o.real), output_shape=size[::-1], order=1) for k in range(4)])
     gone = ndi.gaussian_filter(((ndi.distance_transform_edt(~mine) < 8 * part.shape[0] / TALL) & ~(ndi.binary_erosion(part > 0, iterations=1) & ~mine)).astype(np.float32), .6)[..., None]
     b = np.dstack([body[..., :3] / 255 * body[..., 3:] / 255, body[..., 3] / 255]) * (1 - gone)
+    front = np.isin(part, [n for n, q in enumerate(d.parts, 1) if q["name"] in h.get("over", [])])
+    if front.any():
+        front = ndi.gaussian_filter(ndi.binary_dilation(front, iterations=2).astype(np.float32), .6)[..., None]      # with its outline
+        g, b = g * (1 - front), b + (np.dstack([body[..., :3] / 255 * body[..., 3:] / 255, body[..., 3] / 255]) - b) * front
     r = g + b * (1 - g[..., 3:])
     return np.dstack([r[..., :3] / np.maximum(r[..., 3:], 1e-3), r[..., 3]]).clip(0, 1) * 255, round(float(np.degrees(np.angle(turn))), 1)
 
@@ -474,7 +484,7 @@ def finish(path, out, only=None, workers=None):
     d = Drape(path)
     os.makedirs(out, exist_ok=True)
     want, workers = _wanted(d, only), workers or os.cpu_count() or 1
-    missing = [v for v in {v for v, _ in want} if not d.drawn(v)]
+    missing = [v for v in {v for v, _ in want} if not d.sources(v, d.drawn(v))]
     if missing:
         raise ValueError(f"viste senza disegni: {', '.join(missing)}")
     with ProcessPoolExecutor(workers) as ex:
