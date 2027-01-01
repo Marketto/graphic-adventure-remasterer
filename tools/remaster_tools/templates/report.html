@@ -30,7 +30,7 @@ section{background:var(--board);border-radius:12px;padding:20px 16px;position:re
 h2{font-size:clamp(26px,6vw,38px)}section>p{margin:8px 0 0;max-width:68ch}.leg{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0 0;padding:0;list-style:none;font-size:15px}
 .leg li::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;background:var(--c);vertical-align:-1px}section .bar{height:14px;margin-top:14px}
 h3{font-size:20px;margin:22px 0 0}.grid{display:grid;gap:10px;margin-top:10px;grid-template-columns:repeat(auto-fill,minmax(148px,1fr))}.grid.big{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}.grid.row{grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr))}
-.it{background:var(--paper);color:var(--ink);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}.it.bad{outline:4px solid var(--accent)}
+.it{background:var(--paper);color:var(--ink);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}.it.bad{outline:4px solid var(--accent)}.it.here{box-shadow:0 0 0 6px var(--second)}.it:focus{outline-offset:0}
 .pic{display:grid;place-items:center;padding:0;border-radius:0;background:#4b4f55;width:100%;min-height:96px}.big .pic{background:#000}.pic.cut,.big .pic.cut,#stage.cut{background:#a3a69f}.pic i{display:block;max-width:100%}
 .it div.t{padding:8px 10px;display:grid;gap:2px;flex:1;align-content:start}.it b{line-height:1.2}.it small{font-size:14px;line-height:1.3}.it .f{margin:0 8px 8px;background:none;border:1.5px solid var(--ink)}.it.bad .f{background:var(--accent);color:var(--on);border-color:var(--accent)}
 .did{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 0;padding:0;list-style:none;font-size:13px;line-height:1.25}.did li{border:1px solid var(--ink);border-radius:4px;padding:1px 6px}.did li.no{border-style:dashed;opacity:.75}section>.did{margin-top:10px;font-size:15px}section>.did li{border-color:var(--paper)}
@@ -53,7 +53,7 @@ dialog{border:0;padding:0;margin:0;width:100vw;height:100dvh;max-width:none;max-
 <script>{
 const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const COL={todo:"#8d949b",doing:"#e3b23c",enlarged:"#7fa7c9",ready:"#f08a4b",approved:"#58a862",fix:"#d64550"};
-let D,M={},db=null,list=[],at=0;const lists={},made={};const key="report-"+document.title,busy={},again={},tm={},cards={};
+let D,M={},db=null,list=[],at=0;const lists={},made={},more={};const key="report-"+document.title,busy={},again={},tm={},cards={};
 try{M=JSON.parse(localStorage.getItem(key))||{}}catch(e){}
 const msg=t=>$("msg").textContent=t,K=(s,i)=>s.id+"--"+i.id;
 // un segno vale per la revisione su cui è stato messo
@@ -71,8 +71,8 @@ function ask(i,k){const b=el("fieldset","ask");b.setAttribute("role","radiogroup
  c.onclick=()=>{const v=pick(k,i),q=edit(k,i);q.choice=v===o.id?"":o.id;save(k);asks();if(run&&q.choice&&o.then!=="fix")ahead()};b.append(c);return[c,o.id]});b.dataset.ask=k;b.r=()=>bs.forEach(([c,id])=>c.setAttribute("aria-checked",pick(k,i)===id));b.r();return b}
 const askAll=()=>D.sections.flatMap(s=>s.items.filter(i=>i.ask).map(i=>[s,i,K(s,i)]));
 function asks(){document.querySelectorAll("[data-ask]").forEach(b=>b.r());const b=$("asks");if(!b)return;const left=askAll().filter(([,i,k])=>!pick(k,i));b.textContent="";b.hidden=!left.length;b.append(el("h2","",left.length===1?"Una decisione aspetta te":left.length+" decisioni aspettano te"));
- const by=new Map();left.forEach(x=>{by.has(x[0])||by.set(x[0],[]);by.get(x[0]).push(x)});const link=(s,t)=>{const a=el("a","",t);a.href="#"+(D.pages.find(p=>p.sections.includes(s.id))||{}).id;b.append(a)};
- by.forEach((q,s)=>{if(q.length>4)link(s,`${s.title}: ${q.length} da decidere, uno alla volta`);else q.forEach(([,i])=>link(s,i.name+": "+i.ask.question))})}
+ const by=new Map();left.forEach(x=>{by.has(x[0])||by.set(x[0],[]);by.get(x[0]).push(x)});const link=(id,t)=>{const a=el("a","",t);a.href="#"+id;b.append(a)};
+ by.forEach((q,s)=>{if(q.length>4)link(s.id,`${s.title}: ${q.length} da decidere, uno alla volta`);else q.forEach(([,i,k])=>link(k,i.name+": "+i.ask.question))})}
 // molte decisioni uguali: una dopo l'altra a schermo intero, e dopo un sì arriva da sola la prossima
 let run=null,wait=0;
 const cur=()=>run||list,open_=()=>run.findIndex(([,i,k])=>!pick(k,i));
@@ -124,12 +124,18 @@ function part(s){const x=el("section");x.id=s.id;x.append(el("h2","",s.title));i
  const T=Object.entries(s.made||{});if(T.length){const y=el("ul","did");y.setAttribute("aria-label","Trasformazioni nella sezione");T.sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>y.append(el("li","",`${k}: ${num(v)}`)));x.append(y)}if(s.note)x.append(el("p","",s.note));const one=series(s);if(one)x.append(one);
  const G=new Map();s.items.forEach(i=>{const g=i.group||"";G.has(g)||G.set(g,[]);G.get(g).push(i)});
  G.forEach((q,g)=>{if(g)x.append(el("h3","",`${g} (${q.length})`));const wide=q.some(i=>i.audio)?" row":(q[0].after||q[0].before||[])[5]>=480?" big":"",d=el("div","grid"+wide);x.append(d);const N=wide?24:36;let n=0;
-  const m=el("button","more"),add=()=>{q.slice(n,n+N).forEach(i=>d.append(card(s,i)));n+=N;m.hidden=n>=q.length;m.textContent=`Mostra altri ${Math.min(N,q.length-n)} di ${q.length-n}`};m.type="button";m.onclick=add;x.append(m);add()});return x}
+  const m=el("button","more"),add=()=>{q.slice(n,n+N).forEach(i=>d.append(card(s,i)));n+=N;m.hidden=n>=q.length;m.textContent=`Mostra altri ${Math.min(N,q.length-n)} di ${q.length-n}`};m.type="button";m.onclick=add;q.forEach(i=>more[K(s,i)]=add);x.append(m);add()});return x}
+// un collegamento può portare a una voce precisa: figura e domanda insieme se ci stanno, altrimenti la domanda intera
+function reach(k){while(!cards[k])more[k]();const e=cards[k].e,top=$("menu").offsetHeight+10,low=innerHeight-$("end").offsetHeight-10,b=e.getBoundingClientRect(),q=(e.querySelector(".ask")||e).getBoundingClientRect();
+ scrollTo(0,scrollY+(b.height<=low-top?b.top-top:Math.min(q.top-top,Math.max(b.top-top,q.bottom-low))));
+ document.querySelectorAll(".here").forEach(x=>x.classList.remove("here"));e.classList.add("here");e.tabIndex=-1;e.focus({preventScroll:true})}
 // una sezione si disegna la prima volta che la si apre: le altre restano fuori dalla revisione
-function go_(first){let id=decodeURIComponent(location.hash.slice(1));const own=D.pages.find(p=>p.id===id)||D.pages.find(p=>p.sections.includes(id));id=own?own.id:"home";
+function go_(first){let id=decodeURIComponent(location.hash.slice(1));const want=id,sec=D.sections.find(s=>s.id===id||s.items.some(i=>K(s,i)===id)),one=sec&&sec.id!==id;const own=D.pages.find(p=>p.id===id)||sec&&D.pages.find(p=>p.sections.includes(sec.id));id=own?own.id:"home";
  list=lists[id]=lists[id]||[];if(!made[id]){made[id]=own?el("div"):home();if(own)own.sections.forEach(q=>made[id].append(part(D.sections.find(s=>s.id===q))));$("main").append(made[id])}
  for(const k in made)made[k].hidden=k!==id;document.querySelectorAll("audio").forEach(o=>o.pause());$("end").hidden=id==="home";
  $("nav").querySelectorAll("a").forEach(a=>{const on=a.dataset.p===id;on?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current");if(on)$("nav").scrollLeft=a.offsetLeft-$("nav").clientWidth/2+a.offsetWidth/2});
+ if(own&&one)return reach(want);
+ const many=own&&!first&&$(want)&&$(want).querySelector("button.one");if(many&&own.sections[0]!==want)return scrollTo(0,scrollY+$(want).getBoundingClientRect().top-$("menu").offsetHeight-10);
  if(!first)scrollTo(0,Math.min(scrollY,document.querySelector("header").offsetHeight))}
 function page(){const when=new Date(D.updated);$("sum").textContent="Aggiornato il "+when.toLocaleString("it-IT",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"});$("main").textContent="";
  [{id:"home",title:"Riepilogo"},...D.pages].forEach(p=>{const a=el("a","",p.title);a.href="#"+p.id;a.dataset.p=p.id;$("nav").append(a)});go_(true);asks();addEventListener("hashchange",()=>go_())}
