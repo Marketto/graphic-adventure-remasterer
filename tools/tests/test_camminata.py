@@ -312,6 +312,15 @@ def test_small_version_comes_from_the_big_drawings(tmp_path):
     im = Image.open(next((tmp_path / "o").glob("*.png")))
     assert im.size == (48, 96) and im.getbbox()[1] in (5, 6, 7) and im.getpixel(((im.getbbox()[0] + im.getbbox()[2]) // 2, 50)) == (200, 40, 30, 255)
 
+    # an introduction that uses a frame of a walk already animated does not take the animation away
+    key = rawframe.read_raw(str(tmp_path / "0.raw")).key
+    (tmp_path / "o" / "fluid.tsv").write_text(f"{key}\thero-right\t24\t4\n")
+    before = (tmp_path / "o" / f"{key}.png").read_bytes()
+    Image.new("RGBA", (480, 640), (0, 0, 255, 255)).save(tmp_path / "0.png")
+    got = framepack.small(str(tmp_path / "s.json"), str(tmp_path / "d"), str(tmp_path / "o"))
+    assert got["already_animated"] == [key]
+    assert key in (tmp_path / "o" / "fluid.tsv").read_text() and (tmp_path / "o" / f"{key}.png").read_bytes() == before
+
 
 def test_small_version_of_somebody_who_walks_away(tmp_path):
     """every frame smaller than the one before, and the foot in front chosen by the silhouette"""

@@ -738,6 +738,13 @@ def legs(done, guide_, swap, cloth=None, cut_at=None):
         ink = 6 * u if cloth else 0
         start = np.interp(xx.ravel(), np.arange(w), lb).reshape(h, w) + 1.5 * ink
         yy = start + np.maximum(ys - la[None] - ink, 0) * (fb - start) / (fa - la[None] - ink)
+        if not cloth:                                                                     # trousers go on above the cut: both edges meet the ones of this drawing, then let go
+            row, near = int(round(ma)), a[..., 3] > 128
+            mine, theirs = near[row], on[int(round(mb))]
+            (m0, m1), (t0, t1) = ((np.nonzero(r)[0][[0, -1]] if r.any() else e) for r, e in ((mine, (x0, x1)), (theirs, (z0, z1))))
+            meet = t0 + (xs - m0) * (t1 - t0) / max(m1 - m0, 1)
+            hold = ease(1, 0, (ys - ma) / (.35 * (fa - ma)))
+            xx = np.where(ys >= ma, meet * hold + xx * (1 - hold), xx)
         b[..., :3] *= b[..., 3:] / 255
         a = a.copy()
         a[..., :3] *= a[..., 3:] / 255

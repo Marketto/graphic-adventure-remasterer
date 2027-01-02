@@ -207,9 +207,18 @@ def small(spec_path, folder, out_dir, k=3):
         spec = json.load(f)
     at = lambda p: p if os.path.isabs(p) else os.path.join(base, p)  # noqa: E731
     os.makedirs(folder, exist_ok=True)
-    done = []
+    done, moving, kept = [], set(), []
+    path = os.path.join(out_dir, "fluid.tsv")
+    if os.path.exists(path):                        # an animation that is already whole is never given back its few frames: an introduction may use the same ones
+        with open(path, encoding="utf-8") as f:
+            moving = {ln[:8] for ln in f if ln.strip()}
     for g in spec["groups"]:
         raws = [rawframe.read_raw(at(fr["raw"])) for fr in g["frames"]]
+        kept += [r.key for r in raws if r.key in moving]
+        g = dict(g, frames=[fr for fr, r in zip(g["frames"], raws) if r.key not in moving])
+        raws = [r for r in raws if r.key not in moving]
+        if not raws:
+            continue
         bigs = [_closest(r, fr["big"] if isinstance(fr["big"], list) else [fr["big"]], at) for fr, r in zip(g["frames"], raws)]
         a = np.array([_marks(r.pixels != r.transparent, 1) for r in raws])
         b = np.array([_marks(np.asarray(i.getchannel("A")) > 127, 1) for i in bigs])
@@ -238,6 +247,6 @@ def small(spec_path, folder, out_dir, k=3):
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({"freeform": True, "roomlight": True, "groups": done}, f)
     try:
-        return pack(tmp, out_dir)
+        return {**pack(tmp, out_dir), **({"already_animated": kept} if kept else {})}
     finally:
         os.remove(tmp)
