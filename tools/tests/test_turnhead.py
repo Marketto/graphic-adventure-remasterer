@@ -83,5 +83,32 @@ class TurnHead(unittest.TestCase):
             self.run_it(self.spec, ["up"])
 
 
+class Glance(unittest.TestCase):
+    def test_occhiata(self):
+        with tempfile.TemporaryDirectory() as d:
+            for n in range(4):
+                im = Image.new("RGBA", (200, 400), (0, 0, 0, 0))
+                p = ImageDraw.Draw(im)
+                p.ellipse((60, 20, 140, 120), fill=(230, 140, 90, 255))
+                p.rectangle((88, 110, 112, 160), fill=(230, 140, 90, 255))
+                p.rectangle((50, 150, 150, 390), fill=(40, 60, 120, 255))
+                p.rectangle((97, 60, 103, 70), fill=(0, 0, 0, 255))                        # the nose
+                im.save(os.path.join(d, f"{n:02d}.png"))
+
+            def nose(n):
+                a = np.asarray(Image.open(os.path.join(d, f"{n:02d}.png")))
+                return np.nonzero(a[65, 62:138, 0] < 120)[0].mean() + 62, a
+            for _ in range(2):                                                             # the second run starts from the straight head again
+                r = turnhead.glance(d, 100)
+                self.assertEqual(r["frames"], 4)
+                (x0, a), (x1, _), (x2, b) = nose(0), nose(1), nose(2)
+                self.assertAlmostEqual(x1, 100, delta=.6)
+                self.assertAlmostEqual(x0 - 100, 100 - x2, delta=.6)
+                self.assertTrue(5 < abs(x0 - 100) < 11)
+            self.assertTrue((a[160:] == b[160:]).all())                                    # the body does not know
+            with self.assertRaises(ValueError):
+                turnhead.glance(d, 100, 40)
+
+
 if __name__ == "__main__":
     unittest.main()

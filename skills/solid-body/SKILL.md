@@ -85,6 +85,7 @@ Con le schede per vista (`gfx solid`):
 | caviglia tozza, piede staccato | stinco troppo accorciato | `knee` più basso, si ridisegnano solo quei fotogrammi |
 | di fronte cammina con le mani ferme, o si ferma in modo diverso a seconda del lato | incoerenza dell'originale ricopiata | si chiede; `line` e `above` nelle viste, `stand` con la sua `posture` |
 | di fronte incrocia le gambe a rovescio | il modello tiene davanti sempre la stessa | `gfx mannequin legs`, mezzo ciclo dopo allo specchio |
+| cammina e gira troppo la testa, o solo da un lato | angolo dell'originale a 8 pose ricopiato | `gfx glance`, circa 12°, stessa fase in ogni vista |
 | ha tre braccia, o il bracciale cambia polso | il modello completa ciò che non vede | `--notes` su quei fotogrammi |
 | la lettera sulla maglia cambia o è al contrario | disegnata dal modello | materiale con `paint` |
 | le orecchie o la nuca escono doppie | testa piatta troppo spessa dietro | `back` 0,3 sulla testa |

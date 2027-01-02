@@ -51,6 +51,51 @@ def _over(canvas, colour, a):
     canvas[..., 3] = canvas[..., 3] * (1 - a) + a
 
 
+def glance(done, tall, degrees=12., peak=0., turns=1, only=None):
+    """A head that looks around a little while walking, without a new drawing: the one drawn head slides over its own volume, so the face never changes and never shakes.
+    done: folder with the finished frames of one cycle, all with the same head; written over, the first version stays in <done>/straight_head and is where every run starts.
+    tall: pixels from the top of the head to the chin. degrees: how far on each side. peak: the frame where the glance is furthest to the character's right,
+    the same in every view; turns: glances in a cycle. On screen what is near us moves the same way in every view, so the same numbers give the same glance from all sides.
+    Above some 20 degrees a part that was hidden should show: that is `turn`, or new drawings"""
+    if not 0 < degrees <= 20:
+        raise ValueError(f"degrees {degrees}: da 0 a 20; oltre si vede la parte nascosta, serve gfx turnhead")
+    names = sorted(n for n in os.listdir(done) if n.endswith(".png"))
+    if not names:
+        raise ValueError(f"nessun disegno in {done}")
+    first = os.path.join(done, "straight_head")
+    os.makedirs(first, exist_ok=True)
+    moved = {}
+    for n, name in enumerate(names):
+        if only is not None and n not in only:
+            continue
+        kept = os.path.join(first, name)
+        if not os.path.exists(kept):
+            Image.open(os.path.join(done, name)).save(kept)
+        a = np.asarray(Image.open(kept).convert("RGBA")).astype(float)
+        angle = np.radians(-degrees * np.cos(2 * np.pi * turns * (n - peak) / len(names)))
+        lab, k = ndi.label(ndi.binary_dilation(a[..., 3] > 128, iterations=3))
+        on = (a[..., 3] > 128) & (lab == 1 + np.argmax(ndi.sum(a[..., 3] > 128, lab, range(1, k + 1))))
+        top = np.nonzero(on.any(1))[0][0]
+        rows = [np.nonzero(r)[0] for r in on[top + int(tall * .06):top + int(tall * .2)]]
+        if top + tall * 1.25 > on.shape[0] or not rows:
+            raise ValueError(f"tall {tall}: piu' alta della figura in {name}")
+        middle = np.median([(r[0] + r[-1]) / 2 for r in rows])                         # high up, where a bun or a pony tail does not count
+        half = np.percentile([middle - np.nonzero(r)[0][0] for r in on[top + int(tall * .3):top + int(tall * .6)]], 80)
+        y, x = np.mgrid[:on.shape[0], :on.shape[1]].astype(float)
+        across, down = (x - middle) / half, (y - top) / tall
+        much = np.interp(down, [-.1, 0, .35, .8, 1., 1.06, 1.2], [0, .35, 1, .95, .8, .15, 0])          # an egg, then the neck that stays
+        deep = np.maximum(1 - across ** 2, 0) * much                                   # the outline stays where it is: no smear
+        shift = -deep * np.sin(angle) * half - (1 - np.cos(angle)) * across.clip(-1, 1) * half * much * .5 * (np.abs(across) < 1)
+        shift = ndi.gaussian_filter(shift, (3, 2))
+        a[..., :3] *= a[..., 3:] / 255
+        b = np.dstack([ndi.map_coordinates(a[..., c], (y, x + shift), order=3 if c < 3 else 1) for c in range(4)])
+        b[..., :3] /= np.maximum(b[..., 3:] / 255, 1e-3)
+        Image.fromarray(b.clip(0, 255).round().astype(np.uint8), "RGBA").save(os.path.join(done, name))
+        moved[name] = round(float(np.abs(shift).max() * np.sign(angle)), 1)
+    return {"ok": True, "frames": len(moved), "pixels": moved, "straight": first,
+            "next": "si guarda in movimento, tutte le direzioni insieme: deve essere la stessa occhiata"}
+
+
 class Head:
     def __init__(self, path):
         self.dir = os.path.dirname(os.path.abspath(path))

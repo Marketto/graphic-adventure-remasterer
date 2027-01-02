@@ -112,8 +112,8 @@ Lezione del 31/12/2026: movimento approvato, ma il risultato "sembra cel shading
 
 9. **La testa approvata si rimette a fine lavoro.** Il ridisegno la tiene simile, ma perde ciò che la rende quella: riflessi dei capelli, colore degli occhi, trucco, nei. Dopo `tint` si riporta sopra al disegno, agganciata posa per posa, mento e linea sotto compresi. Prima di mostrare si confronta ingrandita con il volto approvato e con la scheda del personaggio, voce per voce.
 
-10. **La testa che si gira.** Si guardano in fila tutte le teste originali e si scrive l'angolo di ognuna. Se la testa va e torna una volta per ciclo bastano 12 teste per 24 pose: la sola testa del manichino, pettinata e truccata alla buona, resa a ogni angolo lungo una curva morbida (`media - ampiezza * cos`),
-    poi ridisegnata una per una dalla guida sotto rumore, con il volto approvato come riferimento. La posa della luce sui capelli resta la stessa, quindi non tremano. Si monta sull'osso del collo, non sulla sagoma; il collo si stringe o si allarga riga per riga fino a combaciare col corpo.
+10. **La testa che si gira camminando: poco, e uguale in ogni direzione.** Lo sprite originale esagera, perché con otto pose si vede solo un giro largo; ridisegnato a 24 pose lo stesso angolo (oltre 60°) sembra un tic. Circa 12° per parte bastano a far capire che si guarda intorno, e si fanno di lato, di fronte e di spalle con la stessa fase.
+    Non si ridisegna niente: `gfx glance <finiti> --tall <pixel cima-mento> --peak <fotogramma>` fa scivolare l'unica testa approvata sul suo volume, quindi il volto resta quello e non trema. Stessi `--degrees` e `--peak` in tutte le viste. Per giri larghi (sopra i 20°) servono `gfx turnhead` o teste nuove.
 11. **Un personaggio che cambia aspetto durante la storia** si prova nel punto esatto in cui cambia e dopo: se il motore non lo mostra, i disegni nuovi non si vedranno mai e la partita risulta lo stesso riuscita.
 
 ### Richieste che sembrano contraddirsi
