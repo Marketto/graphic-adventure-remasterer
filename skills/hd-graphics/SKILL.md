@@ -56,8 +56,8 @@ motore che l'HD sia stato caricato: un'edizione con dimensioni diverse lo fa sca
 
 ## 2. Sprite e animazioni
 `rstool.py gfx sprites <dump>/spr --out remaster/gfx/spr --scale 3 [--model ~/modelli/RealESRGAN_x4plus_anime_6B.pth] [--format jpg] [--no-ink]`
-**Il metodo è il ridisegno con lo scheletro**: schede → modello principale → altre pose → `gfx walk`. `gfx sprites` (ingrandimento) dà solo la base e copre ciò che non è ancora
-ridisegnato: non è la consegna. Mai un fotogramma generato alla volta: si disegnano le pose, il movimento lo calcola lo scheletro.
+**Il metodo è il disegno sopra un modello 3D**: schede → disegni approvati → modello 3D completo e animato, approvato in movimento → due disegni per vista stesi in tutte le pose (`gfx drape`, skill `solid-body`). `gfx sprites` (ingrandimento) dà solo la base e copre ciò che non è ancora
+ridisegnato: non è la consegna. Mai un fotogramma generato senza il modello sotto.
 - **Ridisegno locale e gratuito, con misure costanti tra le pose**: `gfx redraw`, `gfx heights`, `gfx pose-check`, `gfx pose-fit`,
   `gfx decal` (scritte, loghi, tatuaggi e altri dettagli proiettati in 3D su qualsiasi parte del corpo o dei vestiti), `gfx match-colors`. Procedura:
   `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/hd-graphics-pose-e-luci.md`. Le pose si confrontano per segmenti tra le
@@ -74,10 +74,9 @@ ridisegnato: non è la consegna. Mai un fotogramma generato alla volta: si diseg
   `confirm`. Senza conferma sull'ultimo disegno la posa non è finita. I dieci passi, uguali per ogni personaggio, sono in `skill-dettagli/hd-graphics-pose-e-luci.md`.
 - **Dopo ogni ingrandimento** `gfx details <originali> <ingranditi> --out … --sheet …`: rimette occhi, puntini, rivetti e fili persi, elenca ciò
   che va ridisegnato. Il foglio si guarda, volti e scritte per primi (`conoscenza/grafica/10-controlli-di-qualita.md`).
-- **Camminate e altre animazioni ridisegnate**: non si genera ogni fotogramma. `gfx walk` piega lungo le ossa i disegni approvati, con
-  **un solo movimento 3D per tutte le direzioni**, a quanti fotogrammi servono. Procedura:
-  `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/hd-graphics-animazioni.md`; misure e lezioni: `conoscenza/grafica/16-animazioni-con-lo-scheletro.md`.
-- **Né rigida né di gelatina**: il busto è un solido in 3D (petto, bacino e testa rigidi, vita e collo che si piegano), mai un disegno stirato; se sembra ancora cartone, skill `solid-body`; **capelli e vestiti sciolti con la skill `hair-and-cloth`**
+- **Camminate e altre animazioni: skill `solid-body`** (`gfx drape`), sempre. `gfx walk` (disegni piatti piegati lungo le ossa) serve per provare il passo e per figure lontane o secondarie: sui protagonisti braccia e mani sembrano
+  cartone. Tecniche di movimento: `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/hd-graphics-animazioni.md`; misure e lezioni: `conoscenza/grafica/16-animazioni-con-lo-scheletro.md`.
+- **Né rigida né di gelatina**: il busto è un solido in 3D (petto, bacino e testa rigidi, vita e collo che si piegano), mai un disegno stirato; **capelli e vestiti sciolti con la skill `hair-and-cloth`**
   (guida 3D sotto, disegno approvato sopra). Tutte le tecniche di movimento sono nella tabella in testa a `hd-graphics-animazioni.md`: per ogni personaggio si passano una per una. Si giudica in movimento.
 - Prima l'uso: solo i fotogrammi che il gioco carica (`usage scan` o `dumpall` del driver); spesso
   la maggior parte di quelli senza HD sta in file mai caricati.
