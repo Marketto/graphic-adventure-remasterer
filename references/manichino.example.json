@@ -17,9 +17,9 @@
   "measure/measure-waist-circ-decr": 0.5
  },
  "views": {
-  "front": 0,
+  "front": {"yaw": 0, "above": 0.13, "walk": {"line": 1}},
   "side": 55,
-  "back": 180
+  "back": {"yaw": 180, "above": 0.13, "walk": {"line": 1}}
  },
  "walk": {
   "thigh": 25,

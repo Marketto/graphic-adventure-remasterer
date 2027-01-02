@@ -6,6 +6,7 @@ shadow: whoever draws over it reads the pose and has no cartoon to trace.
   guide   one picture per frame and per view, plus a contact of the walk to be judged BEFORE anything is drawn
   cut     the raw drawings, on a plain ground, back on the canvas of the mannequin without ground and without the shadow under the shoes
   pin     every drawing back on its own mannequin: a few pixels of drift per frame are what makes a walk hop
+  legs    a step is the same half a cycle later, seen in a mirror: wrong legs are taken from the right ones
   tint    the finished drawings with the colours measured on the original sprite: lines, blacks and shadows stay as drawn
 
 spec.json
@@ -16,7 +17,10 @@ spec.json
   limbs     {"upperarm": [1.4, .9], "head": [1.2, 1.2]}: how thick and how long the bones with that prefix are, 1 = as they are
   posture   {"back": 0, "arms_out": .17, "fore_out": .13, "legs_in": .055, "toes_out": 4, "hands": 1, "hips": false}: a bent back (the head stays up), arms
             away from the body, feet on one line, fingers more or less closed (1 relaxed, 3 a loose fist), hands on the hips
-  stand     true: one more picture, <frames>.png, of the figure standing still
+            walk "line" 0-1: seen from the front or from behind the feet land one before the other, the hips sway, the hands swing near the thighs, fingers together
+  views     {"front": {"yaw": 0, "above": 0.13, "walk": {"line": 1}}, "side": 55}: degrees, or a card: "above" looks a little from above, so the foot in front is
+            lower than the one behind and the step can be read; "walk" and "posture" only for that view
+  stand     true: one more picture, <frames>.png, of the figure standing still. {"posture": {"hips": true}}: its own posture, the same in every view
   heel      degrees the foot stands up (0 flat shoes, 36 high heels)
   skin      [r, g, b]
   zones     [{"colour", "bones": ["spine", "pelvis"], "from": y, "to": y or [[x, y], ...]}]: clothes that follow the body, painted by where a point is on the
@@ -38,7 +42,7 @@ from .solid import raster
 
 SOURCE = "https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/"
 FILES = {"base.obj": "3dobjs/base.obj", "default.mhskel": "rigs/default.mhskel", "default_weights.mhw": "rigs/default_weights.mhw"}
-WALK = dict(thigh=25, knee=50, arms=19, fore=23, pelvis=10, chest=9, hips=4.5, stand=False)
+WALK = dict(thigh=25, knee=50, arms=19, fore=23, pelvis=10, chest=9, hips=4.5, line=0, stand=False)
 POSTURE = dict(back=0, arms_out=.17, fore_out=.13, legs_in=.055, toes_out=4, hands=1, hips=False)
 TAU, X, Y, Z = 2 * np.pi, *np.eye(3)
 
@@ -93,7 +97,7 @@ def grid(rows, cols):
 
 class Body:
     def __init__(self, spec, folder="."):
-        self.s, self.still, self.folder = spec, False, folder
+        self.s, self.still, self.folder, self.view = spec, False, folder, {}
         s = spec
         base = s["base"] if os.path.isabs(s["base"]) else os.path.join(folder, s["base"])
         if not os.path.exists(os.path.join(base, "base.obj")):
@@ -206,13 +210,15 @@ class Body:
 
     def bend(self, t):
         """the turn of every bone: each joint of the arm comes a little after the one before it, or the arm swings like cardboard"""
-        g, m = dict(WALK, **self.s.get("walk", {})), dict(POSTURE, **self.s.get("posture", {}))
-        f, live, r, i = TAU * t, 0. if g["stand"] or self.still else 1., {}, self.at
+        g, m = {**WALK, **self.s.get("walk", {}), **self.view.get("walk", {})}, {**POSTURE, **self.s.get("posture", {}), **self.view.get("posture", {})}
+        if self.still and isinstance(self.s.get("stand"), dict):
+            m.update(self.s["stand"].get("posture", {}))
+        f, live, r, i, line = TAU * t, 0. if g["stand"] or self.still else 1., {}, self.at, 0. if g["stand"] or self.still else g["line"]
         upper, fore_ = ([g["arms"].get("upper", [-4, 19]), g["arms"].get("fore", [11, 23])] if isinstance(g["arms"], dict) else [[-4, g["arms"]], [11, g["fore"]]])
         delay = TAU * g["arms"].get("delay", .06) if isinstance(g["arms"], dict) else .38
         steps = np.array(g["legs"], float) if g.get("legs") else None
         body = lambda yaw, roll, pitch: turn(Y, yaw) @ turn(Z, roll) @ turn(X, pitch)  # noqa: E731
-        r["root"] = body(-g["pelvis"] * live * np.cos(f), g["hips"] * live * np.sin(f), 2)
+        r["root"] = turn(Z, 3.5 * line * np.sin(f)) @ body(-g["pelvis"] * live * np.cos(f), g["hips"] * live * np.sin(f), 2)
         r["spine05"] = body(-.6 * g["pelvis"] * live * np.cos(f - .1), .45 * g["hips"] * live * np.sin(f), 0)
         r["spine04"] = body(0, -.2 * g["hips"] * live * np.sin(f), .5 * m["back"] - 1)
         chest = r["spine03"] = body(g["chest"] * live * np.cos(f - .25), -.6 * g["hips"] * live * np.sin(f - .2), m["back"] - 2)
@@ -231,19 +237,19 @@ class Body:
                 thigh, shin, foot = (at(q) * live for q in range(3))
             out_ = turn(Y, -4 * live * c + side * (m["toes_out"] - 4))
             along = lambda a, b: self.tail[i[f"{b}.{k}"]] - self.head[i[f"{a}.{k}"]]  # noqa: E731
-            r[f"upperleg01.{k}"] = out_ @ turn(X, -thigh) @ onto(along("upperleg01", "upperleg02"), np.array((-side * m["legs_in"], -1, 0)))
-            r[f"lowerleg01.{k}"] = out_ @ turn(X, -shin) @ onto(along("lowerleg01", "lowerleg02"), np.array((-side * m["legs_in"] / 5, -1, -.02)))
+            r[f"upperleg01.{k}"] = out_ @ turn(X, -thigh) @ onto(along("upperleg01", "upperleg02"), np.array((-side * (m["legs_in"] + .075 * line) - .05 * line * np.sin(f), -1, 0)))
+            r[f"lowerleg01.{k}"] = out_ @ turn(X, -shin) @ onto(along("lowerleg01", "lowerleg02"), np.array((-side * (m["legs_in"] / 5 + .045 * line), -1, -.02)))
             r[f"foot.{k}"] = out_ @ turn(Y, side * 4) @ turn(X, heel - foot)
             toes = out_ @ turn(Y, side * 4) @ turn(X, heel / 6 - foot + .75 * min(foot, 0))
             r.update({n: toes for n in self.names if n.startswith("toe") and n.endswith(k)})
             a = h + np.pi
             r[f"clavicle.{k}"] = chest @ turn(Z, -2 * side) @ turn(Y, -3 * side * live * np.cos(a))
-            up = (upper[1] * np.cos(a - .12) + upper[0]) * live
-            fore = max((fore_[1] * np.cos(a - .12 - delay) + fore_[0]) * live + (5 if live else 9), up + 7)
-            u, v = chest @ turn(X, -up) @ np.array((side * m["arms_out"], -1, 0)), chest @ turn(X, -fore) @ np.array((side * m["fore_out"], -1, 0))
+            up = ((upper[1] + 5 * line) * np.cos(a - .12) + upper[0]) * live
+            fore = max(((fore_[1] + 9 * line) * np.cos(a - .12 - delay) + fore_[0] + 3 * line) * live + (5 if live else 9), up + 7)
+            u, v = chest @ turn(X, -up) @ np.array((side * (m["arms_out"] + .05 * line), -1, 0)), chest @ turn(X, -fore) @ np.array((side * (m["fore_out"] - line * (.03 + .1 * np.cos(a - .5))), -1, 0))
             ru = onto(along("upperarm01", "upperarm02"), u)
             rf = onto(ru @ along("lowerarm01", "lowerarm02"), v) @ ru
-            r[f"upperarm01.{k}"], r[f"lowerarm01.{k}"], r[f"lowerarm02.{k}"] = turn(u, 18 * side) @ ru, turn(v, 12 * side) @ rf, turn(v, 34 * side) @ rf
+            r[f"upperarm01.{k}"], r[f"lowerarm01.{k}"], r[f"lowerarm02.{k}"] = turn(u, 18 * side) @ ru, turn(v, 12 * side) @ rf, turn(v, (34 + 14 * line) * side) @ rf
             wrist, first, last = (self.head[i[n]] for n in (f"wrist.{k}", f"finger2-1.{k}", f"finger5-1.{k}"))
             across = (last - first) / np.linalg.norm(last - first)
             palm = np.cross(first - wrist, last - wrist)
@@ -252,16 +258,23 @@ class Body:
             if m["hips"]:
                 self.on_hip(r, k, side, chest, wrist, (first + last) / 2 - wrist, palm, across, way)
                 continue
-            hand = r[f"wrist.{k}"] = turn(v, 34 * side) @ rf @ turn(across, way * (10 * np.sin(a - .95) * live + 4))
+            hand = r[f"wrist.{k}"] = turn(v, (34 + 14 * line) * side) @ rf @ turn(across, way * (10 * np.sin(a - .95) * live + 4))
             late = 6 * np.sin(a - 1.5) * live
             for n in range(2, 6):
-                q = hand
+                q = hand @ self.together(n, k, palm, line) if line else hand
                 for j, deg in enumerate(((10, 13, 17, 21), (17, 21, 25, 28), (9, 11, 13, 14))):
                     q = r[f"finger{n}-{j + 1}.{k}"] = q @ turn(across, way * (deg[n - 2] * m["hands"] + late * (1, 1, .5)[j]))
             q = hand
             for j, deg in enumerate((4, 9, 12)):
                 q = r[f"finger1-{j + 1}.{k}"] = q @ turn(across, way * deg)
         return self.chain(r)
+
+    def together(self, n, k, palm, much):
+        """a finger turned in the plane of the palm until it runs along the middle one: seen from the front, open fingers look like a splayed hand"""
+        flat = lambda q: q - palm * (q @ palm) / (palm @ palm)  # noqa: E731
+        way = lambda j: flat(self.tail[self.at.get(f"finger{j}-3.{k}", self.at[f"finger{j}-1.{k}"])] - self.head[self.at[f"finger{j}-1.{k}"]])  # noqa: E731
+        mine, middle = way(n), way(3)
+        return onto(mine, mine + much * (middle - mine))
 
     @staticmethod
     def round(values):
@@ -418,7 +431,7 @@ class Body:
         def put(v, f, ident, extra=None):
             n, p = normals(v, f) @ view.T, v @ view.T * scale
             far = 1 / (1 - p[:, 2] / 4200)
-            p = np.c_[s["centre"] + p[:, 0] * far, s["floor"] - p[:, 1] * far, p[:, 2]]
+            p = np.c_[s["centre"] + p[:, 0] * far, s["floor"] - p[:, 1] * far + self.view.get("above", 0) * p[:, 2], p[:, 2]]
             raster(p, np.c_[n, extra if extra is not None else np.zeros((len(v), 3 + len(zones))), np.ones(len(v))], f, 6 + len(zones), ident, depth, data, ids)
         v, spikes, rr, tt = self.pose(t)
         rest = np.c_[self.rest[:, 0] / self.unit, (self.rest[:, 1] - self.low) / self.unit, self.rest[:, 2] / self.unit]
@@ -476,13 +489,15 @@ class Body:
 
 
 def guide(spec, out, views=None, only=None):
-    """out/<view>/00.png ... ; views: {"front": 0, "side": 55, "back": 180}, degrees the figure turns"""
+    """out/<view>/00.png ... ; views: {"front": 0, "side": 55, "back": 180}, degrees the figure turns, or a card (see above)"""
     s = json.load(open(spec, encoding="utf-8"))
     views = {k: v for k, v in s.get("views", {"front": 0, "side": 55, "back": 180}).items() if not views or k in views}
     if not views:
         raise ValueError("nessuna di queste viste e' nella scheda")
     b, n = Body(s, os.path.dirname(os.path.abspath(spec))), s.get("frames", 24)
     for name, yaw in views.items():
+        b.view = yaw if isinstance(yaw, dict) else {}
+        yaw = b.view.get("yaw", 0) if b.view else yaw
         os.makedirs(os.path.join(out, name), exist_ok=True)
         for f in only or range(n):
             b.picture(f / n, yaw).save(os.path.join(out, name, f"{f:02d}.png"))
@@ -648,6 +663,103 @@ def pin(drawn, guide_, out, most=28):
         raise ValueError(f"nessun disegno di {drawn} ha il suo manichino in {guide_}")
     return {"ok": not again, "frames": len(after), "overlap_before": round(float(np.mean(list(before.values()))), 3), "overlap_after": round(float(np.mean(list(after.values()))), 3),
             "draw_again": again, "out": out}
+
+
+def legs(done, guide_, swap, cloth=None, cut_at=None):
+    """swap {"13": "1m", "22": "10"}: the legs of frame 13 become the ones of frame 1 in a mirror, those of 22 the ones of 10 as they are. From the hem down, or from
+    cut_at (0 the top of the figure, 1 the soles) for trousers. cloth: colour of the skirt on the mannequin. Written over, the first version stays in <done>/first_legs.
+    Seen from the front a walker repeats itself half a cycle later in a mirror, and a model that crosses the legs wrong does it on one half only"""
+    if not cloth and cut_at is None:
+        raise ValueError("serve il colore della gonna sul manichino (--cloth) o l'altezza del taglio (--cut)")
+    first = os.path.join(done, "first_legs")
+    os.makedirs(first, exist_ok=True)
+
+    def load(folder, name):
+        return np.asarray(Image.open(os.path.join(folder, name + ".png")).convert("RGBA")).astype(float)
+
+    def original(name):
+        p = os.path.join(first, name + ".png")
+        return load(first if os.path.exists(p) else done, name)
+
+    def like(q, colour, much=.14):
+        tone, c = q[..., :3] / np.maximum(q[..., :3].max(2), 1)[..., None], np.array(colour, float)
+        return (q[..., 3] > 128) & (q[..., :3].max(2) > 50) & (np.abs(tone - c / c.max()).max(2) < much)
+
+    def hem(q, g):
+        """a smooth line on the lowest points of the cloth that are near the hem of the mannequin: from column a to b"""
+        h, w = g.shape[:2]
+        rows = np.nonzero((g[..., 3] > 128).any(1))[0]
+        if not cloth:
+            y = rows[0] + cut_at * (rows[-1] - rows[0])
+            x = np.nonzero((g[int(y)] > 128)[:, 3])[0]
+            return np.full(w, y), x[0], x[-1]
+        on = like(g, cloth)
+        x = np.nonzero(on.sum(0) > .03 * h)[0]
+        if len(x) < 8:
+            raise ValueError("sul manichino non c'e' niente di quel colore")
+        low = np.array([np.nonzero(on[:, i])[0].max() for i in x])
+        mid = np.median(low)
+        x, low = x[low > mid - .047 * h], low[low > mid - .047 * h]
+        a, b = x.min(), x.max()
+        inner = ndi.binary_erosion(on, iterations=max(2, h // 200)) & (q[..., 3] > 128) & (q[..., :3].max(2) > 66)
+        mine = like(q, np.median(q[inner][:, :3], 0)) if inner.sum() > 50 else on
+        pts = np.array([(i, np.nonzero(mine[:, i])[0].max()) for i in range(a + 3, b - 2) if mine[:, i].any()] or list(zip(x, low)), float)
+        pts = pts[np.abs(pts[:, 1] - mid) < .037 * h] if (np.abs(pts[:, 1] - mid) < .037 * h).sum() > 8 else np.c_[x, low].astype(float)
+        ok = np.ones(len(pts), bool)
+        for n in range(6):
+            line_ = np.polyfit(pts[ok, 0], pts[ok, 1], 2)
+            off = pts[:, 1] - np.polyval(line_, pts[:, 0])
+            new = (off > -.0055 * h) & (off < .0094 * h) if n else off > -.012 * h
+            if new.sum() < 8:
+                break
+            ok = new
+        return np.polyval(line_, np.clip(np.arange(w), a, b)), a, b
+
+    def middle(m, y0, y1):
+        c = [(np.nonzero(r)[0].min() + np.nonzero(r)[0].max()) / 2 for r in m[int(y0):int(y1)] if r.any()]
+        return float(np.median(c)) if c else m.shape[1] / 2
+    new = {}
+    for name, source in swap.items():
+        mirror, other = source.endswith("m"), source.rstrip("m")
+        turned = (lambda q: q[:, ::-1]) if mirror else (lambda q: q)
+        a, ga, b, gb = original(name), load(guide_, name), turned(original(other)), turned(load(guide_, other))
+        h, w = a.shape[:2]
+        u, (ys, xs) = h / 1280, np.mgrid[:h, :w].astype(float)
+        la, x0, x1 = hem(a, ga)
+        lb, z0, z1 = hem(b, gb)
+        ma, mb = np.median(la[x0:x1]), np.median(lb[z0:z1])
+        on, og = b[..., 3] > 128, ga[..., 3] > 128
+        fa, fb = np.nonzero(og.any(1))[0].max(), np.nonzero(on.any(1))[0].max()
+        size = (fb - mb) / (fa - ma)
+        thigh = middle(on & (xs > z0 - 4) & (xs < z1 + 4), mb + 12 * u, mb + 50 * u) - middle(og & (xs > x0 - 4) & (xs < x1 + 4), ma + 12 * u, ma + 50 * u)
+        foot = middle(on, fb - 36 * u * size, fb) - middle(og, fa - 36 * u, fa)
+        k = np.clip((ys - ma) / (fa - ma), 0, 1)
+        xx = xs + thigh * (1 - k) + foot * k                                              # the thighs stay under the hem, the foot goes where the mannequin has it
+        ink = 6 * u if cloth else 0
+        start = np.interp(xx.ravel(), np.arange(w), lb).reshape(h, w) + 1.5 * ink
+        yy = start + np.maximum(ys - la[None] - ink, 0) * (fb - start) / (fa - la[None] - ink)
+        b[..., :3] *= b[..., 3:] / 255
+        a = a.copy()
+        a[..., :3] *= a[..., 3:] / 255
+        leg = np.dstack([ndi.map_coordinates(b[..., c], (yy, xx), order=1) for c in range(4)])
+        under = ((ys > la + ink) & (xs > x0 - 4) & (xs < x1 + 4)) | (ys > ma + 70 * u)
+        k = ndi.gaussian_filter(under.astype(float), .7)[..., None]
+        o = a * (1 - k) + leg * k
+        if cloth:                                                                         # the corner of the other hem, left behind as a tooth of ink
+            r = max(3, round(18 * u))
+            disc = np.hypot(*np.mgrid[-r:r + 1, -r:r + 1]) <= r
+            m, near = o[..., 3] > 100, (ys > la + ink + 1) & (ys < ma + 80 * u) & (xs > x0 - 30 * u) & (xs < x1 + 30 * u)
+            whole = ndi.binary_opening(m, disc)
+            o[ndi.binary_dilation(m & ~whole & near, iterations=2) & ~whole & near] = 0
+        alpha = o[..., 3:]
+        o[..., :3] /= np.maximum(alpha / 255, 1e-3)
+        new[name] = Image.fromarray(o.clip(0, 255).round().astype(np.uint8), "RGBA")
+    for name, im in new.items():
+        keep = os.path.join(first, name + ".png")
+        if not os.path.exists(keep):
+            Image.open(os.path.join(done, name + ".png")).save(keep)
+        im.save(os.path.join(done, name + ".png"))
+    return {"ok": True, "frames": sorted(new), "first": first}
 
 
 def tint(drawn, out, colours, guide_=None, strict=()):

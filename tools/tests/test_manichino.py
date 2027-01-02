@@ -84,6 +84,55 @@ class Manichino(unittest.TestCase):
             v, spikes = self.b.pose(t)[:2]
             self.assertAlmostEqual(min([v[:, 1].min()] + [q[:, 1].min() for q in spikes]), 0, places=6)
 
+    def test_passo_in_linea_e_posa_ferma_con_la_sua_postura(self):
+        apart = lambda b: np.mean([abs(b.pose(t)[3][b.at["foot.L"]][0] - b.pose(t)[3][b.at["foot.R"]][0]) for t in np.arange(8) / 8])  # noqa: E731
+        plain = apart(self.b)
+        self.b.view = {"walk": {"line": 1}}
+        self.assertLess(apart(self.b), plain)
+        self.assertLess(np.abs(self.b.pose(0)[0] - self.b.pose(1)[0]).max(), 1e-6)
+        self.b.view, self.b.still = {}, True
+        down = self.b.pose(0)[3][self.b.at["wrist.L"]]
+        self.b.s = dict(SPEC, stand={"posture": {"hips": True}})
+        up = self.b.pose(0)[3][self.b.at["wrist.L"]]
+        self.assertGreater(up[1], down[1])
+        self.b.still = False
+        self.assertGreater(np.ptp([self.b.pose(t)[3][self.b.at["wrist.L"]][2] for t in np.arange(8) / 8]), .5)     # camminando il braccio oscilla ancora
+
+    def test_vista_con_la_sua_scheda(self):
+        s = dict(SPEC, views={"front": {"yaw": 0, "above": .2, "walk": {"line": 1}}, "side": 55}, stand={"posture": {"hips": True}})
+        json.dump(s, open(self.spec, "w"))
+        r = mannequin.guide(self.spec, os.path.join(self.d, "g"), only=[0])
+        self.assertEqual(r["views"], ["front", "side"])
+        for v in ("front", "side"):
+            self.assertTrue(os.path.exists(os.path.join(self.d, "g", v, "08.png")))
+
+    def test_gambe_prese_da_mezzo_ciclo_dopo_allo_specchio(self):
+        g, d = os.path.join(self.d, "g"), os.path.join(self.d, "d")
+        for folder in (g, d):
+            os.makedirs(folder)
+
+        def figure(near, wrong=False):
+            im = Image.new("RGBA", (240, 320))
+            q = ImageDraw.Draw(im)
+            q.rectangle((90, 20, 150, 170), fill=(40, 160, 60, 255))
+            x = {"left": 100, "right": 125}
+            for side, low in (("left", 300 if near == "left" else 270), ("right", 300 if near == "right" else 270)):
+                q.rectangle((x[side], 171, x[side] + 15, low), fill=(230, 170, 140, 255))
+            if wrong:
+                q.rectangle((60, 200, 75, 300), fill=(230, 170, 140, 255))
+            return im
+        for folder in (g, d):
+            figure("left").save(os.path.join(folder, "00.png"))
+            figure("right", folder == d).save(os.path.join(folder, "04.png"))
+        mannequin.legs(d, g, {"04": "00m"}, cloth=[40, 160, 60])
+        o = np.asarray(Image.open(os.path.join(d, "04.png")))[..., 3] > 128
+        want = np.asarray(Image.open(os.path.join(g, "04.png")))[..., 3] > 128
+        self.assertFalse(o[200:300, 60:76].any())
+        self.assertGreater((o & want).sum() / (o | want).sum(), .95)
+        self.assertTrue(os.path.exists(os.path.join(d, "first_legs", "04.png")))
+        with self.assertRaises(ValueError):
+            mannequin.legs(d, g, {"04": "00m"})
+
     def test_braccia_opposte_alle_gambe_e_mano_in_ritardo(self):
         z = lambda bone, t: (lambda r: r[3][self.b.at[bone]][2])(self.b.pose(t))  # noqa: E731
         self.assertGreater(z("lowerleg01.R", 0), z("lowerleg01.L", 0))

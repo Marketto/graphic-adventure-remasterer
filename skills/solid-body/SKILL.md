@@ -10,6 +10,8 @@ description: Il metodo per ogni personaggio che si muove (camminate, gesti, azio
 **prima** che si disegni un fotogramma. Requisiti, passaggi e controlli: `${CLAUDE_PLUGIN_ROOT}/references/skill-dettagli/solid-body-modello-completo.md`, da leggere prima di iniziare.
 Si parte dai disegni approvati del personaggio (skill `hd-graphics`). Capelli e stoffa sciolti: skill `hair-and-cloth`, sulla stessa testa e lo stesso passo.
 
+**Passo e sosta coerenti**: in ogni direzione si cammina con le braccia che oscillano e ci si ferma nella stessa posa propria del personaggio. Prima la tabella di tutti i fotogrammi originali; se sono incoerenti **si chiede**, non si copia (dettaglio: "Passo e sosta").
+
 ## Chi fa che cosa
 | Cosa | Da dove viene | Perché |
 |---|---|---|
@@ -81,6 +83,8 @@ Con le schede per vista (`gfx solid`):
 | la camminata saltella, spariscono pezzi | disegni fuori posto di pochi pixel | `gfx mannequin pin`, poi si ridisegnano quelli elencati |
 | la pelle ha un altro colore | tinta del modello di disegno | `gfx mannequin tint`, tinte misurate sullo sprite |
 | caviglia tozza, piede staccato | stinco troppo accorciato | `knee` più basso, si ridisegnano solo quei fotogrammi |
+| di fronte cammina con le mani ferme, o si ferma in modo diverso a seconda del lato | incoerenza dell'originale ricopiata | si chiede; `line` e `above` nelle viste, `stand` con la sua `posture` |
+| di fronte incrocia le gambe a rovescio | il modello tiene davanti sempre la stessa | `gfx mannequin legs`, mezzo ciclo dopo allo specchio |
 | ha tre braccia, o il bracciale cambia polso | il modello completa ciò che non vede | `--notes` su quei fotogrammi |
 | la lettera sulla maglia cambia o è al contrario | disegnata dal modello | materiale con `paint` |
 | le orecchie o la nuca escono doppie | testa piatta troppo spessa dietro | `back` 0,3 sulla testa |

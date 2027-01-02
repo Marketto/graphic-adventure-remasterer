@@ -20,8 +20,9 @@ Anche un corpo 3D generico non basta: un manichino rigido è stato bocciato come
 | ha già un passo approvato con `gfx walk` | `walk` con le stesse righe `legs` e `arms` |
 | porta maglia larga, jeans a zampa, canottiera, cintura | `zones` con `puff`, `cloth`, `flare`; cintura e fibbia sono zone sottili |
 | ha una lettera sul petto, occhiali tondi | `image` e `box`; `rings` |
-| cammina con le mani sui fianchi | `posture.hips` |
-| si ferma | `stand`: la posa ferma nasce dallo stesso manichino |
+| cammina con le mani sui fianchi, **e l'utente lo vuole così** | `posture.hips` |
+| si ferma | `stand`: la posa ferma nasce dallo stesso manichino. Con un suo atteggiamento: `{"posture": {"hips": true}}`, uguale in tutte le viste |
+| si vede di fronte o di spalle | `views`: `{"front": {"yaw": 0, "above": 0.13, "walk": {"line": 1}}}`; `line` minore per chi ha il passo pesante |
 
 La vista opposta si disegna davvero se il personaggio ha una lettera, un gioiello o un ciuffo da un lato solo; altrimenti si specchia.
 
@@ -49,6 +50,22 @@ La base può essere un corpo umano libero con scheletro completo di mani, portat
 - Si guardano, in quest'ordine: peso sulla gamba d'appoggio, bacino e spalle che si oppongono, gomiti che si piegano, **polso e dita che arrivano in ritardo**, testa ferma sulla meta, capelli e stoffa.
 - Un braccio che oscilla tutto d'un pezzo, dalla spalla alle dita, è cartone, anche in 3D.
 - Il ciclo si chiude e vale per tutte le direzioni. Una correzione si fa sul modello, e aggiorna tutte le viste nello stesso giro.
+
+## Passo e sosta, coerenti in ogni direzione
+Regola dell'utente (1/1/2027): **si cammina con le braccia che oscillano lungo i fianchi in tutte le direzioni; ci si ferma nella posa propria del personaggio, la stessa in tutte le direzioni.**
+I giochi di allora spesso non lo fanno: di fronte e di spalle avevano due o tre fotogrammi, e le braccia restavano nella posa ferma.
+1. Prima di tutto un foglio con **tutti** i fotogrammi originali, vista per vista, e una tabella: braccia mentre cammina, braccia da fermo. Le righe che non vanno d'accordo sono incoerenze dell'originale.
+2. Un'incoerenza non si copia e non si decide da soli: **si chiede all'utente**, con la tabella e una proposta. Se la posa ferma è un tratto del personaggio (mani sui fianchi), vale ovunque; il passo è sempre naturale.
+3. Si rifanno insieme, su un personaggio solo; dopo il suo sì, gli altri.
+4. Il video mostra passo **e** sosta, una direzione dopo l'altra, accanto all'originale.
+
+**Di fronte e di spalle il passo si legge poco**: i piedi vanno avanti e indietro, non di lato. Servono tre cose: `above` (camera un po' dall'alto, come nel gioco: il piede davanti sta più in basso), `line` (piedi quasi in fila, bacino che ondeggia, mani vicine alle cosce, dita raccolte), la parola "one foot in front of the other" nella richiesta.
+Il riferimento di stile con le mani sui fianchi si taglia **sopra i gomiti**, o le mani tornano sui fianchi.
+
+**Gambe incrociate male**: capita su mezzo ciclo solo, perché il modello tiene davanti sempre la stessa gamba. Non si cambia seme: il passo è simmetrico, e `gfx mannequin legs finiti guida/front --swap 13=1m 14=2m --cloth R G B` mette nei fotogrammi sbagliati le gambe di mezzo ciclo dopo, allo specchio
+(`22=10` senza `m`: il disegno sbagliato del 10 è giusto per il 22). Per i pantaloni `--cut` al posto di `--cloth`. Secondi invece di minuti. Si guarda fila per fila quale piede è più in basso, disegno contro manichino.
+
+**Capelli lunghi di fronte e di spalle**: presi da ogni disegno cambiano sagoma e tremano. Si prende la chioma di **una** posa, si posa su tutte agganciata alla testa e si muovono solo le punte, in ritardo (circa l'1% dell'altezza). Di lato, da fermo con le mani sui fianchi, il braccio vicino sta davanti ai capelli.
 
 ## Disegnato, non cel shading
 Lezione del 31/12/2026: movimento approvato, ma il risultato "sembra cel shading". Confrontando passaggio per passaggio, l'effetto nasceva in due punti nostri, non nel modello di disegno:
