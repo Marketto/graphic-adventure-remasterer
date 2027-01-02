@@ -65,6 +65,12 @@ Il riferimento di stile con le mani sui fianchi si taglia **sopra i gomiti**, o 
 **Gambe incrociate male**: capita su mezzo ciclo solo, perché il modello tiene davanti sempre la stessa gamba. Non si cambia seme: il passo è simmetrico, e `gfx mannequin legs finiti guida/front --swap 13=1m 14=2m --cloth R G B` mette nei fotogrammi sbagliati le gambe di mezzo ciclo dopo, allo specchio
 (`22=10` senza `m`: il disegno sbagliato del 10 è giusto per il 22). Per i pantaloni `--cut` al posto di `--cloth`. Secondi invece di minuti. Si guarda fila per fila quale piede è più in basso, disegno contro manichino.
 
+**Lo stesso personaggio con altri vestiti** ha lo stesso manichino e lo stesso passo: le gambe già approvate si riusano, con le scarpe ritinte. Nella cartella dei finiti e in quella delle guide si aggiungono i suoi 24 fotogrammi come 24-47, poi `--swap 0=24 1=25 ...`.
+
+**Quanto oscillano le braccia si misura**, non si guarda soltanto: differenza di altezza tra le due mani lungo il ciclo, manichino e disegno. Di spalle, senza `above`, la prospettiva la annulla quasi del tutto: 19 pixel contro 122 di fronte, sullo stesso corpo. Il braccio avanti si vede più in alto solo con la camera dall'alto.
+
+**Palpebre, bocca e sguardo di lato** si aggiungono alla fine: un disegno a occhi chiusi e uno a bocca aperta della stessa testa, agganciati posa per posa, solo nelle pose in cui li ha l'originale; le pupille si spostano di pochi pixel.
+
 **Capelli lunghi di fronte e di spalle**: presi da ogni disegno cambiano sagoma e tremano. Si prende la chioma di **una** posa, si posa su tutte agganciata alla testa e si muovono solo le punte, in ritardo (circa l'1% dell'altezza). Di lato, da fermo con le mani sui fianchi, il braccio vicino sta davanti ai capelli.
 
 ## Disegnato, non cel shading
